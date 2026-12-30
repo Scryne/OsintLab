@@ -292,7 +292,7 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
                 render={(e) => (
                   <li key={`${e.id}-${e.stance}`} className="py-2.5">
                     <Link href={`/evidence?id=${encodeURIComponent(e.id)}`} className={`break-words ${recordLink}`}>
-                      {e.file_path ? fileName(e.file_path).replace(/^[0-9a-f]{16}-/, "") : e.evidence_type}
+                      {e.file_path ? fileName(e.file_path) : e.evidence_type}
                     </Link>
                     <span className="block text-[0.8125rem] text-text-tertiary">
                       {e.evidence_type}, iddiayı {e.stance === "CONTRADICTS" ? "çürütüyor" : "destekliyor"}
@@ -350,7 +350,7 @@ function HypothesisRow({ hypothesis, revision, readOnly, onChanged }: { hypothes
           {links.map((l) => (
             <li key={l.evidence_id} className="flex flex-wrap items-center gap-x-3 text-[0.8125rem] text-text-secondary">
               <span className="min-w-0 break-words">
-                {l.file_path ? fileName(l.file_path).replace(/^[0-9a-f]{16}-/, "") : l.evidence_type} {statusLabel("stance", l.stance)}
+                {l.file_path ? fileName(l.file_path) : l.evidence_type} {statusLabel("stance", l.stance)}
               </span>
               {!readOnly && (
                 <ConfirmButton

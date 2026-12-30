@@ -418,13 +418,17 @@ def update_scan_schedule(schedule_id: str, payload: ScanScheduleUpdate) -> ScanS
 
 
 @router.delete("/schedules/{schedule_id}", status_code=204)
+@locked
 def delete_scan_schedule(schedule_id: str) -> None:
-    """Monitor'deki desenle aynı: fiziksel silme değil, active=false — geçmiş Inbox öğeleri
-    hangi taramadan geldiğini göstermeye devam edebilsin (Q14/audit trail)."""
+    """Taramayı listeden kaldırır. Kayıt silinmez (`removed_at`): geçmiş koşuları denetim izidir.
+    Eskiden yalnız `active=false` yazılıyordu, yani "Kaldır" duraklatmakla aynı işi yapıyordu."""
     conn = get_connection()
     if get_schedule_row(conn, schedule_id) is None:
         raise HTTPException(status_code=404, detail="Tarama planı bulunamadı")
-    conn.execute("MATCH (s:ScanSchedule {id: $id}) SET s.active = false", {"id": schedule_id})
+    conn.execute(
+        "MATCH (s:ScanSchedule {id: $id}) SET s.active = false, s.removed_at = $now",
+        {"id": schedule_id, "now": datetime.now(timezone.utc)},
+    )
 
 
 @router.post("/schedules/{schedule_id}/run")

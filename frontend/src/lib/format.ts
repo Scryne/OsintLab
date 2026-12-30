@@ -68,7 +68,8 @@ export function restLines(text: string | null | undefined): string {
   return i < 0 ? "" : lines.slice(i + 1).join("\n").trim();
 }
 
-export const fileName = (path: string | null | undefined) => path?.split(/[\\/]/).pop() ?? "";
+/** Yolun dosya adı. Kasadaki kopyanın adı `<16hex>-<özgün ad>` olduğundan önek kırpılır. */
+export const fileName = (path: string | null | undefined) => (path?.split(/[\\/]/).pop() ?? "").replace(/^[0-9a-f]{16}-(?=.)/, "");
 
 export function hostOf(url: string | null | undefined): string {
   if (!url) return "";

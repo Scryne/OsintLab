@@ -977,6 +977,10 @@ def list_mention_candidates() -> list[ClaimMentionGroup]:
     return [ClaimMentionGroup(**g) for g in mention_candidates(conn)]
 
 
+# RESET, yanlış verilmiş kararı geri alır: çift yeniden aday olur, kenar silinmez.
+_MENTION_STATUS = {"CONFIRM": "CONFIRMED", "REJECT": "REJECTED", "RESET": "PENDING"}
+
+
 @mentions_router.post("/batch", response_model=MentionBatchResult)
 @locked
 def decide_mentions(payload: MentionBatch) -> MentionBatchResult:
@@ -986,7 +990,7 @@ def decide_mentions(payload: MentionBatch) -> MentionBatchResult:
     # Önce HEPSİ doğrulanır, sonra yazılır: k'ıncı kararda 404/422 dönüp ilk k-1'i yazmış
     # bırakmak, istemciye "hiçbir şey olmadı" deyip grafı değiştirmiş olmak demekti.
     for decision in payload.decisions:
-        if decision.action.upper() not in ("CONFIRM", "REJECT"):
+        if decision.action.upper() not in _MENTION_STATUS:
             raise HTTPException(status_code=422, detail=f"Geçersiz aksiyon: {decision.action}")
         if not _node_exists(conn, "Claim", decision.claim_id):
             raise HTTPException(status_code=404, detail=f"İddia bulunamadı: {decision.claim_id}")
@@ -994,11 +998,11 @@ def decide_mentions(payload: MentionBatch) -> MentionBatchResult:
             raise HTTPException(status_code=404, detail=f"Varlık bulunamadı: {decision.entity_id}")
     confirmed = rejected = 0
     for decision in payload.decisions:
-        status = "CONFIRMED" if decision.action.upper() == "CONFIRM" else "REJECTED"
+        status = _MENTION_STATUS[decision.action.upper()]
         set_mention(conn, decision.claim_id, decision.entity_id, status, decision.matched_on)
         if status == "CONFIRMED":
             confirmed += 1
-        else:
+        elif status == "REJECTED":
             rejected += 1
     safe_render_vault(conn)
     return MentionBatchResult(confirmed=confirmed, rejected=rejected)

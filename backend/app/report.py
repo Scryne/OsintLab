@@ -250,7 +250,8 @@ def to_markdown(r: dict, tlp: str = "CLEAR") -> str:
     if r["evidence"]:
         lines += ["## Kanıt dosyaları", "", "| Tür | Dosya | Duruş | SHA-256 |", "| --- | --- | --- | --- |"]
         for e in r["evidence"]:
-            name = (e.get("file_path") or "").replace("\\", "/").split("/")[-1]
+            # Kasadaki ad `<16hex>-<özgün ad>`; özetin tamamı zaten son sütunda.
+            name = re.sub(r"^[0-9a-f]{16}-(?=.)", "", (e.get("file_path") or "").replace("\\", "/").split("/")[-1])
             digest = f"`{e['content_hash']}`" if e.get("content_hash") else "— (dosyasız kayıt)"
             lines.append(f"| {_cell(e.get('evidence_type'))} | {_cell(name) or '—'} | {STANCE_LABELS.get(e['stance'], e['stance'])} | {digest} |")
         lines.append("")

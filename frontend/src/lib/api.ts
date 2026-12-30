@@ -188,7 +188,7 @@ export const api = {
       decisions: {
         from_entity_id: string;
         to_entity_id: string;
-        action: "CREATE" | "REJECT";
+        action: "CREATE" | "REJECT" | "RESET";
         relation_type?: string;
         confidence?: number;
       }[]
@@ -324,7 +324,7 @@ export const api = {
     // Faz 21: claim'in DEĞDİĞİ entity'ler — öznesinden (`about`) ayrı bir ilişki.
     mentionCandidates: () => get<ClaimMentionGroup[]>("/claims/mentions/candidates"),
     decideMentions: (
-      decisions: { claim_id: string; entity_id: string; action: "CONFIRM" | "REJECT"; matched_on?: string }[]
+      decisions: { claim_id: string; entity_id: string; action: "CONFIRM" | "REJECT" | "RESET"; matched_on?: string }[]
     ) => post<MentionBatchResult>("/claims/mentions/batch", { decisions }),
     mentions: (id: string) =>
       get<{ entity_id: string; name: string; entity_type: string; matched_on: string }[]>(

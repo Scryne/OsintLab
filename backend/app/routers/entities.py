@@ -521,7 +521,7 @@ def decide_relations(payload: RelationBatch) -> RelationBatchResult:
     # bırakmak, istemciye "hiçbir şey olmadı" deyip grafı değiştirmiş olmak demekti.
     for decision in payload.decisions:
         action = decision.action.upper()
-        if action not in ("CREATE", "REJECT"):
+        if action not in ("CREATE", "REJECT", "RESET"):
             raise HTTPException(status_code=422, detail=f"Geçersiz aksiyon: {decision.action}")
         for entity_id in (decision.from_entity_id, decision.to_entity_id):
             if fetch_one(conn.execute("MATCH (e:Entity {id: $id}) RETURN e.id AS id", {"id": entity_id})) is None:
@@ -551,6 +551,13 @@ def decide_relations(payload: RelationBatch) -> RelationBatchResult:
                 skipped += 1  # aynı türde aktif ilişki zaten var — ikizi kurulmaz
                 continue
             created += 1
+        elif action == "RESET":
+            # "İlgisiz" kararını geri alır: çift yeniden aday olur.
+            conn.execute(
+                "MATCH (a:Entity)-[r:RELATION_REJECTED]->(b:Entity) "
+                "WHERE (a.id = $aid AND b.id = $bid) OR (a.id = $bid AND b.id = $aid) DELETE r",
+                {"aid": decision.from_entity_id, "bid": decision.to_entity_id},
+            )
         else:
             already = fetch_one(
                 conn.execute(

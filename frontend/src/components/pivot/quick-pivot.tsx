@@ -39,11 +39,18 @@ export function QuickPivot() {
 
   async function go(e: React.FormEvent) {
     e.preventDefault();
-    if (!det?.id || busy) return;
+    if (!typed || busy) return;
     setBusy(true);
     try {
-      if (!det.exists) await api.selectors.create(typed);
-      router.push(selectorHref(det.id));
+      // Yapıştırıp hemen Enter'a basınca tanıma henüz dönmemiş olur; sonuç burada beklenir.
+      const found = det ?? (await api.selectors.detect(typed));
+      if (!found.id) {
+        setResult({ for: typed, det: found });
+        setBusy(false);
+        return;
+      }
+      if (!found.exists) await api.selectors.create(typed);
+      router.push(selectorHref(found.id));
     } catch (err) {
       toast(errText(err, "Seçici açılamadı."), "error");
       setBusy(false);
@@ -55,7 +62,7 @@ export function QuickPivot() {
       <Label htmlFor="quick-pivot">Elindeki değeri yapıştır</Label>
       <div className="mt-1.5 flex gap-2">
         <Input id="quick-pivot" value={value} onChange={(e) => setValue(e.target.value)} placeholder="ornek.com, 203.0.113.7, CVE-2026-1234, AS13335" className="font-mono" autoComplete="off" spellCheck={false} />
-        <Button type="submit" variant="outline" disabled={!det?.id || busy}>
+        <Button type="submit" variant="outline" disabled={!typed || busy || (!!det && !det.id)}>
           {det?.exists === false ? "Ekle ve aç" : "Aç"}
         </Button>
       </div>

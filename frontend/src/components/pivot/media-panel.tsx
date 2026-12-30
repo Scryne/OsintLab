@@ -100,7 +100,7 @@ function Media({ evidenceId }: { evidenceId: string }) {
               {data.similar.map((s: { evidence_id: string; file_path: string; distance: number }) => (
                 <li key={s.evidence_id}>
                   <Link href={`/evidence?id=${encodeURIComponent(s.evidence_id)}`} className="link">
-                    {fileName(s.file_path).replace(/^[0-9a-f]{16}-/, "")}
+                    {fileName(s.file_path)}
                   </Link>
                   , 64 noktadan {s.distance} tanesi farklı
                 </li>

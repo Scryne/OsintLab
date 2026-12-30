@@ -69,7 +69,23 @@ export default function RelationCandidatesPage() {
         action === "CREATE"
           ? `${fmtInt(res.created)} ilişki kuruldu.${res.skipped ? ` ${res.skipped} çift zaten bu türle bağlıydı.` : ""}`
           : `${fmtInt(res.rejected)} çift ilgisiz sayıldı, bir daha önerilmez.`,
-        "success"
+        "success",
+        action === "REJECT"
+          ? {
+              action: {
+                label: "Geri al",
+                onClick: async () => {
+                  try {
+                    await api.entities.decideRelations(list.map((c) => ({ from_entity_id: c.a.entity_id, to_entity_id: c.b.entity_id, action: "RESET" as const })));
+                    setCurrentKey(pairKey(list[0]));
+                    reload();
+                  } catch (err) {
+                    toast(errText(err, "Karar geri alınamadı."), "error");
+                  }
+                },
+              },
+            }
+          : undefined
       );
       reload();
     } catch (err) {

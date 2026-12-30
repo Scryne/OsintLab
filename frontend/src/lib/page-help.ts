@@ -45,6 +45,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
       "Liste sinyale göre sıralıdır. Sinyal bir olasılık değil, kaydın bakılmayı ne kadar hak ettiğidir.",
       "Kısa listeden başla, sonra kaynağa ya da banda göre daralt.",
       "İlgisizleri gerekçesiyle toplu ele. Kalanları terfi ettir, kaynak ve varlık önerisi hazır gelir.",
+      "Klavye: J ve K gezer, X seçer, E eler, T terfi düğmesine götürür. Terfi geri alınamadığı için Enter ile onaylanır.",
       "Bir kaydın neden orada olduğunu gerekçelerinden oku, her puanın ağırlığı yazar.",
     ],
     warnings: [

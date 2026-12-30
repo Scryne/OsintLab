@@ -161,7 +161,7 @@ class RelationPairCandidate(BaseModel):
 class RelationDecision(BaseModel):
     from_entity_id: str
     to_entity_id: str
-    # CREATE | REJECT
+    # CREATE | REJECT | RESET (reddi geri al)
     action: str
     # CREATE için zorunlu; REJECT için yok sayılır.
     relation_type: str = ""
@@ -883,7 +883,7 @@ class ClaimMentionGroup(BaseModel):
 class MentionDecision(BaseModel):
     claim_id: str
     entity_id: str
-    # CONFIRM | REJECT
+    # CONFIRM | REJECT | RESET (kararı geri al)
     action: str
     matched_on: str = ""
 

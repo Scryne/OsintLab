@@ -316,7 +316,7 @@ def _clear_scan_failure(conn, schedule: dict) -> None:
 def get_schedule_row(conn, schedule_id: str) -> dict | None:
     return fetch_one(
         conn.execute(
-            f"{_SCHEDULE_MATCH}WHERE s.id = $id RETURN {_SCHEDULE_FIELDS}", {"id": schedule_id}
+            f"{_SCHEDULE_MATCH}WHERE s.id = $id AND s.removed_at IS NULL RETURN {_SCHEDULE_FIELDS}", {"id": schedule_id}
         )
     )
 
@@ -324,11 +324,11 @@ def get_schedule_row(conn, schedule_id: str) -> dict | None:
 def list_schedule_rows(conn, *, active: bool | None = None) -> list[dict]:
     if active is None:
         return fetch_all(
-            conn.execute(f"{_SCHEDULE_MATCH}RETURN {_SCHEDULE_FIELDS} ORDER BY s.created_at")
+            conn.execute(f"{_SCHEDULE_MATCH}WHERE s.removed_at IS NULL RETURN {_SCHEDULE_FIELDS} ORDER BY s.created_at")
         )
     return fetch_all(
         conn.execute(
-            f"{_SCHEDULE_MATCH}WHERE s.active = $active RETURN {_SCHEDULE_FIELDS} ORDER BY s.created_at",
+            f"{_SCHEDULE_MATCH}WHERE s.active = $active AND s.removed_at IS NULL RETURN {_SCHEDULE_FIELDS} ORDER BY s.created_at",
             {"active": active},
         )
     )

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { errText, fmtInt } from "@/lib/format";
+import { errText, fileName, fmtInt } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { Section } from "@/components/desk/page";
 import { ErrorState } from "@/components/ui/state";
@@ -79,7 +79,7 @@ export function AchMatrix({ investigationId, revision, readOnly, onChanged }: { 
             {data.evidence.map((e) => (
               <tr key={e.id} className="border-b border-line align-top">
                 <th scope="row" className="max-w-64 min-w-44 py-2.5 pr-4 font-normal">
-                  <span className="block break-words">{e.name}</span>
+                  <span className="block break-words">{fileName(e.name)}</span>
                   <span className="text-[0.8125rem] text-text-tertiary">{e.diagnostic ? e.evidence_type : `${e.evidence_type}, ayırt edici değil`}</span>
                 </th>
                 {hyps.map((h) => {

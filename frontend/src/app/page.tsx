@@ -102,7 +102,7 @@ export default function DeskPage() {
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 leading-snug text-pretty break-words">{firstLine(i.raw_content)}</p>
                   <p className="mt-1 text-[0.8125rem] text-text-tertiary">
-                    {i.story_hosts.length > 1 ? `${i.story_hosts.length} site` : (i.host ?? "elle girildi")}, {fmtRelative(i.created_at)}
+                    {i.story_hosts.length > 1 ? `${i.story_hosts.length} site` : (i.host ?? "elle girildi")}, {fmtRelative(i.observed_at ?? i.created_at)}
                   </p>
                 </div>
                 <SignalMeter score={i.signal_score} threshold={queue.data?.high_signal_threshold ?? 0.4} className="mt-1" />

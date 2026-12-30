@@ -42,15 +42,28 @@ export default function MentionsPage() {
     if (!keys.length || busy) return;
     setBusy(true);
     try {
-      const res = await api.claims.decideMentions(
-        keys.map((k) => {
-          const [claim_id, entity_id] = k.split("::");
-          return { claim_id, entity_id, action, matched_on: matchedOn.get(k) };
-        })
-      );
+      const decisions = keys.map((k) => {
+        const [claim_id, entity_id] = k.split("::");
+        return { claim_id, entity_id, action, matched_on: matchedOn.get(k) };
+      });
+      const back = current?.claim_id ?? null;
+      const res = await api.claims.decideMentions(decisions);
       if (current && keysOf(current).every((k) => keys.includes(k))) setCurrentId(groups[index + 1]?.claim_id ?? null);
       selection.clear();
-      toast(action === "CONFIRM" ? `${fmtInt(res.confirmed)} bağ kuruldu.` : `${fmtInt(res.rejected)} öneri reddedildi.`, "success");
+      toast(action === "CONFIRM" ? `${fmtInt(res.confirmed)} bağ kuruldu.` : `${fmtInt(res.rejected)} öneri reddedildi.`, "success", {
+        action: {
+          label: "Geri al",
+          onClick: async () => {
+            try {
+              await api.claims.decideMentions(decisions.map((d) => ({ ...d, action: "RESET" as const })));
+              setCurrentId(back);
+              reload();
+            } catch (err) {
+              toast(errText(err, "Karar geri alınamadı."), "error");
+            }
+          },
+        },
+      });
       reload();
     } catch (err) {
       toast(errText(err, "Karar kaydedilemedi."), "error");

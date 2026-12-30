@@ -670,7 +670,7 @@ MODULES = [
            "selector", ("domain", "ip", "url"), PASSIVE, frozenset({"urlscan.io"}), run_urlscan, cache_hours=24,
            docs_url="https://urlscan.io/docs/search/", terms_note="Anonim arama yalnızca herkese açık taramaları ve son ~30 günü görür."),
     Module("http", "HTTP parmak izi", "Hedefin kendi sunucusu",
-           "Sayfa başlığı, üretici yazılım, site simgesi (favicon) hash'i (Shodan `http.favicon.hash` sorgusu için), analitik kimlikleri, dış bağlantılar.",
+           "Sayfa başlığı, üretici yazılım, site simgesi (favicon) hash'i (Shodan http.favicon.hash sorgusu için), analitik kimlikleri, dış bağlantılar.",
            "selector", ("domain", "url"), ACTIVE, frozenset(), run_http, cache_hours=24,
            terms_note="AKTİF: hedef sunucu isteği loglarında görür."),
 ]

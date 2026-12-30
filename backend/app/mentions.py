@@ -39,7 +39,7 @@ def _decided_pairs(conn) -> set[tuple[str, str]]:
         (row["claim_id"], row["entity_id"])
         for row in fetch_all(
             conn.execute(
-                "MATCH (c:Claim)-[m:MENTIONS]->(e:Entity) "
+                "MATCH (c:Claim)-[m:MENTIONS]->(e:Entity) WHERE m.status <> 'PENDING' "
                 "RETURN c.id AS claim_id, e.id AS entity_id"
             )
         )

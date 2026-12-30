@@ -695,7 +695,7 @@ def render_source_note(conn, source: dict) -> str:
     lines.append("## Otomatik Tarama")
     schedules = fetch_all(
         conn.execute(
-            "MATCH (sc:ScanSchedule)-[:SCANS_SOURCE]->(src:Source {id: $id}) "
+            "MATCH (sc:ScanSchedule)-[:SCANS_SOURCE]->(src:Source {id: $id}) WHERE sc.removed_at IS NULL "
             "RETURN sc.url AS url, sc.mode AS mode, sc.interval_minutes AS interval_minutes, "
             "sc.active AS active, sc.last_run_at AS last_run_at, sc.last_status AS last_status, "
             "sc.last_error AS last_error, sc.last_new_count AS last_new_count "

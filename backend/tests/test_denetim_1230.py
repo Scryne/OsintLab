@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app import aging, archive, docint, entityextract, pivot, report, stixexport, vault
+from app import aging, archive, docint, entityextract, pivot, report, scanning, stixexport, vault
 from app.enrichment import engine
 from app.enrichment.base import PASSIVE, Module, Result
 from app.labels import INBOX_TYPE_LABELS, INVESTIGATION_LABELS
@@ -402,3 +402,53 @@ def test_entity_recall_carries_the_publication_date(client, make_entity, make_so
                                  "valid_from": "2024-03-01T00:00:00Z"})
     row = client.get(f"/entities/{entity['id']}/recall").json()["related_claims"][0]
     assert row["valid_from"].startswith("2024-03-01")
+
+
+def test_mention_decision_can_be_undone(client, make_entity, make_source):
+    name = f"Ornekliman{uuid.uuid4().hex[:6]}"
+    entity, source = make_entity(name=name), make_source()
+    claim = client.post("/claims", json={"text": f"{name} açıldı", "source_id": source["id"]}).json()
+    pair = {"claim_id": claim["id"], "entity_id": entity["id"], "matched_on": name}
+
+    def pending():
+        return any(g["claim_id"] == claim["id"] for g in client.get("/claims/mentions/candidates").json())
+
+    assert pending()
+    for action in ("REJECT", "CONFIRM"):
+        client.post("/claims/mentions/batch", json={"decisions": [{**pair, "action": action}]})
+        assert not pending()
+        client.post("/claims/mentions/batch", json={"decisions": [{**pair, "action": "RESET"}]})
+        assert pending() and client.get(f"/claims/{claim['id']}/mentions").json() == []
+
+
+def test_unrelated_pair_decision_can_be_undone(client, make_entity, make_event):
+    a, b, event = make_entity(), make_entity(), make_event()
+    for e in (a, b):
+        client.put(f"/events/{event['id']}/entities/{e['id']}", json={"role": "ilgili"})
+
+    def pending():
+        return any({p["a"]["entity_id"], p["b"]["entity_id"]} == {a["id"], b["id"]}
+                   for p in client.get("/entities/relations/candidates").json())
+
+    def decide(x, y, action):
+        r = client.post("/entities/relations/batch", json={"decisions": [{"from_entity_id": x["id"], "to_entity_id": y["id"], "action": action}]})
+        assert r.status_code == 200, r.text
+
+    assert pending()
+    decide(a, b, "REJECT")
+    assert not pending()
+    decide(b, a, "RESET")
+    assert pending()
+
+
+def test_removed_schedule_leaves_the_list_and_paused_one_stays(client, conn, make_source):
+    src = make_source()
+    keep, gone = (scanning.create_schedule(
+        conn, source_id=src["id"], url=f"https://example.com/{src['id']}/{n}", mode="rss",
+        interval_minutes=60, item_limit=5, since_days=7, label=None) for n in ("a", "b"))
+    client.patch(f"/collectors/schedules/{keep}", json={"active": False})
+    assert client.delete(f"/collectors/schedules/{gone}").status_code == 204
+    ids = {s["id"] for s in client.get("/collectors/schedules").json()}
+    assert keep in ids and gone not in ids
+    assert client.patch(f"/collectors/schedules/{gone}", json={"active": True}).status_code == 404
+    assert client.delete(f"/collectors/schedules/{gone}").status_code == 404
