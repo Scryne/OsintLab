@@ -21,7 +21,8 @@ bittiğinde `asama` alanını sırayla güncelle: `fikir` → `denetim` → `fin
 - `DESIGN.md` (proje kökünde) — bu projeye özel frontend kimliği. Google DESIGN.md
   spec'i (alpha): normatif token değerleri YAML frontmatter'da, gerekçe Markdown'da.
   `npx @google/design.md lint DESIGN.md` ile doğrulanır.
-- `docs/Design.md` — yalnızca Kontrast Sözleşmesi (ölçüm kaydı). Token değeri içermez.
+- `docs/Design.md` — kontrast ölçümü. Token değeri içermez.
+- `docs/denetim-2026-12-30.md` — son denetim: bulgular, kararlar, özellik listesi
 
 ## Nasıl çalıştırılır
 
@@ -36,18 +37,12 @@ Proje kökünden:
 .\start.ps1 -RemoveAutostart    # o görevi kaldır
 ```
 
-**Autostart ve Faz 12.** Zamanlanmış tarama (Faz 12) yalnızca backend ayaktayken çalışır.
-`-InstallAutostart`, `OsintLab Backend` adlı bir Windows zamanlanmış görevi kurar: oturum
-açılışından 1 dk sonra `pythonw run_service.py --port 8420` ile backend'i **pencere açmadan**
-başlatır, log `data/logs/backend.log`'a döngüsel olarak yazılır. Görev süresiz çalışır
-(varsayılan 3 günlük limit sıfırlandı — yoksa backend üç gün sonra sessizce ölürdü).
+**Zamanlanmış tarama** yalnız backend açıkken çalışır; kaçırılan tur ilk açılışta yapılır. Backend'i oturum
+açılışında başlatan Windows görevi (`OsintLab Backend`) 2026-12-20'de bilerek kaldırıldı, kendiliğinden yeniden
+kurma. İstenirse `-InstallAutostart` onu `pythonw run_service.py --port 8420` ile kurar, log
+`data/logs/backend.log`'a yazılır. Backend zaten ayaktaysa `start.ps1` yalnız arayüzü başlatır.
 
-Bu yüzden `start.ps1` artık dolu portta çıkmıyor: backend zaten ayaktaysa yalnızca frontend'i
-başlatır. `-Stop` ise önce `Stop-ScheduledTask` çağırır — process'i doğrudan öldürmek görevi
-"başarısız" bitirir ve yeniden-başlatma ayarı, bilerek kapattığın backend'i 5 dk sonra geri
-getirirdi.
-
-- Dashboard: http://localhost:3000
+- Arayüz: http://localhost:3000
 - API dokümantasyonu: http://127.0.0.1:8420/docs
 - Obsidian vault: `data/vault/` ("Open folder as vault")
 
@@ -101,8 +96,7 @@ klasöre koymak yeterli.
 
 `tesseract.exe` **PATH'te aranmıyor**, bilinen konumlardan bulunuyor (`backend/app/docint.py`).
 Bu bilinçli: winget kurulumdan sonra PATH'i günceller ama zaten çalışan süreçler bunu görmez,
-ve bu projede backend bir Windows zamanlanmış görevi olarak oturum açılışında başlıyor —
-yani OCR "kurulu ama görünmez" olur, taranmış belgeler sebebi söylenmeden okunamazdı. Farklı
+ve backend eski ortamla açılmış bir pencereden başlatılabilir, yani OCR "kurulu ama görünmez" olur, taranmış belgeler sebebi söylenmeden okunamazdı. Farklı
 bir konumdaysa `OSINTLAB_TESSERACT` ortam değişkeniyle yol verilebilir.
 
 ## Versiyon sonu ölçüm turu
@@ -148,9 +142,7 @@ Operasyonel detay ve `.claude/skills/osint-brain/SKILL.md`'de.
 
 ## Frontend
 
-Taban disiplin global `~/.claude/CLAUDE.md`'deki Dark Glassmorphism kuralları — bunlar sabit
-ve her projede aynı. Projeye özel karakteri kökteki `DESIGN.md` belirler. Çelişki olduğunda
-`DESIGN.md` global varsayılanı ezer.
+Görünümün tek kaynağı kökteki `DESIGN.md`'dir; global bir estetik yok.
 
 Araç sırası (yeni arayüz): `frontend-design` + `design-taste` (yön ve anti-slop) →
 `baseline-ui` (stack kontratı, sürekli açık) → `shadcn`/`21st` MCP (component) →
@@ -162,22 +154,16 @@ toparlarken `improve-ui` ile başla. Ayrıntı: global `~/.claude/CLAUDE.md`.
 `fixing-metadata` bu projede çalıştırılmaz: tek kullanıcılı, `localhost`'ta çalışan bir
 araçta OG etiketi/canonical üretmek boş iş.
 
-### Frontend'in mevcut durumu (2026-09-06)
+### Arayüz (2026-12-30'da baştan tasarlandı)
 
-v3'e başlamadan önce bir **sertleştirme turu** yapıldı — detay: `docs/Frontend-Cilasi.md`,
-özet: `docs/Roadmap.md` → "Ara iş: Frontend Sertleştirme Turu". Bilinmesi gerekenler:
-
-- **Lint 0, derleme temiz.** Bu bir taban çizgisi: yeni iş lint'i kirletmemeli.
-- **Kontrast bir sözleşme.** Renk bu projede bilgi taşıyor; zemin/nokta hâli ile metin hâli
-  AYRI tokenlar (`--confidence-*` vs `--confidence-*-text`). Metin için ham rampa rengini
-  kullanma. Yeni renk eklerken ölç, tahmin etme — `docs/Design.md`.
-- **Kapalı dialoglar veri çekmez.** `useApi(() => (open ? api.x.list() : Promise.resolve([])),
-  [open])` kalıbı zorunlu: koşulsuz çekim `/observations`'ta tek açılışta 2336 isteğe yol
-  açmıştı. Satır başına render edilen bir dialog yazarken bunu unutma.
-- **Reddedilmiş bir karar var:** confidence renginin kart kenarına inmesi denendi ve geri
-  alındı (gerekçe `DESIGN.md` "Do's and Don'ts"ta). Faz 18-20 grafı çeşitlendirmeden
-  yeniden denenmesin. (2026-09-08 ara ölçümü Roadmap'te: claim tarafı hâlâ %85 iki durumda,
-  event tarafı dengeli ama 6 satır — karar Faz 19-20 sonrasına ertelendi.)
+- Yön, gerekçe ve reddedilen seçenekler `DESIGN.md`'de ("Tartı masası"). Renk yalnız güven ve öncelik söyler;
+  arayüzün kendisi renksizdir. Kart yok, bölme var; tek dolu düğme; en küçük metin 12 px.
+- Gezinme tek yerde: `frontend/src/lib/nav.ts`. Ekran dili: `docs/Terim-Sozlugu.md`; ham enum ekrana çıkmaz.
+- **Kapalı diyalog veri çekmez** (`FormDialog` gövdeyi açılınca kurar). Koşulsuz çekim `/observations`'ta tek
+  açılışta 2336 isteğe yol açmıştı.
+- Metinde ham rampa rengi kullanılmaz, `-text` hâli kullanılır; ölçüm `docs/Design.md`.
+- Toplu ya da tek tuşlu karar "Geri al" ile gelir; terfi geri alınamadığı için `T` yalnız düğmeye götürür.
+- Deneme ve ekran görüntüsü için `scripts/demo_veri.py`, ayrı `OSINTLAB_DATA_DIR` ile. `data/` gerçek veridir.
 
 ### Faz 18 sonrası (2026-09-08)
 

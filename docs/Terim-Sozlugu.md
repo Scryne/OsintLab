@@ -56,6 +56,10 @@ teknik terim olarak kalır.
 | Memory Recall | Hafıza sorgusu | |
 | Vault | Kasa (Obsidian kasası) | |
 | Workstation | Çalışma istasyonu | |
+| Story (kuyruk grubu) | Haber | Aynı haberi anlatan gözlemler tek satır |
+| Shortlist | Kısa liste | Günün bakmaya değer haberleri |
+| Signal | Sinyal | Gözlemin bakılmayı ne kadar hak ettiği; olasılık değil |
+| Arşiv: DOGRULANDI / DEGISMIS / ERISILEMEDI / ARSIVLENDI | Kaynak yerinde / Kaynak değişmiş / Kaynağa erişilemedi / Bakılmadı | "Doğrulandı" iddia durumudur, arşivde kullanılmaz |
 
 ## Durum adları
 
@@ -69,18 +73,22 @@ teknik terim olarak kalır.
 | Inbox: NEW / IGNORED / CONFIRMED / REJECTED / INVESTIGATING / FOLLOWED | Yeni / Yoksayıldı / Onaylandı / Reddedildi / Araştırılıyor / Takipte |
 | SOURCE FACT / SYSTEM INFERENCE / AI ANALYSIS / USER INTERPRETATION | KAYNAK OLGUSU / SİSTEM ÇIKARIMI / YZ ANALİZİ / KULLANICI YORUMU |
 
-## Yan menü grupları
+## Gezinme
 
-Hiçbir sayfa kaldırılmadı; 20 satır iş akışı sırasına göre gruplandı.
+Menü analistin iş sırasıdır (`frontend/src/lib/nav.ts`); 20 sayfanın hiçbiri kaldırılmadı.
 
-- *(üstte)* Ana Çalışma Alanı, Gelen Kutusu
-- **Toplama:** Kaynaklar, Toplayıcılar, Gözlemler, Terfi Kuyruğu
-- **Değerlendirme:** Doğrulama, Varlık Adayları, Bağ Adayları, İlişki Adayları, Olası Eşleşmeler
-- **Bilgi Grafı:** Varlıklar, Olaylar, Soruşturmalar, Graf
-- **Kanıt:** Kanıt Kasası, Kaynak Arşivi
-- **Altyapı ve Araçlar:** Seçiciler, Zenginleştirme, Araç Rehberi
+- **Masa:** Masa (eski adı Ana Çalışma Alanı), Gelen Kutusu
+- **Topla:** Gözlemler, Kaynaklar, Toplayıcılar
+- **Tart:** Terfi Kuyruğu, Varlık Adayları, Bağ Adayları, İlişki Adayları, Olası Eşleşmeler
+- **Doğrula:** Doğrulama, Kanıt Kasası, Kaynak Arşivi
+- **Çöz:** Varlıklar, Olaylar, Graf, Seçiciler
+- **Dosyala:** Soruşturmalar
+- **Araçlar:** Zenginleştirme, Araç Rehberi
 
 ## Yazım
 
 Tam imlalı Türkçe: "hâlâ", "hâle", "isteğe bağlı" (opsiyonel değil), "düğme" (buton değil),
 "grafta" (graf'ta değil). Eylem düğmeleri eylemi söyler ("İlişkiyi kaldır", "Evet" değil).
+
+Ekran metninde uzun tire ve " · " ayracı kullanılmaz. Sayılar Türkçe yazılır (0,45; 1.284). Toplanan metin
+olduğu gibi gösterilir, düzeltilmez.

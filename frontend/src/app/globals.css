@@ -41,13 +41,13 @@
   --priority-high: #dd5a46;
   --priority-critical: #e23a6b;
 
-  --confidence-unknown-text: #76869d;
-  --confidence-observed-text: #528ab6;
-  --confidence-reported-text: #2f8fa6;
+  --confidence-unknown-text: #798aa2;
+  --confidence-observed-text: #558db9;
+  --confidence-reported-text: #3293aa;
   --confidence-supported-text: #34a183;
   --confidence-corroborated-text: #c99a3e;
   --confidence-high_confidence-text: #e8b84b;
-  --confidence-contradicted-text: #cd6284;
+  --confidence-contradicted-text: #cf6788;
 
   --priority-info-text: #9099ad;
   --priority-low-text: #9993d1;

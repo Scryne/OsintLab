@@ -23,7 +23,8 @@ import { entityTypeLabel } from "@/lib/labels";
 // altında çakışma pası çok iş yapmak zorunda kalıyor, üstünde graf gereksiz seyreliyor.
 const AREA_PER_NODE = 11_000;
 const DEFAULT_WIDTH = 900;
-const ASPECT_WIDE = 900 / 620;
+const ASPECT_WIDE = 1.9; // masaüstünde graf ilk ekrana sığar
+const MIN_HEIGHT = 440;
 const ASPECT_NARROW = 1 / 1.35;
 const NARROW = 640;
 const ITERATIONS = 300;
@@ -55,7 +56,7 @@ function nodeRadius(node: GraphNode): number {
 function canvasSize(count: number, container: number): { width: number; height: number } {
   const aspect = container < NARROW ? ASPECT_NARROW : ASPECT_WIDE;
   const width = Math.max(container, Math.sqrt(count * AREA_PER_NODE * aspect));
-  return { width: Math.round(width), height: Math.round(width / aspect) };
+  return { width: Math.round(width), height: Math.round(Math.max(MIN_HEIGHT, width / aspect)) };
 }
 
 /** Düğüm id'sinden 0-1 arası deterministik iki sayı — rastgele başlangıcın yerine. */
@@ -182,6 +183,7 @@ function placeLabels(nodes: Positioned[], W: number, H: number): Map<string, Lab
     const r = nodeRadius(n);
     return [n.x - r, n.y - r, n.x + r, n.y + r];
   });
+  boxes.push([W - CONTROL_ZONE_W, 0, W, CONTROL_ZONE_H - 12]);
   const hits = (a: Box, skip: number) => boxes.some((b, i) => i !== skip && a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
   const spots = new Map<string, LabelSpot>();
   const order = nodes.map((n, i) => ({ n, i })).filter(({ n }) => n.degree > 0).sort((a, b) => b.n.degree - a.n.degree || a.n.id.localeCompare(b.n.id));

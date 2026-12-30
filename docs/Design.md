@@ -1,53 +1,40 @@
----
-proje: OsintLab
-created: 2026-09-02
-updated: 2026-09-06
-type: design-sistemi-ek
----
-# OsintLab — Design Sistemi (ek notlar)
+# Kontrast sözleşmesi
 
-> **Tasarım kimliğinin doğruluk kaynağı artık proje kökündeki `DESIGN.md`'dir.**
-> 2026-09-06'da Google DESIGN.md spec'ine (alpha) geçildi: normatif token değerleri orada,
-> YAML frontmatter'da yaşıyor ve makine doğrulanabilir:
->
-> ```bash
-> npx @google/design.md lint DESIGN.md
-> npx @google/design.md export --format css-tailwind DESIGN.md
-> ```
->
-> Bu dosya silinmedi çünkü bir şey taşıyor: aşağıdaki **Kontrast Sözleşmesi**, spec'in
-> frontmatter şemasına sığmayan bir ölçüm ve gerekçe kaydı. Token DEĞERLERİ burada
-> tekrarlanmaz — bir değeri değiştireceksen `DESIGN.md`'yi düzenle, sonra buradaki
-> ölçümü yenile.
+Tasarım kimliği ve token değerleri kökteki `DESIGN.md`'dedir. Burada yalnız ölçüm durur.
 
-## Kontrast Sözleşmesi (2026-09-06)
+Renk bu projede bilgi taşır (güven ve öncelik), bu yüzden okunabilirliği bir tercih değil kısıttır. Bir rengin işaret
+hâli (sütun, çizgi, kare) ile metin hâli (`-text`) ayrı tokendır: işaret eşiği 3:1, metin eşiği 4,5:1. Rampanın anlamı
+değişmez; eşik tonla değil açıklıkla tutturulur.
 
-Renk bu projede bilgi taşıyor, dolayısıyla okunabilirliği bir tercih değil bir kısıt.
-Rampaların **anlamı** (soğuk→sıcak sıra, CONTRADICTED'ın rampa dışında durması, priority'nin
-ayrı aile olması) dokunulmaz; kontrast bunun **üzerine** ton değil açıklık oynayarak sağlanır.
+## Ölçüm (2026-12-30)
 
-**Kural: bir rengin zemin/nokta/kenarlık hâli ile metin hâli ayrı tokenlardır.**
+Zeminler: taban `#0f1113`, en açık yüzey (diyalog) `#1b1f23`. İşaretler taban üzerinde, metin iki zeminde de eşiği geçer.
 
-| Kullanım | Token | Eşik | Ölçüm zemini |
-| --- | --- | --- | --- |
-| Nokta, kenarlık, rail bloğu, kart kenarı | `--confidence-*`, `--priority-*` | 3:1 (WCAG 1.4.11, UI bileşeni) | `.glass-panel` (#1b1c1e) |
-| Badge/etiket metni (`text-xs` = 12px) | `--confidence-*-text`, `--priority-*-text` | 4.5:1 | aşağıya bkz. |
-| Link/vurgu metni | `--brand-accent-text` | 4.5:1 | cam + surface |
-| Buton zemini | `--brand-accent` | — | metin `--brand-accent-foreground`'dan |
+| Token | Taban | Diyalog | Eşik |
+|---|---|---|---|
+| `confidence-unknown` | 3,39 | 2,97 | 3 |
+| `confidence-observed` | 3,47 | 3,04 | 3 |
+| `confidence-reported` | 5,05 | 4,42 | 3 |
+| `confidence-supported` | 5,92 | 5,19 | 3 |
+| `confidence-corroborated` | 7,37 | 6,45 | 3 |
+| `confidence-high_confidence` | 10,26 | 8,99 | 3 |
+| `confidence-contradicted` | 4,01 | 3,51 | 3 |
+| `priority-info` | 4,16 | 3,65 | 3 |
+| `priority-low` | 4,64 | 4,07 | 3 |
+| `priority-medium` | 5,17 | 4,53 | 3 |
+| `priority-high` | 5,07 | 4,44 | 3 |
+| `priority-critical` | 4,55 | 3,99 | 3 |
+| `confidence-unknown-text` | 5,38 | 4,71 | 4,5 |
+| `confidence-observed-text` | 5,31 | 4,65 | 4,5 |
+| `confidence-reported-text` | 5,31 | 4,65 | 4,5 |
+| `confidence-supported-text` | 5,92 | 5,19 | 4,5 |
+| `confidence-corroborated-text` | 7,37 | 6,45 | 4,5 |
+| `confidence-high_confidence-text` | 10,26 | 8,99 | 4,5 |
+| `confidence-contradicted-text` | 5,36 | 4,70 | 4,5 |
+| `priority-info-text` | 6,62 | 5,80 | 4,5 |
+| `priority-low-text` | 6,71 | 5,88 | 4,5 |
+| `priority-medium-text` | 6,78 | 5,94 | 4,5 |
+| `priority-high-text` | 6,72 | 5,89 | 4,5 |
+| `priority-critical-text` | 6,44 | 5,64 | 4,5 |
 
-**Ölçüm zemini iki badge'de farklıdır — karıştırılmamalı:**
-- `ConfidenceBadge` saydamdır; metin doğrudan cam/surface üzerindedir.
-- `PriorityBadge` kendi rengiyle **%22 tint'lenmiş** bir pill'dir; metin o tint üzerindedir
-  ve zemin renge yaklaştığı için kontrast belirgin şekilde düşer. Bu yüzden priority metin
-  tokenları confidence'dakilerden daha açıktır. Tint'i düşürmek çözüm değildir: %10'a
-  indirilse bile ham renkle tavan 4.15'tir.
-
-**2026-09-06 denetiminde düzeltilenler.** Ölçülmeden önce yedi token kalıyordu; en kötüsü,
-en çok görülmesi gereken iki durumun (CONTRADICTED 3.61, CRITICAL 4.10) en zor okunanlar
-arasında olmasıydı. `UNKNOWN` ise nokta olarak 2.32 ile 3:1'i bile geçmiyordu — rampanın en
-sönük ucu fiilen görünmezdi; ham değeri `#4B5768 → #5B697D` yükseltildi (luminans sırası
-korunarak, tek ham değer değişikliği).
-
-**Yeni renk eklerken:** `frontend/src/app/globals.css` içindeki tokenları okuyup her eşiği
-yeniden ölçen doğrulama, Paket 1 çalışmasında kullanıldı; token eklendiğinde aynı ölçüm
-tekrarlanmalı. Değerler elle tahmin edilmez.
+`frontend/src/app/globals.css` içindeki bir renk değişince tablo yeniden ölçülür; değer elle tahmin edilmez.

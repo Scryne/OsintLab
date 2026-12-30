@@ -35,8 +35,8 @@ export default function DeskPage() {
   const openCases = investigations.data?.filter((i) => ["OPEN", "ACTIVE", "PAUSED"].includes(i.status)).length;
 
   const parts = [
-    stats && stats.shortlist > 0 && `${fmtInt(stats.shortlist)} haber tartılmayı bekliyor`,
-    inbox.data && inbox.data.length > 0 && `${fmtInt(inbox.data.length)} bildirim öncelikli`,
+    stats && stats.shortlist > 0 && `Bugün bakmaya değer ${fmtInt(stats.shortlist)} haber`,
+    inbox.data && inbox.data.length > 0 && `${fmtInt(inbox.data.length)} öncelikli bildirim`,
   ].filter(Boolean);
   const title = !stats || !inbox.data ? "Masa" : parts.length ? parts.join(", ") : "Bugün bekleyen bir karar yok";
 

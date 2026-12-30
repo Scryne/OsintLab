@@ -1,8 +1,8 @@
 """
 Backend'i **pencere açmadan** ve **dosyaya log yazarak** çalıştıran servis girişi.
 
-Faz 12'nin autostart'ı (`start.ps1 -InstallAutostart` ile kurulan Windows zamanlanmış görevi)
-bunu `pythonw.exe run_service.py --port 8420` diye çağırır. `pythonw` konsol açmaz — oturum
+İsteğe bağlı otomatik başlatma (`start.ps1 -InstallAutostart` ile kurulan Windows görevi) bunu
+`pythonw.exe run_service.py --port 8420` diye çağırır. `pythonw` konsol açmaz — oturum
 açılışında ekranda bir pencere belirmez.
 
 Neden ayrı bir giriş noktası: `pythonw`'nun konsolu olmadığı için uvicorn'un stdout'u hiçbir
