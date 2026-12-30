@@ -73,7 +73,7 @@ def entity_recall(conn, entity_id: str) -> dict:
                 # `GET /claims/{id}` + kaynak başına `GET /sources/{id}` atıyordu (N+1).
                 "OPTIONAL MATCH (s:Source)-[:ASSERTS]->(c) "
                 "RETURN c.id AS id, c.text AS text, c.knowledge_state AS knowledge_state, "
-                "c.confidence AS confidence, c.created_at AS created_at, "
+                "c.confidence AS confidence, c.created_at AS created_at, c.valid_from AS valid_from, "
                 "yeni.id AS superseded_by_claim_id, s.id AS source_id, s.name AS source_name, "
                 "s.url AS source_url ORDER BY c.created_at",
                 {"id": t["id"]},
@@ -151,7 +151,7 @@ def event_recall(conn, event_id: str) -> dict:
         conn.execute(
             "MATCH (c:Claim)-[:ABOUT_EVENT]->(ev:Event {id: $id}) "
             "RETURN c.id AS id, c.text AS text, c.knowledge_state AS knowledge_state, "
-            "c.confidence AS confidence, c.created_at AS created_at ORDER BY c.created_at",
+            "c.confidence AS confidence, c.created_at AS created_at, c.valid_from AS valid_from ORDER BY c.created_at",
             {"id": event_id},
         )
     )

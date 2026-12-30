@@ -420,7 +420,7 @@ export interface EntityRecall {
   related_investigations: (Pick<Investigation, "id" | "title" | "status" | "created_at"> & {
     via_entity_name: string | null;
   })[];
-  related_claims: (Pick<Claim, "id" | "text" | "knowledge_state" | "confidence" | "created_at"> & {
+  related_claims: (Pick<Claim, "id" | "text" | "knowledge_state" | "confidence" | "created_at" | "valid_from"> & {
     via_entity_name: string | null;
     superseded_by_claim_id: string | null;
     source_id: string | null;
@@ -443,7 +443,7 @@ export interface EntityRecall {
 
 export interface EventRecall {
   related_investigations: Pick<Investigation, "id" | "title" | "status" | "created_at">[];
-  related_claims: Pick<Claim, "id" | "text" | "knowledge_state" | "confidence" | "created_at">[];
+  related_claims: Pick<Claim, "id" | "text" | "knowledge_state" | "confidence" | "created_at" | "valid_from">[];
   related_entities: Pick<Entity, "id" | "name" | "entity_type">[];
   reported_by: Pick<Source, "id" | "name" | "source_type">[];
 }
@@ -694,6 +694,7 @@ export interface ClaimExplain {
     archive_status: ArchiveStatus | null;
     archive_url: string | null;
     content_hash: string | null;
+    file_path: string | null;
   }[];
 }
 

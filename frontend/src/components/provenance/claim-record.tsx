@@ -17,6 +17,8 @@ export interface ClaimRecordData {
   knowledge_state: KnowledgeState;
   confidence: number;
   created_at: string;
+  /** Yayın tarihi; kayıt tarihi değil. */
+  valid_from?: string | null;
   source_id?: string | null;
   source_name?: string | null;
   source_url?: string | null;
@@ -54,7 +56,7 @@ export function ClaimRecord({ claim, onChanged, action }: { claim: ClaimRecordDa
             <ExternalLink aria-hidden className="size-3" />
           </a>
         )}
-        <span>{fmtDate(claim.created_at)}</span>
+        <span>{fmtDate(claim.valid_from ?? claim.created_at)}</span>
         {claim.via_entity_name && <span>aynı varlık olan {claim.via_entity_name} kaydından</span>}
         {old && <span className="text-text-secondary">yerini daha yeni bir iddia aldı</span>}
       </p>

@@ -748,7 +748,7 @@ def _supporting_evidence(conn, claim_id: str) -> list[dict]:
             "MATCH (ev:Evidence)-[:SUPPORTS]->(c:Claim {id: $id}) "
             "RETURN ev.id AS evidence_id, ev.evidence_type AS evidence_type, "
             "ev.archive_status AS archive_status, ev.archive_url AS archive_url, "
-            "ev.content_hash AS content_hash",
+            "ev.content_hash AS content_hash, ev.file_path AS file_path",
             {"id": claim_id},
         )
     )

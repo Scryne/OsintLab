@@ -97,7 +97,7 @@ export function ConfidenceScale({ children, labels = true, className }: { childr
           {THRESHOLDS.map((t, i) => (
             <span
               key={t.at}
-              className={cn("absolute whitespace-nowrap", i === 2 ? "right-0 max-sm:top-4" : "", i === 1 && "max-sm:top-4")}
+              className={cn("absolute whitespace-nowrap", i === 2 && "right-0", i === 1 && "max-sm:top-4")}
               style={i === 2 ? undefined : { left: pct(t.at) }}
             >
               {fmtScore(t.at)} <span className="max-sm:hidden">{CONFIDENCE_LABEL_TR[t.state]}</span>

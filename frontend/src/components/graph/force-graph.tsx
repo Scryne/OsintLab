@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import type { EntityGraphData, GraphEdge, GraphNode } from "@/lib/types";
 import { CONFIDENCE_COLOR_VAR } from "@/components/provenance/confidence";
@@ -22,9 +22,10 @@ import { entityTypeLabel } from "@/lib/labels";
 // başına ~8.700 px² veriyordu ve o boyutta zaten sıkışıktı; 11.000 ölçülerek seçildi —
 // altında çakışma pası çok iş yapmak zorunda kalıyor, üstünde graf gereksiz seyreliyor.
 const AREA_PER_NODE = 11_000;
-const MIN_WIDTH = 900;
-const MIN_HEIGHT = 620;
-const ASPECT = 900 / 620;
+const DEFAULT_WIDTH = 900;
+const ASPECT_WIDE = 900 / 620;
+const ASPECT_NARROW = 1 / 1.35;
+const NARROW = 640;
 const ITERATIONS = 300;
 
 // Çakışma çözme: iki düğümün merkezleri arasında en az (r1 + r2 + PAD) olmalı.
@@ -36,7 +37,7 @@ type Positioned = GraphNode & { x: number; y: number };
 // Sağ üst köşede yakınlaştırma denetimi (dört düğme, ~150×36 px; dar kapsayıcıda viewBox biriminde
 // daha geniş) grafın üstünde durur; o köşeye yerleşen düğüm denetimin altında kalıyordu (demo veride
 // bir alan adı düğümü). Yerleşim o bölgeyi boş bırakır: bölgeye düşen düğüm bölgenin altına itilir.
-const CONTROL_ZONE_W = 220;
+const CONTROL_ZONE_W = 200;
 const CONTROL_ZONE_H = 64;
 
 function clampPoint(p: { x: number; y: number }, W: number, H: number): void {
@@ -49,10 +50,12 @@ function nodeRadius(node: GraphNode): number {
   return node.kind === "event" ? 7 : 5 + Math.min(6, node.degree);
 }
 
-function canvasSize(count: number): { width: number; height: number } {
-  const area = Math.max(MIN_WIDTH * MIN_HEIGHT, count * AREA_PER_NODE);
-  const height = Math.sqrt(area / ASPECT);
-  return { width: Math.round(height * ASPECT), height: Math.round(height) };
+/** Tuval kapsayıcıdan küçük olmaz: az düğümde bir çizim birimi bir ekran pikselidir ve etiketler
+ * telefonda da 12 px kalır. Dar ekranda tuval dikeydir. */
+function canvasSize(count: number, container: number): { width: number; height: number } {
+  const aspect = container < NARROW ? ASPECT_NARROW : ASPECT_WIDE;
+  const width = Math.max(container, Math.sqrt(count * AREA_PER_NODE * aspect));
+  return { width: Math.round(width), height: Math.round(width / aspect) };
 }
 
 /** Düğüm id'sinden 0-1 arası deterministik iki sayı — rastgele başlangıcın yerine. */
@@ -66,9 +69,8 @@ function seedPosition(id: string): { x: number; y: number } {
   return { x: (h1 % 1000) / 1000, y: (h2 % 1000) / 1000 };
 }
 
-function layout(nodes: GraphNode[], edges: GraphEdge[]): Positioned[] {
+function layout(nodes: GraphNode[], edges: GraphEdge[], W: number, H: number): Positioned[] {
   if (nodes.length === 0) return [];
-  const { width: W, height: H } = canvasSize(nodes.length);
   const points: Positioned[] = nodes.map((n) => {
     const seed = seedPosition(n.id);
     return { ...n, x: 40 + seed.x * (W - 80), y: 40 + seed.y * (H - 80) };
@@ -225,8 +227,18 @@ export function ForceGraph({
   const [hovered, setHovered] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
-  const { width: W, height: H } = useMemo(() => canvasSize(data.nodes.length), [data.nodes.length]);
-  const computed = useMemo(() => layout(data.nodes, data.edges), [data]);
+  // Genişlik 40 px'lik adımlarla izlenir: pencere sürüklenirken yerleşim her pikselde yeniden kurulmasın.
+  const [container, setContainer] = useState(DEFAULT_WIDTH);
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const observer = new ResizeObserver(([entry]) => setContainer(Math.max(280, Math.floor(entry.contentRect.width / 40) * 40)));
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, []);
+
+  const { width: W, height: H } = useMemo(() => canvasSize(data.nodes.length, container), [data.nodes.length, container]);
+  const computed = useMemo(() => layout(data.nodes, data.edges, W, H), [data, W, H]);
 
   // Sürüklenmiş düğümlerin konumu. Hesaplanan yerleşimin ÜSTÜNE biniyor, onu değiştirmiyor:
   // "Yerleşimi sıfırla" bu haritayı boşaltmak demek, yeniden hesap değil.

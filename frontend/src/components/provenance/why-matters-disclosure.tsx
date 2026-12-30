@@ -30,9 +30,10 @@ export function WhyMatters({ claimId }: { claimId: string }) {
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data?.reasons.length) return <p className="text-text-secondary">Bu iddiayı öne çıkaran bir gerekçe yok.</p>;
   return (
-    <div className="flex flex-col gap-3">
+    <ProvenanceBlock type="SYSTEM_INFERENCE">
+      <ul className="flex flex-col gap-1.5">
       {data.reasons.map((reason) => (
-        <ProvenanceBlock key={`${reason.code}-${reason.text}`} type="SYSTEM_INFERENCE">
+        <li key={`${reason.code}-${reason.text}`}>
           {reason.text}
           {reason.code === "CONTRADICTED" && contradictingClaims(reason).length > 0 && (
             <ul className="mt-1.5 flex flex-col gap-1 text-[0.8125rem]">
@@ -45,9 +46,10 @@ export function WhyMatters({ claimId }: { claimId: string }) {
               ))}
             </ul>
           )}
-        </ProvenanceBlock>
+        </li>
       ))}
-    </div>
+      </ul>
+    </ProvenanceBlock>
   );
 }
 

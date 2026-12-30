@@ -194,7 +194,7 @@ function Timeline({ recall }: { recall: EntityRecall }) {
       id: c.id,
       href: `/claims/view?id=${encodeURIComponent(c.id)}`,
       title: firstLine(c.text),
-      at: c.created_at,
+      at: c.valid_from ?? c.created_at,
       kind: "İddia",
       state: c.knowledge_state,
       confidence: c.confidence,

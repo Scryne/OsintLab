@@ -279,7 +279,7 @@ export default function QueuePage() {
                     <span className="line-clamp-2 leading-snug break-words">{firstLine(item.raw_content)}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-2.5 text-[0.8125rem] text-text-tertiary">
                       <span className="max-w-48 truncate">{item.host ?? item.from_evidence?.file_name ?? "elle girildi"}</span>
-                      <span>{fmtRelative(item.created_at)}</span>
+                      <span>{fmtRelative(item.observed_at ?? item.created_at)}</span>
                       {(view === "shortlist" || grouped) && item.story_ids.length > 1 && (
                         <span className="text-text-secondary">
                           {item.story_hosts.length > 1 ? `${item.story_hosts.length} site` : `${item.story_ids.length} sürüm`}

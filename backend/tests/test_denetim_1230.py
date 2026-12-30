@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app import aging, archive, docint, pivot, report, stixexport, vault
+from app import aging, archive, docint, entityextract, pivot, report, stixexport, vault
 from app.enrichment import engine
 from app.enrichment.base import PASSIVE, Module, Result
 from app.labels import INBOX_TYPE_LABELS, INVESTIGATION_LABELS
@@ -201,7 +201,7 @@ def test_allowlist_accepts_url_form(client):
 # --- Zenginleştirme ---------------------------------------------------------------
 
 def test_run_is_closed_when_the_result_cannot_be_stored(client, conn, monkeypatch):
-    sid = client.post("/selectors", json={"kind": "domain", "value": f"{uuid.uuid4().hex[:8]}.com"}).json()["id"]
+    sid = client.post("/selectors", json={"kind": "domain", "value": f"t{uuid.uuid4().hex[:8]}.com"}).json()["id"]
     name = "disk-dolu"
     monkeypatch.setitem(engine.REGISTRY, name, Module(
         name, "x", "x", "x", "selector", ("domain",), PASSIVE, frozenset(), lambda ctx, target: Result({"ok": True})))
@@ -377,3 +377,28 @@ def test_user_facing_strings_have_no_dash_separator():
     assert bad == []
 
 
+
+
+def test_vulnerability_ids_are_not_entity_candidates(client, make_source):
+    source = make_source()
+    tail = str(uuid.uuid4().int)[:6]
+    for text in (f"Saldırgan CVE-2026-{tail} açığını kullandı.", f"Yama CVE-2026-{tail} için yayımlandı."):
+        assert client.post("/claims", json={"text": text, "source_id": source["id"]}).status_code == 201
+    names = {c["name"] for c in client.get("/entities/candidates").json()}
+    assert f"CVE-2026-{tail}" not in names
+
+
+def test_turkish_suffixes_do_not_create_new_candidates():
+    assert entityextract.normalize_key("Karaburç Limanı'nda") == entityextract.normalize_key("Karaburç Limanı")
+    assert entityextract.normalize_key("MV Vela Nord’un") == "mv vela nord"
+    assert [p for p, _ in entityextract.extract_phrases("Dün Karaburç Limanı'nın Gri Pusula ile anlaştığı yazıldı")] == [
+        "Dün Karaburç Limanı", "Gri Pusula"]
+    assert entityextract.normalize_key("O'Neil") == "o'neil"
+
+
+def test_entity_recall_carries_the_publication_date(client, make_entity, make_source):
+    entity, source = make_entity(), make_source()
+    client.post("/claims", json={"text": "Eski haber", "source_id": source["id"], "about_entity_id": entity["id"],
+                                 "valid_from": "2024-03-01T00:00:00Z"})
+    row = client.get(f"/entities/{entity['id']}/recall").json()["related_claims"][0]
+    assert row["valid_from"].startswith("2024-03-01")

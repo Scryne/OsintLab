@@ -25,6 +25,15 @@ const pairKey = (c: RelationPairCandidate) => `${c.a.entity_id}::${c.b.entity_id
 
 /** İlişki adayları: aynı iddiada ya da olayda geçen varlık çiftleri. Sistem yalnızca birlikte
  * geçtiklerini söyler; ilişkinin türünü ve yönünü kullanıcı yazar. */
+/** "ÖZNE/DEĞME" → hangi varlığın iddianın öznesi olduğu, düz cümleyle. */
+function roleText(kinds: string, a: string, b: string): string {
+  const [left, right] = kinds.split("/");
+  if (left === "ÖZNE" && right === "ÖZNE") return "ikisi de iddianın öznesi";
+  if (left === "ÖZNE") return `iddia ${a} hakkında, ${b} metinde geçiyor`;
+  if (right === "ÖZNE") return `iddia ${b} hakkında, ${a} metinde geçiyor`;
+  return "ikisi de metinde geçiyor";
+}
+
 export default function RelationCandidatesPage() {
   const toast = useToast();
   const { data, error, loading, reload } = useApi(() => api.entities.relationPairCandidates(), []);
@@ -239,7 +248,7 @@ function PairDetail({ pair, busy, onCreate, onReject }: { pair: RelationPairCand
           </ul>
         </section>
       )}
-      <section>
+      {pair.evidence.length > 0 && <section>
         <h3 className="section-title mb-1">Birlikte geçtikleri iddialar</h3>
         <ul className="divide-y divide-line">
           {pair.evidence.map((e) => (
@@ -247,11 +256,11 @@ function PairDetail({ pair, busy, onCreate, onReject }: { pair: RelationPairCand
               <Link href={`/claims/view?id=${encodeURIComponent(e.claim_id)}`} className="leading-relaxed text-pretty text-text-secondary hover:text-foreground hover:underline hover:decoration-line-strong hover:underline-offset-3">
                 {e.excerpt}
               </Link>
-              <span className="mt-0.5 block text-[0.8125rem] text-text-tertiary">{e.kinds}</span>
+              <span className="mt-0.5 block text-[0.8125rem] text-text-tertiary">{roleText(e.kinds, pair.a.name, pair.b.name)}</span>
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
     </DetailPane>
   );
 }

@@ -88,7 +88,11 @@ NOISE = MONTHS | WEEKDAYS | {
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
 _TOKEN = re.compile(r"[A-Za-zÀ-ÿĞÜŞİÖÇğüşıöç0-9][\w&.'’\-]*")
 _CAPITALIZED = re.compile(r"^[A-ZÀ-ÝĞÜŞİÖÇ]")
-_POSSESSIVE = re.compile(r"['’]s$")
+# İngilizce sahiplik eki ve Türkçede özel ada kesme işaretiyle gelen ekler ("Limanı'nda", "Nord'un").
+# İkisi de adın bittiğini gösterir; soyulmayınca kayıtlı bir varlığın çekimli hali aday oluyordu.
+_POSSESSIVE = re.compile(r"(?:['’]s|(?<=\w\w)['’][a-zçğıöşü]{1,8})$")
+# Açık ve teknik numaraları seçicidir, varlık değil: kendi sayfaları ve kendi eşleşmeleri var.
+_SELECTOR_ID = re.compile(r"(?:cve-\d{4}-\d{4,7}|t1\d{3}(?:\.\d{3})?)", re.I)
 
 
 def normalize_key(name: str) -> str:
@@ -308,6 +312,8 @@ def entity_candidates(conn, *, include_decided: bool = False) -> list[dict]:
         # kendisi kayıt olduğu için listede kalabilmeli. Aksi halde "entity'ye çevirdim"
         # kaydı, çevirme işleminin kendisi yüzünden görünmez olurdu (denetim izi kaybı).
         if key in known and decision is None:
+            continue
+        if decision is None and _SELECTOR_ID.fullmatch(key):
             continue
         word_count = len(key.split())
         if key in NOISE and word_count == 1:

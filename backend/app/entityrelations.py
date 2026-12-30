@@ -152,7 +152,7 @@ def relation_pair_candidates(conn) -> list[dict]:
                         "excerpt": (claim_text.get(claim_id) or "").split("\n")[0].strip()[:160],
                         # Hangi tarafın ÖZNE hangisinin DEĞME olduğu, ilişkinin yönü hakkında
                         # kullanıcıya fikir verir — ama sistem yön ÖNERMEZ.
-                        "kinds": f"{left['kind']}/{right['kind']}",
+                        "kinds": f"{left['kind']}/{right['kind']}" if key[0] == a else f"{right['kind']}/{left['kind']}",
                     }
                 )
 

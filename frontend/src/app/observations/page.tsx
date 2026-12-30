@@ -146,7 +146,7 @@ function Row({ o, onChanged }: { o: Observation; onChanged: () => void }) {
         <div className="min-w-0 flex-1 basis-80">
           <p className="leading-snug text-pretty break-words">{title}</p>
           <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[0.8125rem] text-text-tertiary">
-            <span>{fmtDateTime(o.created_at)}</span>
+            <span>{fmtDateTime(o.observed_at ?? o.created_at)}</span>
             {o.source_url && (
               <a href={o.source_url} target="_blank" rel="noreferrer noopener" className="text-text-secondary hover:text-foreground hover:underline">
                 {hostOf(o.source_url)}

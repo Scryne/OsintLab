@@ -32,7 +32,7 @@ export function Td({ children, num, className, ...props }: React.ComponentProps<
 export function CellBar({ value, max }: { value: number; max: number }) {
   return (
     <span aria-hidden className="mt-1 ml-auto block h-[3px] w-16 bg-line">
-      <span className="block h-full bg-text-secondary" style={{ width: `${max ? Math.max(3, (value / max) * 100) : 0}%` }} />
+      <span className="block h-full bg-text-secondary" style={{ width: `${max && value ? Math.max(3, (value / max) * 100) : 0}%` }} />
     </span>
   );
 }

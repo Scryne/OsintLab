@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { api } from "@/lib/api";
-import { fmtScore } from "@/lib/format";
+import { fileName, fmtScore } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import type { ClaimExplain } from "@/lib/types";
 import { archiveStatusLabel } from "@/lib/labels";
@@ -97,7 +97,7 @@ export function ConfidenceExplain({ claimId }: { claimId: string }) {
           <ul className="mt-1 divide-y divide-line">
             {data.evidence_from.map((e) => (
               <li key={e.evidence_id} className="flex flex-wrap items-center gap-x-3 py-2 text-[0.8125rem] text-text-secondary">
-                <span className="text-foreground">{e.evidence_type}</span>
+                <span className="break-all text-foreground">{fileName(e.file_path) || e.evidence_type}</span>
                 {e.archive_status && <span>{archiveStatusLabel(e.archive_status)}</span>}
                 {e.content_hash && <span className="font-mono text-xs text-text-tertiary">sha256:{e.content_hash.slice(0, 12)}</span>}
               </li>

@@ -50,11 +50,15 @@ export function QuickPromote({ item, onDone, children }: { item: QueueItem; onDo
         <p className="leading-snug text-pretty">{firstLine(claim.text)}</p>
         <ConfidenceRuler state={claim.knowledge_state} confidence={claim.confidence} />
         {claim.confidence < SUPPORTED_THRESHOLD && <SingleSourceNote />}
-        {result.why_matters.map((r) => (
-          <ProvenanceBlock key={r.text} type="SYSTEM_INFERENCE">
-            {r.text}
+        {result.why_matters.length > 0 && (
+          <ProvenanceBlock type="SYSTEM_INFERENCE">
+            <ul className="flex flex-col gap-1.5">
+              {result.why_matters.map((r) => (
+                <li key={r.text}>{r.text}</li>
+              ))}
+            </ul>
           </ProvenanceBlock>
-        ))}
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <Button autoFocus onClick={onDone}>
             Sıradaki kayıt

@@ -67,7 +67,7 @@ def _observe(client, text, url):
 
 
 def test_aging_is_not_counted_as_a_user_decision(client, conn):
-    host = f"{uuid.uuid4().hex[:8]}.com"
+    host = f"t{uuid.uuid4().hex[:8]}.com"
     ids = [_observe(client, f"metin {n} {uuid.uuid4().hex}", f"https://{host}/{n}") for n in range(12)]
     reason = aging.reason_for(7, False)
     triage.dismiss(conn, ObservationDismiss(observation_ids=ids, reason=reason))
@@ -82,7 +82,7 @@ def test_aging_is_not_counted_as_a_user_decision(client, conn):
 def test_queue_views_never_hide_records(client, make_entity):
     name = f"Zeta{uuid.uuid4().hex[:6]}"
     make_entity(name=name)
-    url = f"https://{uuid.uuid4().hex[:8]}.com/haber"
+    url = f"https://t{uuid.uuid4().hex[:8]}.com/haber"
     first, second = _observe(client, f"{name} limanı kapattı", url), _observe(client, f"{name} limanı kapattı.", url)
     get = lambda view: client.get("/observations/queue", params={"limit": 5000, "view": view}).json()  # noqa: E731
     full, grouped = get("all"), get("stories")
