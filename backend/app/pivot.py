@@ -91,28 +91,25 @@ def reindex_all() -> dict:
     # ve MERGE yalnızca ekleyebilir. Seçici düğümleri, notları, durumları ve zenginleştirme
     # koşuları korunur; geriye hiçbir bağı kalmayan "metinden çıkarılmış" düğümler silinir.
     sightings_before = fetch_one(conn.execute("MATCH ()-[r:SEEN_IN]->() RETURN count(r) AS n"))["n"]
-    with graph_lock:
-        conn.execute("MATCH (:Selector)-[r:SEEN_IN]->(:Observation) DELETE r")
     observations = fetch_all(conn.execute(
         "MATCH (o:Observation) RETURN o.id AS id, o.raw_content AS text, o.source_url AS url"
     ))
     rows: list[dict] = []
     for obs in observations:
-        # Tek bir gözlemin çıkarımı düşerse (beklenmeyen bir metin) yeniden kurulum yarıda kalmamalı:
-        # kenarlar az önce silindi, yarıda kalan bir tur indeksi boş bırakırdı.
+        # Çıkarım (turun uzun kısmı) silmeden ÖNCE: eskiden kenarlar baştan siliniyor, tur sürerken
+        # Seçiciler ekranı boş görünüyor ve yarıda kesilen süreç indeksi boş bırakıyordu.
         try:
             rows.extend(_rows_for(obs["id"], obs["text"], obs["url"]))
         except Exception:  # noqa: BLE001
             logger.exception("Gözlem %s indekslenemedi, atlandı", obs["id"])
             stats["failed"] = stats.get("failed", 0) + 1
         stats["observations_scanned"] += 1
-        if len(rows) >= REINDEX_CHUNK:
-            with graph_lock:
-                _merge_rows(conn, rows, "observation")
-            rows = []
-    if rows:
-        with graph_lock:
-            _merge_rows(conn, rows, "observation")
+    # Tarama sırasında gelen gözlemin kenarı da silinmesin: yalnız taradıklarımız yeniden kurulur.
+    scanned = [o["id"] for o in observations]
+    with graph_lock:
+        conn.execute("MATCH (:Selector)-[r:SEEN_IN]->(o:Observation) WHERE o.id IN $ids DELETE r", {"ids": scanned})
+        for start in range(0, len(rows), REINDEX_CHUNK):
+            _merge_rows(conn, rows[start:start + REINDEX_CHUNK], "observation")
     # Kaynak arşivleri (Faz 26) gözlem metninin birebir kopyası: indekslenseler her seçici "iki
     # yerde görüldü" sayılırdı. Yalnızca kullanıcının yüklediği belgeler taranır; önceki bir
     # taramanın arşivlere açtığı kenarlar temizlenir.

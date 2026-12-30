@@ -12,7 +12,8 @@ from fastapi import APIRouter, Query
 
 from app import pivot, selectorindex
 from app.db import fetch_all, get_connection
-from app.report import STATE_LABELS
+from app.labels import ENTITY_TYPE_LABELS, INVESTIGATION_LABELS, STATE_LABELS, label
+from app.textfold import fold
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -20,12 +21,12 @@ GROUP_LIMIT = 8
 
 
 def _norm(value: str | None) -> str:
-    return (value or "").casefold()
+    return fold(value)  # uzunluk korunur: bulunan konum ham metindeki konumla aynı
 
 
 @router.get("")
 def search(q: str = Query(..., min_length=1, max_length=500)) -> dict:
-    needle = q.strip().casefold()
+    needle = fold(q.strip())
     conn = get_connection()
     out: dict = {"query": q, "detected": None, "groups": []}
 
@@ -46,7 +47,7 @@ def search(q: str = Query(..., min_length=1, max_length=500)) -> dict:
         "MATCH (e:Entity) RETURN e.id AS id, e.name AS name, e.entity_type AS type, e.aliases AS aliases"
     ))
     group("entities", "Varlıklar", [
-        {"id": e["id"], "title": e["name"], "subtitle": e["type"], "href": f"/entities/{e['id']}"}
+        {"id": e["id"], "title": e["name"], "subtitle": label(ENTITY_TYPE_LABELS, e["type"]), "href": f"/entities/{e['id']}"}
         for e in entities
         if needle in _norm(e["name"]) or any(needle in _norm(a) for a in (e["aliases"] or []))
     ])
@@ -68,7 +69,7 @@ def search(q: str = Query(..., min_length=1, max_length=500)) -> dict:
         "MATCH (i:Investigation) RETURN i.id AS id, i.title AS title, i.research_question AS question, i.status AS status"
     ))
     group("investigations", "Soruşturmalar", [
-        {"id": i["id"], "title": i["title"], "subtitle": i["status"], "href": f"/investigations/{i['id']}"}
+        {"id": i["id"], "title": i["title"], "subtitle": label(INVESTIGATION_LABELS, i["status"]), "href": f"/investigations/{i['id']}"}
         for i in invs if needle in _norm(i["title"]) or needle in _norm(i["question"])
     ])
 

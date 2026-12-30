@@ -1,0 +1,297 @@
+"""2026-12-30 denetiminde bulunan hataların regresyon testleri (docs/denetim-2026-12-30.md)."""
+import io
+import re
+import threading
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from app import aging, archive, docint, pivot, report, stixexport, vault
+from app.enrichment import engine
+from app.enrichment.base import PASSIVE, Module, Result
+from app.labels import INBOX_TYPE_LABELS, INVESTIGATION_LABELS
+from app.models import INBOX_ITEM_TYPES, INVESTIGATION_STATUSES
+from app.routers import monitors
+from app.textfold import fold
+
+
+def _upload(client, text: str) -> str:
+    r = client.post("/evidence/upload", files={"file": (f"{uuid.uuid4().hex}.txt", text.encode())},
+                    data={"evidence_type": "belge"})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+# --- Türkçe harf -----------------------------------------------------------------
+
+def test_fold_keeps_length_and_joins_dotted_and_dotless():
+    text = "İSTANBUL Isparta ılık"
+    assert len(fold(text)) == len(text)
+    assert fold("İstanbul") == fold("istanbul") == fold("ISTANBUL")
+
+
+@pytest.mark.parametrize("query", ["istanbul", "İSTANBUL", "ISTANBUL"])
+def test_search_finds_turkish_names_in_any_case(client, make_entity, query):
+    tail = uuid.uuid4().hex[:6]
+    entity = make_entity(name=f"İstanbul Limanı {tail}")
+    hits = client.get("/search", params={"q": f"{query} limanı {tail}"}).json()
+    assert entity["id"] in str(hits)
+
+
+# --- Kuyruk ----------------------------------------------------------------------
+
+def test_restored_observation_is_not_aged_out_again(client, conn):
+    obs = client.post("/observations", json={"raw_content": f"Yerel duyuru {uuid.uuid4().hex}",
+                                             "source_url": "https://ornek.test/a"}).json()["id"]
+    conn.execute("MATCH (o:Observation {id: $id}) SET o.created_at = $at",
+                 {"id": obs, "at": datetime.now(timezone.utc) - timedelta(days=60)})
+    state = lambda: client.get(f"/observations/{obs}").json()["dismissed"]  # noqa: E731
+    aging.age_out(conn)
+    assert state() is True
+    client.post("/observations/undismiss", json={"observation_ids": [obs]})
+    aging.age_out(conn)
+    assert state() is False, "geri alınan gözlem bir sonraki turda yeniden elendi"
+    # Süre geri alma anından yeniden işler; muafiyet sonsuz değil.
+    conn.execute("MATCH (o:Observation {id: $id}) SET o.restored_at = $at",
+                 {"id": obs, "at": datetime.now(timezone.utc) - timedelta(days=60)})
+    aging.age_out(conn)
+    assert state() is True
+
+
+# --- Kanıt duruşu ----------------------------------------------------------------
+
+def test_evidence_has_one_stance_per_claim(client, make_source, make_claim):
+    claim, ev = make_claim(make_source()["id"]), _upload(client, uuid.uuid4().hex)
+    link = lambda stance: client.put(f"/evidence/{ev}/claims/{claim['id']}", json={"stance": stance})  # noqa: E731
+    first = link("SUPPORTS")
+    assert first.status_code < 300, first.text
+    assert link("SUPPORTS").status_code == 409
+    assert link("CONTRADICTS").status_code < 300
+    explain = client.get(f"/claims/{claim['id']}/explain").json()
+    assert explain["evidence"] == 0, "duruş değişince eski destek bağı kaldı"
+
+
+def test_claim_rejects_evidence_on_both_sides(client, make_source):
+    ev = _upload(client, uuid.uuid4().hex)
+    body = {"text": "iki yüzlü", "source_id": make_source()["id"], "evidence_ids": [ev], "contradicting_evidence_ids": [ev]}
+    assert client.post("/claims", json=body).status_code == 422
+
+
+def test_same_file_uploaded_in_parallel_becomes_one_evidence(client):
+    data, codes = uuid.uuid4().hex.encode(), []
+
+    def send():
+        r = client.post("/evidence/upload", files={"file": ("a.txt", data)}, data={"evidence_type": "belge"})
+        codes.append(r.status_code)
+
+    threads = [threading.Thread(target=send) for _ in range(4)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sorted(codes) == [201, 409, 409, 409]
+
+
+def test_parallel_same_as_suggestions_create_one_record(client, make_entity):
+    a, b, codes = make_entity(), make_entity(), []
+
+    def send():
+        r = client.post(f"/entities/{a['id']}/same-as", json={"to_entity_id": b["id"]})
+        codes.append(r.status_code)
+
+    threads = [threading.Thread(target=send) for _ in range(4)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sum(c < 300 for c in codes) == 1, codes
+
+
+# --- Olay ------------------------------------------------------------------------
+
+def test_event_date_and_place_can_be_cleared(client, make_event):
+    ev = make_event()
+    url = f"/events/{ev['id']}"
+    client.patch(url, json={"occurred_at": "2026-01-01T00:00:00Z", "location": "Ankara"})
+    body = client.patch(url, json={"occurred_at": None, "title": None}).json()
+    assert body["occurred_at"] is None and body["location"] == "Ankara" and body["title"] == ev["title"]
+
+
+# --- Köken zinciri ---------------------------------------------------------------
+
+def test_lineage_change_refreshes_whole_chain_and_neighbours(client, make_source, make_claim):
+    root, mid, leaf, other = (make_source() for _ in range(4))
+    client.post(f"/sources/{leaf['id']}/derived-from", json={"upstream_source_id": mid["id"]})
+    base = make_claim(root["id"])
+    neighbour = make_claim(leaf["id"], corroborates=[base["id"]])
+    score = lambda c: client.get(f"/claims/{c['id']}").json()["confidence"]  # noqa: E731
+    before = score(base), score(neighbour)
+    client.post(f"/sources/{mid['id']}/derived-from", json={"upstream_source_id": root["id"]})
+    linked = score(base), score(neighbour)
+    assert linked[0] < before[0] and linked[1] < before[1], "zincirin ucundaki iddia bayat kaldı"
+    client.delete(f"/sources/{mid['id']}/derived-from/{root['id']}")
+    assert (score(base), score(neighbour)) == before
+
+
+def test_detected_lineage_follows_publication_order(client, make_source, make_claim):
+    text = " ".join(f"kelime{i}" for i in range(60))
+    late_src, early_src = make_source(), make_source()
+    # Geç yayımlanan ÖNCE işlendi: yön kayıt sırasından değil yayın tarihinden çıkmalı.
+    late = make_claim(late_src["id"], text, valid_from="2026-03-02T00:00:00Z")
+    early = make_claim(early_src["id"], text, valid_from="2026-03-01T00:00:00Z")
+    r = client.post("/sources/lineage/detect", json={"claim_id_a": late["id"], "claim_id_b": early["id"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["downstream_source_id"] == late_src["id"]
+
+
+# --- Bozuk kayıt tek kartı etkiler ------------------------------------------------
+
+def test_broken_inbox_detail_does_not_break_the_list():
+    row = {"id": "x", "item_type": "NEW_EVENT", "priority": "LOW", "status": "NEW", "title": "Yeni claim: Başlık",
+           "detail": "{yarım", "target_type": "Entity", "target_id": "y", "created_at": datetime.now(timezone.utc),
+           "monitor_id": None, "actioned_at": None}
+    item = monitors._row_to_inbox_item(row)
+    assert item.detail == {} and item.title == "Yeni iddia: Başlık"
+
+
+def test_preview_of_truncated_image_is_422(client):
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.effect_noise((200, 200), 50).convert("RGB").save(buf, "PNG")
+    r = client.post("/evidence/upload", files={"file": ("yarim.png", buf.getvalue()[:900] + uuid.uuid4().bytes)},
+                    data={"evidence_type": "fotoğraf"})
+    preview = client.get(f"/evidence/{r.json()['id']}/media/preview")
+    assert preview.status_code in (404, 415, 422)
+
+
+# --- Rapor ve dışa aktarma --------------------------------------------------------
+
+def test_report_download_with_turkish_title(client, make_investigation):
+    inv = make_investigation("İhale şüphesi: Iğdır")
+    r = client.get(f"/investigations/{inv['id']}/report", params={"format": "md", "download": "true"})
+    assert r.status_code == 200, r.text
+    header = r.headers["content-disposition"]
+    assert "filename*=UTF-8''" in header and "%C5%9F" in header
+    assert "Durum: Açık" in r.text and "OPEN" not in r.text
+
+
+def test_report_escapes_headings_and_table_cells():
+    assert "|" not in report._cell("a|b")
+    assert report.attachment("çığ.md").startswith('attachment; filename="cig.md"')
+
+
+def test_csv_neutralises_formulas():
+    out = stixexport.to_csv([{"id": "x", "kind": "domain", "value": '=HYPERLINK("x")', "origin": "manual", "note": "a\r\nb"}])
+    assert "'=HYPERLINK" in out and "a b" in out
+
+
+# --- İzin listesi ----------------------------------------------------------------
+
+@pytest.mark.parametrize("host", ["yerel", "127.0.0.1", "bosluk var.com", "-a.com", "a..b", "x" * 70 + ".com"])
+def test_allowlist_rejects_bad_hostnames(client, host):
+    r = client.post("/collectors/allowlist", json={"hostname": host})
+    assert r.status_code == 422, r.text
+
+
+def test_allowlist_accepts_url_form(client):
+    r = client.post("/collectors/allowlist", json={"hostname": "https://Feeds.Ornek.com/rss"})
+    assert r.status_code < 300 and "feeds.ornek.com" in r.text
+    client.delete("/collectors/allowlist/feeds.ornek.com")
+
+
+# --- Zenginleştirme ---------------------------------------------------------------
+
+def test_run_is_closed_when_the_result_cannot_be_stored(client, conn, monkeypatch):
+    sid = client.post("/selectors", json={"kind": "domain", "value": f"{uuid.uuid4().hex[:8]}.com"}).json()["id"]
+    name = "disk-dolu"
+    monkeypatch.setitem(engine.REGISTRY, name, Module(
+        name, "x", "x", "x", "selector", ("domain",), PASSIVE, frozenset(), lambda ctx, target: Result({"ok": True})))
+    monkeypatch.setattr(engine, "_write_raw", lambda *a, **k: (_ for _ in ()).throw(OSError("disk dolu")))
+    client.post("/enrichment/run", json={"module": name, "target_id": sid})
+    row = conn.execute("MATCH (r:EnrichmentRun {module: $m}) RETURN r.status, r.error", {"m": name}).get_next()
+    assert row[0] == "FAILED" and "disk dolu" in row[1]
+
+
+# --- Seçici indeksi ---------------------------------------------------------------
+
+def test_interrupted_reindex_keeps_the_old_index(client, conn, monkeypatch):
+    client.post("/observations", json={"raw_content": "Beacon to reindex-guard[.]example seen"})
+    count = lambda: conn.execute("MATCH (:Selector)-[r:SEEN_IN]->() RETURN count(r)").get_next()[0]  # noqa: E731
+    before = count()
+    assert before
+    monkeypatch.setattr(pivot, "_rows_for", lambda *a, **k: (_ for _ in ()).throw(KeyboardInterrupt()))
+    with pytest.raises(KeyboardInterrupt):
+        pivot.reindex_all()
+    assert count() == before
+
+
+# --- Telegram arşivi --------------------------------------------------------------
+
+PREVIEW = """<div class="tgme_widget_message_wrap"><div class="tgme_widget_message" data-post="ornekkanal/12">
+<div class="tgme_widget_message_text js-message_text">{text}</div>
+<a class="tgme_widget_message_date" href="https://t.me/ornekkanal/12"><time datetime="2026-01-01T00:00:00+00:00"></time></a>
+</div></div>"""
+
+
+def test_live_telegram_post_is_read_from_the_public_preview(monkeypatch):
+    seen = []
+    text = "Limanda sabah saatlerinde büyük bir patlama meydana geldi, ekipler sevk edildi"
+
+    def fetch(url, allowlist, **kw):
+        seen.append(url)
+        return url, PREVIEW.format(text=text).encode(), "text/html"
+
+    monkeypatch.setattr(archive, "safe_fetch", fetch)
+    assert text in archive._live_text("https://t.me/ornekkanal/12")
+    assert archive._live_text("https://t.me/ornekkanal/99") == ""  # silinmiş mesaj
+    assert seen[0] == "https://t.me/s/ornekkanal/12"
+    assert archive._TELEGRAM_HEADER.match("[Telegram @ornekkanal] (iletilen: Haber)")
+
+
+# --- Belge ------------------------------------------------------------------------
+
+def test_truncated_document_reports_real_page_count(monkeypatch, tmp_path):
+    class Page:
+        def __init__(self, text):
+            self.text = text
+
+        def extract_text(self):
+            return self.text
+
+    class Reader:
+        is_encrypted, metadata = False, {}
+        pages = [Page(""), Page(""), Page("a" * 40), Page("b" * 40)]
+
+        def __init__(self, *_):
+            pass
+
+    import pypdf
+
+    path = tmp_path / "a.pdf"
+    path.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(pypdf, "PdfReader", Reader)
+    monkeypatch.setattr(docint, "MAX_TEXT_CHARS", 50)
+    result = docint.extract(path)
+    assert result["pages_done"] == 4 and len(result["text"].replace("\n", "")) == 50
+
+
+# --- Metin ------------------------------------------------------------------------
+
+def test_labels_cover_every_enum():
+    assert set(INVESTIGATION_LABELS) == set(INVESTIGATION_STATUSES)
+    assert set(INBOX_ITEM_TYPES) <= set(INBOX_TYPE_LABELS)
+
+
+def test_vault_notes_are_turkish_and_links_survive_odd_names(client, conn, make_entity, make_investigation):
+    assert vault.wikilink("entities", "12345678-x", "A|B [C]") .endswith("|A B C]]")
+    make_entity()
+    make_investigation()
+    client.post("/vault/render")
+    notes = "\n".join(p.read_text("utf-8").split("---", 2)[-1] for p in Path(vault.VAULT_DIR).rglob("*.md"))
+    assert not re.search(r"^## .*(Known|Claim'|Entity'|Event'|Investigation'|Findings)|\(OPEN\)|Research Question", notes, re.M)
+
+
+def test_transition_error_speaks_turkish(client, make_investigation):
+    inv = make_investigation()
+    r = client.post(f"/investigations/{inv['id']}/transition", json={"to_status": "CLOSED"})
+    assert r.status_code == 409 or r.status_code == 422
+    assert "“Açık”" in r.json()["detail"] and "OPEN" not in r.json()["detail"]

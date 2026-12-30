@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.db import fetch_all, fetch_one, get_connection, graph_lock
+from app.db import fetch_all, fetch_one, get_connection, graph_lock, locked
+from app.labels import SAME_AS_LABELS, label
 from app.dedup import find_candidates, pair_score
 from app.entityextract import entity_candidates
 from app.entityrelations import entity_graph, relation_candidates, relation_pair_candidates
@@ -91,6 +92,7 @@ def recall_entity(entity_id: str) -> dict:
 
 
 @router.patch("/{entity_id}", response_model=Entity)
+@locked
 def update_entity(entity_id: str, payload: EntityCreate) -> Entity:
     conn = get_connection()
     if fetch_one(conn.execute("MATCH (e:Entity {id: $id}) RETURN e.id AS id", {"id": entity_id})) is None:
@@ -124,6 +126,7 @@ _ENTITY_USAGE = (
 
 
 @router.delete("/{entity_id}", status_code=204)
+@locked
 def delete_entity(entity_id: str) -> None:
     """Yalnızca KULLANILMAYAN bir entity silinir (yanlışlıkla kurulmuş bir kayıt).
 
@@ -135,16 +138,16 @@ def delete_entity(entity_id: str) -> None:
     if fetch_one(conn.execute("MATCH (e:Entity {id: $id}) RETURN e.id AS id", {"id": entity_id})) is None:
         raise HTTPException(status_code=404, detail="Varlık bulunamadı")
     usage = []
-    for label, query in _ENTITY_USAGE:
+    for used_in, query in _ENTITY_USAGE:
         row = fetch_one(conn.execute(query, {"id": entity_id}))
         if row and row["n"]:
-            usage.append(f"{row['n']} {label}")
+            usage.append(f"{row['n']} {used_in}")
     if usage:
         raise HTTPException(
             status_code=409,
             detail=(
                 "Bu varlık kullanılıyor (" + ", ".join(usage) + ") — silinmez. Aynı şeyin ikinci "
-                "kaydıysa SAME_AS ile eşleştir; yanlış bir bağsa o bağı kaldır."
+                "kaydıysa Olası Eşleşmeler'den birleştir; yanlış bir bağsa o bağı kaldır."
             ),
         )
     conn.execute(
@@ -205,6 +208,7 @@ def _write_entity_relation(conn, entity_id: str, payload: EntityRelationCreate) 
 
 
 @router.post("/{entity_id}/relations", status_code=201)
+@locked
 def create_entity_relation(entity_id: str, payload: EntityRelationCreate) -> dict:
     conn = get_connection()
     # 2026-10-18'e kadar bu uç yanıtta tanımsız bir `now` kullanıyordu: ilişki YAZILIYOR,
@@ -260,6 +264,7 @@ def list_relation_candidates(entity_id: str) -> list[RelationCandidate]:
 
 
 @router.delete("/{entity_id}/relations/{to_entity_id}", status_code=204)
+@locked
 def delete_entity_relation(entity_id: str, to_entity_id: str, relation_type: str) -> None:
     """History Is Immutable: kenar fiziksel silinmez, ACTIVE/CONTRADICTED/SUPERSEDED
     üçlüsü (schema.py'nin öngördüğü) kullanılarak SUPERSEDED'e çekilir — Claim.supersede
@@ -291,6 +296,7 @@ def same_as_candidates(entity_id: str) -> list[dict]:
 
 
 @router.post("/{entity_id}/same-as", status_code=201)
+@locked
 def suggest_same_as(entity_id: str, payload: SameAsSuggestRequest) -> dict:
     """Sadece PENDING öneri yaratır — skor ne olursa olsun asla CONFIRMED yaratmaz (Q7)."""
     conn = get_connection()
@@ -307,7 +313,7 @@ def suggest_same_as(entity_id: str, payload: SameAsSuggestRequest) -> dict:
         )
     )
     if existing is not None:
-        raise HTTPException(status_code=409, detail=f"Bu çift için zaten bir SAME_AS kaydı var (status={existing['status']})")
+        raise HTTPException(status_code=409, detail=f"Bu çift için zaten bir aynılık kaydı var ({label(SAME_AS_LABELS, existing['status'])})")
     score = pair_score(conn, entity_id, payload.to_entity_id)
     now = datetime.now(timezone.utc)
     conn.execute(
@@ -348,6 +354,7 @@ def list_pending_same_as() -> list[dict]:
 
 
 @same_as_router.post("/{from_entity_id}/{to_entity_id}/confirm")
+@locked
 def confirm_same_as(from_entity_id: str, to_entity_id: str) -> dict:
     """Q7/Human Remains In Control: CONFIRMED'e giden TEK yol — kullanıcının açıkça
     tıkladığı bu uç, hiçbir arka plan işi ya da otomatik akış buraya ulaşmaz. Entity
@@ -355,16 +362,17 @@ def confirm_same_as(from_entity_id: str, to_entity_id: str) -> dict:
     kenar durumu CONFIRMED'e çekilir."""
     conn = get_connection()
     if not _resolve_same_as(conn, from_entity_id, to_entity_id, "CONFIRMED"):
-        raise HTTPException(status_code=404, detail="PENDING bir SAME_AS önerisi bulunamadı")
+        raise HTTPException(status_code=404, detail="Bu çift için karar bekleyen bir eşleşme önerisi yok")
     safe_render_vault(conn)
     return {"from_entity_id": from_entity_id, "to_entity_id": to_entity_id, "status": "CONFIRMED"}
 
 
 @same_as_router.post("/{from_entity_id}/{to_entity_id}/reject")
+@locked
 def reject_same_as(from_entity_id: str, to_entity_id: str) -> dict:
     conn = get_connection()
     if not _resolve_same_as(conn, from_entity_id, to_entity_id, "REJECTED"):
-        raise HTTPException(status_code=404, detail="PENDING bir SAME_AS önerisi bulunamadı")
+        raise HTTPException(status_code=404, detail="Bu çift için karar bekleyen bir eşleşme önerisi yok")
     safe_render_vault(conn)
     return {"from_entity_id": from_entity_id, "to_entity_id": to_entity_id, "status": "REJECTED"}
 
@@ -419,6 +427,7 @@ def list_entity_candidates(
 
 
 @candidates_router.post("/dismiss", response_model=EntityCandidateDecisionResult)
+@locked
 def dismiss_entity_candidates(payload: EntityCandidateDismiss) -> EntityCandidateDecisionResult:
     """Toplu eleme. Elenen aday listeden kalkar ama SİLİNMEZ — `include_decided=true` ile
     görülebilir ve `/restore` ile geri alınabilir."""
@@ -436,6 +445,7 @@ def dismiss_entity_candidates(payload: EntityCandidateDismiss) -> EntityCandidat
 
 
 @candidates_router.post("/restore", response_model=EntityCandidateDecisionResult)
+@locked
 def restore_entity_candidates(payload: EntityCandidateDismiss) -> EntityCandidateDecisionResult:
     """Elemeyi geri alır. PROMOTED bir aday geri alınmaz: karşılığında bir Entity yaratıldı
     ve o Entity silinmeden aday listesine dönmek iki kaydı aynı anda canlı tutardı."""
@@ -498,6 +508,7 @@ def list_relation_pair_candidates() -> list[RelationPairCandidate]:
 
 
 @relations_router.post("/batch", response_model=RelationBatchResult)
+@locked
 def decide_relations(payload: RelationBatch) -> RelationBatchResult:
     """Toplu karar: ilişki kur ya da "bu ikisi ilgisiz" de.
 

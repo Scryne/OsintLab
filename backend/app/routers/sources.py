@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException
 
-from app.db import fetch_all, fetch_one, get_connection
+from app.db import fetch_all, fetch_one, get_connection, locked
+from app.labels import LINEAGE_METHOD_LABELS, label
 from app.lineage import detect_derivation, resolve_independent_root
 from app.models import LineageDetectRequest, LineageLinkRequest, Source, SourceCreate
 from app.routers.claims import _recompute_and_store
@@ -56,6 +57,7 @@ def get_source(source_id: str) -> Source:
 
 
 @router.delete("/{source_id}", status_code=204)
+@locked
 def delete_source(source_id: str) -> None:
     """DETACH DELETE ilişkileri de sessizce siler — bir Source'un ASSERTS ettiği Claim'ler
     varsa bu, Claim.source_id'nin (aslında ASSERTS kenarından read-time türetiliyor, bkz.
@@ -75,7 +77,7 @@ def delete_source(source_id: str) -> None:
     if asserted_claims:
         raise HTTPException(
             status_code=409,
-            detail=f"Source silinemedi: {len(asserted_claims)} iddia bu kaynağa dayanıyor (menşe kaybı riski)",
+            detail=f"Kaynak silinemedi: {len(asserted_claims)} iddia bu kaynağa dayanıyor (menşe kaybı riski)",
         )
     lineage_links = fetch_all(
         conn.execute(
@@ -95,7 +97,7 @@ def _claim_text_source_created(conn, claim_id: str) -> dict:
     row = fetch_one(
         conn.execute(
             "MATCH (s:Source)-[:ASSERTS]->(c:Claim {id: $id}) "
-            "RETURN c.text AS text, c.created_at AS created_at, s.id AS source_id",
+            "RETURN c.text AS text, coalesce(c.valid_from, c.created_at) AS published_at, s.id AS source_id",
             {"id": claim_id},
         )
     )
@@ -104,11 +106,32 @@ def _claim_text_source_created(conn, claim_id: str) -> dict:
     return row
 
 
+def _claims_touched_by_lineage(conn, downstream_id: str, upstream_id: str) -> set[str]:
+    """Köken bağı değişince güveni yeniden hesaplanacak iddialar.
+
+    Yalnız iki ucun iddiaları değil: bağımsız kök zincirin TAMAMINDA değişir (C → B → A'da B–A bağı
+    kurulunca C'nin kökü de değişir) ve kökü değişen bir kaynak, doğruladığı komşu iddiaların da
+    bağımsızlık puanını değiştirir. Kaldırma ucu komşuları, iki uç da zinciri atlıyordu; skorlar
+    başka bir yazma onları tazeleyene kadar bayat kalıyordu (2026-12-30 denetimi)."""
+    rows = fetch_all(conn.execute(
+        "MATCH (d:Source)-[:DERIVED_FROM*1..10]->(s:Source) WHERE s.id IN [$down, $up] RETURN DISTINCT d.id AS id",
+        {"down": downstream_id, "up": upstream_id},
+    ))
+    source_ids = sorted({downstream_id, upstream_id} | {r["id"] for r in rows})
+    affected = fetch_all(conn.execute(
+        "MATCH (s:Source)-[:ASSERTS]->(c:Claim) WHERE s.id IN $ids "
+        "OPTIONAL MATCH (c)-[:CORROBORATES]->(other:Claim) RETURN DISTINCT c.id AS id, other.id AS other_id",
+        {"ids": source_ids},
+    ))
+    return {r["id"] for r in affected} | {r["other_id"] for r in affected if r["other_id"]}
+
+
 @router.post("/lineage/detect")
+@locked
 def detect_lineage(payload: LineageDetectRequest) -> dict:
     """Q6: iki claim'in metnini (near-duplicate shingle containment) ve ajans-atıf sinyalini
-    karşılaştırır. Türetilmiş bulunursa, daha SONRA oluşturulan claim'in kaynağından daha
-    ÖNCE oluşturulana doğru bir DERIVED_FROM ilişkisi kurulur (Site B -> Site A -> Agency
+    karşılaştırır. Türetilmiş bulunursa, daha SONRA yayımlanan claim'in kaynağından daha
+    ÖNCE yayımlanana doğru bir DERIVED_FROM ilişkisi kurulur (Site B -> Site A -> Agency
     zinciri) — bkz. app/lineage.py karar gerekçesi."""
     conn = get_connection()
     claim_a = _claim_text_source_created(conn, payload.claim_id_a)
@@ -131,8 +154,9 @@ def detect_lineage(payload: LineageDetectRequest) -> dict:
         result["note"] = "Aynı kaynak — köken ilişkisi gereksiz."
         return result
 
-    # Daha sonra oluşturulan (downstream) -> daha önce oluşturulan (upstream).
-    if claim_a["created_at"] <= claim_b["created_at"]:
+    # Daha sonra YAYIMLANAN (downstream) -> daha önce yayımlanan (upstream). Kayıt anı değil: aynı
+    # taramada gelen iki haberden hangisinin önce işlendiği rastlantıdır, kimin kimden aldığı değil.
+    if claim_a["published_at"] <= claim_b["published_at"]:
         upstream_id, downstream_id = claim_a["source_id"], claim_b["source_id"]
     else:
         upstream_id, downstream_id = claim_b["source_id"], claim_a["source_id"]
@@ -144,7 +168,7 @@ def detect_lineage(payload: LineageDetectRequest) -> dict:
         )
     )
     if existing is not None:
-        result["note"] = "DERIVED_FROM ilişkisi zaten mevcut."
+        result["note"] = "Bu köken bağı zaten kurulu."
         result["edge_created"] = False
         result["downstream_source_id"] = downstream_id
         result["upstream_source_id"] = upstream_id
@@ -181,15 +205,7 @@ def detect_lineage(payload: LineageDetectRequest) -> dict:
         },
     )
 
-    affected = fetch_all(
-        conn.execute(
-            "MATCH (s:Source)-[:ASSERTS]->(c:Claim) WHERE s.id IN [$down, $up] "
-            "OPTIONAL MATCH (c)-[:CORROBORATES]->(other:Claim) "
-            "RETURN DISTINCT c.id AS id, other.id AS other_id",
-            {"down": downstream_id, "up": upstream_id},
-        )
-    )
-    affected_ids = {row["id"] for row in affected} | {row["other_id"] for row in affected if row["other_id"]}
+    affected_ids = _claims_touched_by_lineage(conn, downstream_id, upstream_id)
     for cid in affected_ids:
         _recompute_and_store(conn, cid)
 
@@ -274,6 +290,7 @@ def get_lineage(source_id: str) -> dict:
 
 
 @router.post("/{source_id}/derived-from")
+@locked
 def link_derived_from(source_id: str, payload: LineageLinkRequest) -> dict:
     """Faz 11 (F23): DERIVED_FROM ilişkisini kullanıcı kararıyla kurar.
 
@@ -309,7 +326,7 @@ def link_derived_from(source_id: str, payload: LineageLinkRequest) -> dict:
         )
     )
     if existing is not None:
-        raise HTTPException(status_code=409, detail=f"Bu köken ilişkisi zaten var (yöntem={existing['method']})")
+        raise HTTPException(status_code=409, detail=f"Bu köken ilişkisi zaten var ({label(LINEAGE_METHOD_LABELS, existing['method'])})")
 
     conn.execute(
         "MATCH (down:Source {id: $down}), (up:Source {id: $up}) "
@@ -318,15 +335,7 @@ def link_derived_from(source_id: str, payload: LineageLinkRequest) -> dict:
         {"down": source_id, "up": upstream_id, "note": payload.note or "", "now": datetime.now(timezone.utc)},
     )
 
-    affected = fetch_all(
-        conn.execute(
-            "MATCH (s:Source)-[:ASSERTS]->(c:Claim) WHERE s.id IN [$down, $up] "
-            "OPTIONAL MATCH (c)-[:CORROBORATES]->(other:Claim) "
-            "RETURN DISTINCT c.id AS id, other.id AS other_id",
-            {"down": source_id, "up": upstream_id},
-        )
-    )
-    affected_ids = {r["id"] for r in affected} | {r["other_id"] for r in affected if r["other_id"]}
+    affected_ids = _claims_touched_by_lineage(conn, source_id, upstream_id)
     for cid in affected_ids:
         _recompute_and_store(conn, cid)
 
@@ -340,6 +349,7 @@ def link_derived_from(source_id: str, payload: LineageLinkRequest) -> dict:
 
 
 @router.delete("/{source_id}/derived-from/{upstream_source_id}", status_code=204)
+@locked
 def unlink_derived_from(source_id: str, upstream_source_id: str) -> None:
     """Yanlış kurulmuş bir lineage bağını kaldırır (F16'nın dersi: düzeltilemeyen veri kötü
     veridir). Kaynaklar silinmez, yalnızca aralarındaki ilişki kalkar."""
@@ -356,12 +366,6 @@ def unlink_derived_from(source_id: str, upstream_source_id: str) -> None:
         "MATCH (:Source {id: $down})-[r:DERIVED_FROM]->(:Source {id: $up}) DELETE r",
         {"down": source_id, "up": upstream_source_id},
     )
-    affected = fetch_all(
-        conn.execute(
-            "MATCH (s:Source)-[:ASSERTS]->(c:Claim) WHERE s.id IN [$down, $up] RETURN DISTINCT c.id AS id",
-            {"down": source_id, "up": upstream_source_id},
-        )
-    )
-    for row in affected:
-        _recompute_and_store(conn, row["id"])
+    for cid in _claims_touched_by_lineage(conn, source_id, upstream_source_id):
+        _recompute_and_store(conn, cid)
     safe_render_vault(conn)

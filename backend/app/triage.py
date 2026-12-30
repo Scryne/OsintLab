@@ -41,6 +41,7 @@ from app.models import (
 )
 from app.monitoring import _ACTIVE_INVESTIGATION_STATUSES
 from app.scanning import contains_word, load_entity_rows, match_entities_in_text
+from app.textfold import fold
 
 logger = logging.getLogger(__name__)
 
@@ -171,7 +172,7 @@ def _needles(names: list[str]) -> list[tuple[str, str]]:
     "metadata" içinde bulurdu."""
     out = []
     for name in names:
-        needle = (name or "").strip().lower()
+        needle = fold(name).strip()
         if len(needle) >= MIN_CANDIDATE_MATCH_LENGTH:
             out.append((name, needle))
     return out
@@ -491,7 +492,7 @@ def score_observation(observation, ctx: dict) -> tuple[float, list[SignalReason]
     # Entity adayı eşleşmesi — `matched` bloğunun DIŞINDA, bilerek: bu sinyalin bütün değeri
     # bilinen hiçbir entity'ye değmeyen gözlemlerde. Ölçüm: 26 öğede ateşliyor, 23'ünde
     # başka hiçbir pozitif sinyal yok.
-    low = (observation.raw_content or "").lower()
+    low = fold(observation.raw_content)
     pending_hits = [n for n, needle in ctx["pending_candidate_needles"] if contains_word(low, needle)]
     if pending_hits:
         reasons.append(
@@ -525,7 +526,7 @@ def score_observation(observation, ctx: dict) -> tuple[float, list[SignalReason]
             SignalReason(
                 code="HOST_HISTORY",
                 text=(
-                    f"Bu kaynakta karar verdiğin {decided} gözlemin {kept}'ini tutmuşsun "
+                    f"Bu kaynakta karar verdiğin {decided} gözlemden {kept} tanesini tuttun "
                     f"(%{(1 - rate) * 100:.0f})"
                 ),
                 weight=round(SIGNAL_WEIGHTS["HOST_HISTORY"] * (1 - rate), 3),
@@ -783,7 +784,8 @@ def _dismiss(conn, ids: list[str], payload: ObservationDismiss) -> ObservationDi
     )
     found = {row["id"]: row for row in rows}
     eligible = [i for i in ids if i in found and not found[i]["claim_id"] and not found[i]["promoted"]]
-    skipped = [i for i in ids if i not in eligible]
+    kept = set(eligible)
+    skipped = [i for i in ids if i not in kept]
 
     if eligible:
         conn.execute(
@@ -816,8 +818,8 @@ def undismiss(conn, observation_ids: list[str]) -> ObservationDismissResult:
     if eligible:
         conn.execute(
             "MATCH (o:Observation) WHERE o.id IN $ids "
-            "SET o.dismissed = false, o.dismissed_at = NULL, o.dismiss_reason = NULL",
-            {"ids": eligible},
+            "SET o.dismissed = false, o.dismissed_at = NULL, o.dismiss_reason = NULL, o.restored_at = $now",
+            {"ids": eligible, "now": datetime.now(timezone.utc)},
         )
     return ObservationDismissResult(
         dismissed=len(eligible), skipped=[i for i in ids if i not in eligible]

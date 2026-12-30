@@ -1,10 +1,10 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from app.confidence import ConfidenceResult, compute_confidence
-from app.db import fetch_all, fetch_one, get_connection, graph_lock
+from app.db import fetch_all, fetch_one, get_connection, graph_lock, locked
 from app.lineage import resolve_independent_root
 from app.corroboration import find_candidates, find_observation_candidates
 from app.eventcluster import recompute_event_confidence, set_claim_about
@@ -324,6 +324,7 @@ def _row_to_claim(conn, row: dict) -> Claim:
 
 
 @router.post("", response_model=Claim, status_code=201)
+@locked
 def create_claim(payload: ClaimCreate) -> Claim:
     conn = get_connection()
     claim = create_claim_record(conn, payload)
@@ -349,6 +350,9 @@ def create_claim_record(conn, payload: ClaimCreate) -> Claim:
         raise HTTPException(status_code=404, detail=f"Varlık bulunamadı: {payload.about_entity_id}")
     if payload.about_event_id and not _node_exists(conn, "Event", payload.about_event_id):
         raise HTTPException(status_code=404, detail=f"Olay bulunamadı: {payload.about_event_id}")
+    both = set(payload.evidence_ids) & set(payload.contradicting_evidence_ids)
+    if both:
+        raise HTTPException(status_code=422, detail="Bir kanıt aynı iddiayı hem destekleyip hem çürütemez")
     for eid in payload.evidence_ids + payload.contradicting_evidence_ids:
         if not _node_exists(conn, "Evidence", eid):
             raise HTTPException(status_code=404, detail=f"Kanıt bulunamadı: {eid}")
@@ -397,12 +401,12 @@ def create_claim_record(conn, payload: ClaimCreate) -> Claim:
             "MATCH (c:Claim {id: $cid}), (e:Event {id: $eid}) CREATE (c)-[:ABOUT_EVENT]->(e)",
             {"cid": claim_id, "eid": payload.about_event_id},
         )
-    for eid in payload.evidence_ids:
+    for eid in dict.fromkeys(payload.evidence_ids):
         conn.execute(
             "MATCH (ev:Evidence {id: $eid}), (c:Claim {id: $cid}) CREATE (ev)-[:SUPPORTS]->(c)",
             {"eid": eid, "cid": claim_id},
         )
-    for eid in payload.contradicting_evidence_ids:
+    for eid in dict.fromkeys(payload.contradicting_evidence_ids):
         conn.execute(
             "MATCH (ev:Evidence {id: $eid}), (c:Claim {id: $cid}) CREATE (ev)-[:CONTRADICTS]->(c)",
             {"eid": eid, "cid": claim_id},
@@ -454,7 +458,7 @@ def create_claim_record(conn, payload: ClaimCreate) -> Claim:
         about_entity_id=payload.about_entity_id,
         about_event_id=payload.about_event_id,
         result=final_result,
-        title=f"Yeni claim: {claim_headline(payload.text)}",
+        title=f"Yeni iddia: {claim_headline(payload.text)}",
     )
     return get_claim(claim_id)
 
@@ -489,7 +493,7 @@ def list_claims() -> list[Claim]:
 
 @router.get("/corroboration/candidates", response_model=list[CorroborationCandidate])
 def corroboration_candidates(
-    claim_id: str | None = None, include_linked: bool = False, limit: int = 200
+    claim_id: str | None = None, include_linked: bool = False, limit: int = Query(200, ge=1, le=2000)
 ) -> list[CorroborationCandidate]:
     """Faz 17 — aynı olayı anlatıyor olabilecek claim çiftleri, gerekçeleriyle.
 
@@ -524,7 +528,7 @@ def observation_corroboration_candidates(
     claim_id: str | None = None,
     include_corroborated: bool = False,
     include_dismissed: bool = True,
-    limit: int = 200,
+    limit: int = Query(200, ge=1, le=2000),
 ) -> list[ObservationCorroborationCandidate]:
     """Faz 28 — doğrulayanı olmayan claim'leri doğrulayabilecek HAM GÖZLEMLER.
 
@@ -603,7 +607,8 @@ def _link_skip_reason(conn, a_id: str, b_id: str, link: str, raw_link: str) -> s
         return "İddia bulunamadı"
     existing = _already_linked(conn, a_id, b_id)
     if existing:
-        return f"Bu iki iddia arasında zaten bir {existing} bağı var"
+        kind = "doğrulama" if existing == "CORROBORATES" else "çelişki"
+        return f"Bu iki iddia arasında zaten bir {kind} bağı var"
     # Kullanıcı aday listesinde uyarıyı görse bile API'nin bunu kabul etmesi, arayüzün
     # dışından gelen her çağrıda aynı hatayı mümkün kılardı. Çelişki için böyle bir kısıt
     # YOK — aynı kaynak kendi kendisiyle pekâlâ çelişebilir (ve bu değerli bir sinyaldir).
@@ -614,6 +619,7 @@ def _link_skip_reason(conn, a_id: str, b_id: str, link: str, raw_link: str) -> s
 
 
 @router.post("/links-batch", response_model=ClaimLinkBatchResult)
+@locked
 def link_claims_batch(payload: ClaimLinkBatch) -> ClaimLinkBatchResult:
     """Faz 17 — seçilen claim çiftlerini toplu olarak birbirine bağlar.
 
@@ -794,6 +800,7 @@ def claim_why_matters(claim_id: str) -> dict:
 
 
 @router.patch("/{claim_id}/about", response_model=Claim)
+@locked
 def update_claim_about(claim_id: str, payload: ClaimAboutUpdate) -> Claim:
     """Faz 11 (F16): claim'in ABOUT_ENTITY/ABOUT_EVENT bağını düzeltir.
 
@@ -821,6 +828,7 @@ def update_claim_about(claim_id: str, payload: ClaimAboutUpdate) -> Claim:
 
 
 @router.post("/{claim_id}/contradicts", response_model=Claim)
+@locked
 def add_claim_contradiction(claim_id: str, payload: ClaimContradictionAdd) -> Claim:
     """Faz 11 (F26): var olan iki claim arasına sonradan çelişki ilişkisi kurar.
 
@@ -907,6 +915,7 @@ def _apply_supersede(conn, *, new_claim_id: str, old_claim_id: str, new_valid_fr
 
 
 @router.post("/{claim_id}/supersedes", response_model=Claim)
+@locked
 def add_claim_supersede(claim_id: str, payload: ClaimSupersedeAdd) -> Claim:
     """Faz 11 (F45): var olan bir claim'in, var olan başka bir claim'in yerini aldığını
     sonradan bildirir.
@@ -969,6 +978,7 @@ def list_mention_candidates() -> list[ClaimMentionGroup]:
 
 
 @mentions_router.post("/batch", response_model=MentionBatchResult)
+@locked
 def decide_mentions(payload: MentionBatch) -> MentionBatchResult:
     """Toplu onay/ret. Reddedilen çift SİLİNMEZ, `REJECTED` olarak işaretlenir — yoksa aynı
     öneri bir sonraki aday hesabında geri gelirdi (Faz 20'nin EntityCandidate kararı)."""
@@ -1003,6 +1013,7 @@ def list_claim_mentions(claim_id: str) -> list[ClaimMention]:
 
 
 @router.delete("/{claim_id}/mentions/{entity_id}", status_code=204)
+@locked
 def remove_claim_mention(claim_id: str, entity_id: str) -> None:
     """Onaylanmış bir değmeyi geri alır. Kenar silinmez, REJECTED'a çekilir: hem History Is
     Immutable ile tutarlı, hem de aday listesine geri düşmesini engeller."""

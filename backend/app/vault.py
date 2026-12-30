@@ -32,6 +32,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.db import DATA_ROOT, fetch_all, fetch_one, get_connection
+from app.labels import (
+    ENTITY_TYPE_LABELS, HYPOTHESIS_LABELS, INBOX_TYPE_LABELS, INVESTIGATION_LABELS, PRIORITY_LABELS, label,
+)
+from app.selectorindex import KIND_LABELS
 from app.recall import same_as_group
 
 logger = logging.getLogger(__name__)
@@ -74,16 +78,18 @@ def note_stem(node_id: str, name: str) -> str:
 
 
 def wikilink(subdir: str, node_id: str, name: str) -> str:
-    return f"[[{subdir}/{note_stem(node_id, name)}|{name}]]"
+    # Ad toplanan metinden gelebilir; `|` ve köşeli ayraç bağlantıyı ortadan bölerdi.
+    shown = " ".join(re.sub(r"[\[\]|]", " ", name or "").split()) or "(adsız)"
+    return f"[[{subdir}/{note_stem(node_id, name or '')}|{shown}]]"
 
 
 def confidence_tag(state: str | None, confidence: float | None = None) -> str:
     if not state:
         return ""
-    label = CONFIDENCE_LABEL_TR.get(state, state)
+    shown = CONFIDENCE_LABEL_TR.get(state, state)
     if confidence is not None:
-        return f"**[{label} · %{round(confidence * 100)}]**"
-    return f"**[{label}]**"
+        return f"**[{shown} · %{round(confidence * 100)}]**"
+    return f"**[{shown}]**"
 
 
 def _yaml_scalar(value) -> str:
@@ -159,7 +165,7 @@ def first_line(text: str) -> str:
         stripped = line.strip()
         if stripped:
             return stripped
-    return "(boş claim)"
+    return "(boş iddia)"
 
 
 def claim_bullet(text: str, tag: str, src: str | None = None) -> str:
@@ -171,7 +177,7 @@ def claim_bullet(text: str, tag: str, src: str | None = None) -> str:
 
     Artık: ilk satır kalın başlık + güven etiketi + kaynak, kalanı girintili devam satırı."""
     parts = [line.strip() for line in text.splitlines() if line.strip()]
-    head = parts[0] if parts else "(boş claim)"
+    head = parts[0] if parts else "(boş iddia)"
     rest = " ".join(parts[1:])
     line = f"- **{head}** · {tag}"
     if src:
@@ -203,7 +209,7 @@ def _claim_contradictions(conn, claim_id: str) -> list[str]:
                 continue
             seen.add(row["id"])
             parts = [ln.strip() for ln in (row["text"] or "").splitlines() if ln.strip()]
-            heads.append(parts[0][:100] if parts else "(boş claim)")
+            heads.append(parts[0][:100] if parts else "(boş iddia)")
     return heads
 
 
@@ -324,25 +330,25 @@ def render_entity_note(conn, entity: dict) -> str:
     })
 
     lines = [fm, "", f"# {entity['name']}", ""]
-    lines.append(f"**Tür:** {entity['entity_type']}")
+    lines.append(f"**Tür:** {label(ENTITY_TYPE_LABELS, entity['entity_type'])}")
     if entity["aliases"]:
-        lines.append(f"**Alias'lar:** {', '.join(entity['aliases'])}")
+        lines.append(f"**Diğer adları:** {', '.join(entity['aliases'])}")
     lines.append(f"**İzleniyor:** {'Evet' if monitor else 'Hayır'}")
     lines.append("")
 
     if same_as:
         lines.append("## Aynı kayıt (onaylanmış)")
         for other in same_as:
-            lines.append(f"- {wikilink('entities', other['id'], other['name'])} ({other['entity_type']})")
+            lines.append(f"- {wikilink('entities', other['id'], other['name'])} ({label(ENTITY_TYPE_LABELS, other['entity_type'])})")
         lines.append("")
         lines.append(
             "_Kayıtlar birleştirilmedi, silinmedi — aynı oldukları onaylandı "
-            "(History Is Immutable). Aşağıdaki claim'ler yalnızca bu kaydın kendisine aittir; "
-            "birleşik görünüm için arayüzdeki entity sayfasına bak._"
+            "(geçmiş değiştirilmez). Aşağıdaki iddialar yalnızca bu kaydın kendisine aittir; "
+            "birleşik görünüm için arayüzdeki varlık sayfasına bak._"
         )
         lines.append("")
 
-    lines.append("## Known Relationships")
+    lines.append("## İlişkiler")
     if relations:
         for r in relations:
             if r["direction"] == "OUTGOING":
@@ -353,34 +359,34 @@ def render_entity_note(conn, entity: dict) -> str:
         lines.append("_Henüz kaydedilmiş bir ilişki yok._")
     lines.append("")
 
-    lines.append("## Event'ler")
+    lines.append("## Olaylar")
     if events:
         for e in events:
             role = f" ({e['role']})" if e.get("role") else ""
             lines.append(f"- {wikilink('events', e['id'], e['title'])}{role}")
     else:
-        lines.append("_Bu entity henüz bir event'e karışmadı._")
+        lines.append("_Bu varlık henüz bir olaya karışmadı._")
     lines.append("")
 
-    lines.append("## Claim'ler")
+    lines.append("## İddialar")
     if claims:
         for c in claims:
             tag = confidence_tag(c["knowledge_state"], c["confidence"])
             src = wikilink("sources", c["source_id"], c["source_name"]) if c["source_id"] else "?"
             lines.append(claim_bullet(c["text"], tag, src))
             if c.get("superseded_by_claim_id"):
-                lines.append("  - ⏳ Bu bilginin yerini daha yenisi aldı (silinmedi, arşivde).")
+                lines.append("  - Eskidi: bu bilginin yerini daha yenisi aldı (silinmedi, arşivde).")
             # F27: "ÇELİŞKİLİ" etiketi tek başına eksik bilgi — karşı taraf da yazılır.
             for other in _claim_contradictions(conn, c["id"]):
-                lines.append(f"  - ⚔ Çelişiyor: «{other}»")
+                lines.append(f"  - Çelişiyor: «{other}»")
     else:
-        lines.append("_Bu entity hakkında henüz claim yok._")
+        lines.append("_Bu varlık hakkında henüz iddia yok._")
     lines.append("")
 
-    lines.append("## Adı Geçen Claim'ler")
+    lines.append("## Adının geçtiği iddialar")
     if mentions:
         lines.append(
-            "_Bu claim'ler bu kayıt HAKKINDA değil, ona DEĞİYOR — adı metinde geçiyor. "
+            "_Bu iddialar bu kayıt HAKKINDA değil, ona DEĞİYOR — adı metinde geçiyor. "
             "Öznesi olduğu iddialar yukarıdaki bölümde._"
         )
         for m in mentions:
@@ -392,15 +398,15 @@ def render_entity_note(conn, entity: dict) -> str:
                 about = f" — olay: {wikilink('events', m['about_event_id'], m['about_event_title'])}"
             lines.append(f"- **{first_line(m['text'])}** · {tag}{about}")
     else:
-        lines.append("_Bu kaydın adı başka bir claim'de geçmiyor._")
+        lines.append("_Bu kaydın adı başka bir iddiada geçmiyor._")
     lines.append("")
 
-    lines.append("## Investigation'lar")
+    lines.append("## Soruşturmalar")
     if investigations:
         for i in investigations:
-            lines.append(f"- {wikilink('investigations', i['id'], i['title'])} ({i['status']})")
+            lines.append(f"- {wikilink('investigations', i['id'], i['title'])} ({label(INVESTIGATION_LABELS, i['status'])})")
     else:
-        lines.append("_Bu entity bir investigation'a dahil değil._")
+        lines.append("_Bu varlık bir soruşturmaya dahil değil._")
     lines.append("")
 
     # v6 (Faz 31): kullanıcının bu entity'ye bağladığı altyapı. Bölüm yalnızca bağ varsa
@@ -414,7 +420,7 @@ def render_entity_note(conn, entity: dict) -> str:
         lines.append("## Altyapı (seçiciler)")
         for s in selectors:
             note = f" — {s['note']}" if s.get("note") else ""
-            lines.append(f"- {s['kind']}: `{s['value']}`{note}")
+            lines.append(f"- {label(KIND_LABELS, s['kind'])}: `{s['value']}`{note}")
         lines.append("")
 
     return "\n".join(lines)
@@ -476,31 +482,31 @@ def render_event_note(conn, event: dict) -> str:
         lines.append(f"**Zaman:** {event['occurred_at']}")
     lines.append("")
 
-    lines.append("## Entity'ler")
+    lines.append("## Varlıklar")
     if entities:
         for e in entities:
             role = f" ({e['role']})" if e.get("role") else ""
             lines.append(f"- {wikilink('entities', e['id'], e['name'])}{role}")
     else:
-        lines.append("_Henüz bir entity bağlanmadı._")
+        lines.append("_Henüz bir varlık bağlanmadı._")
     lines.append("")
 
-    lines.append("## Claim'ler")
+    lines.append("## İddialar")
     if claims:
         for c in claims:
             tag = confidence_tag(c["knowledge_state"], c["confidence"])
             src = wikilink("sources", c["source_id"], c["source_name"]) if c["source_id"] else "?"
             lines.append(claim_bullet(c["text"], tag, src))
     else:
-        lines.append("_Bu event hakkında henüz claim yok._")
+        lines.append("_Bu olay hakkında henüz iddia yok._")
     lines.append("")
 
-    lines.append("## Investigation'lar")
+    lines.append("## Soruşturmalar")
     if investigations:
         for i in investigations:
-            lines.append(f"- {wikilink('investigations', i['id'], i['title'])} ({i['status']})")
+            lines.append(f"- {wikilink('investigations', i['id'], i['title'])} ({label(INVESTIGATION_LABELS, i['status'])})")
     else:
-        lines.append("_Bu event bir investigation'a dahil değil._")
+        lines.append("_Bu olay bir soruşturmaya dahil değil._")
     lines.append("")
 
     return "\n".join(lines)
@@ -574,22 +580,22 @@ def render_investigation_note(conn, inv: dict) -> str:
     })
 
     lines = [fm, "", f"# {inv['title']}", ""]
-    lines.append(f"**Durum:** {inv['status']}")
-    lines.append(f"**Research Question:** {inv['research_question']}")
+    lines.append(f"**Durum:** {label(INVESTIGATION_LABELS, inv['status'])}")
+    lines.append(f"**Araştırma sorusu:** {inv['research_question']}")
     lines.append("")
 
-    lines.append("## Entity'ler")
+    lines.append("## Varlıklar")
     if entities:
         lines.append(", ".join(wikilink("entities", e["id"], e["name"]) for e in entities))
     else:
-        lines.append("_Henüz entity dahil edilmedi._")
+        lines.append("_Henüz varlık dahil edilmedi._")
     lines.append("")
 
-    lines.append("## Event'ler")
+    lines.append("## Olaylar")
     if events:
         lines.append(", ".join(wikilink("events", e["id"], e["title"]) for e in events))
     else:
-        lines.append("_Henüz event dahil edilmedi._")
+        lines.append("_Henüz olay dahil edilmedi._")
     lines.append("")
 
     # Faz 13 (madde 30): Analiz ve Sonuç. Bunları vault'a yazmamak, tam da bu projenin
@@ -599,18 +605,18 @@ def render_investigation_note(conn, inv: dict) -> str:
     lines.append(inv.get("analysis") or "_Henüz analiz yazılmadı._")
     lines.append("")
 
-    lines.append("## Findings")
+    lines.append("## Bulgular")
     if findings:
         for f in findings:
             tag = confidence_tag(f["knowledge_state"], f["confidence"])
-            validated = " **[validated]**" if f["validated"] else ""
+            validated = " **[doğrulandı]**" if f["validated"] else ""
             # Faz 11 (F43): burada ham `f['text']` basılıyordu — claim metni çok satırlı
             # (RSS başlığı + özet) olduğu için içindeki boş satır Markdown listesini KIRIYOR
             # ve güven etiketi gövdenin sonuna düşüyordu. F19 tam olarak bu hatayı entity
             # notlarında `claim_bullet()` ile düzeltmişti; bu kod yolu güncellenmemişti.
             lines.append(claim_bullet(f["text"], f"{tag}{validated}"))
     else:
-        lines.append("_Henüz finding eklenmedi._")
+        lines.append("_Henüz bulgu eklenmedi._")
     lines.append("")
 
     lines.append("## Sonuç")
@@ -626,7 +632,7 @@ def render_investigation_note(conn, inv: dict) -> str:
     if hypotheses:
         for h in hypotheses:
             # F43: hipotez metni de çok satırlı yazılabilir — aynı kırılma riski.
-            lines.append(claim_bullet(h["text"], f"**{h['status']}**"))
+            lines.append(claim_bullet(h["text"], f"**{label(HYPOTHESIS_LABELS, h['status'])}**"))
     else:
         lines.append("_Henüz hipotez yok._")
     lines.append("")
@@ -683,7 +689,7 @@ def render_source_note(conn, source: dict) -> str:
     lines = [fm, "", f"# {source['name']}", ""]
     lines.append(f"**Tür:** {source['source_type']} · **Güvenilirlik:** {source['reliability']}")
     if source["url"]:
-        lines.append(f"**URL:** {source['url']}")
+        lines.append(f"**Adres:** {source['url']}")
     lines.append("")
 
     lines.append("## Otomatik Tarama")
@@ -718,22 +724,22 @@ def render_source_note(conn, source: dict) -> str:
         lines.append("_Bu kaynak için zamanlanmış tarama yok._")
     lines.append("")
 
-    lines.append("## Lineage (Source Independence)")
+    lines.append("## Köken zinciri (kaynak bağımsızlığı)")
     if ancestors:
-        lines.append("**Türediği kaynaklar (upstream):** " + ", ".join(wikilink("sources", a["id"], a["name"]) for a in ancestors))
+        lines.append("**Türediği kaynaklar:** " + ", ".join(wikilink("sources", a["id"], a["name"]) for a in ancestors))
     if descendants:
-        lines.append("**Bundan türeyenler (downstream):** " + ", ".join(wikilink("sources", d["id"], d["name"]) for d in descendants))
+        lines.append("**Bundan türeyenler:** " + ", ".join(wikilink("sources", d["id"], d["name"]) for d in descendants))
     if not ancestors and not descendants:
-        lines.append("_Bilinen bir lineage ilişkisi yok — bağımsız kaynak._")
+        lines.append("_Bilinen bir köken bağı yok — bağımsız kaynak._")
     lines.append("")
 
-    lines.append("## Bu kaynağın attığı Claim'ler")
+    lines.append("## Bu kaynağın iddiaları")
     if claims:
         for c in claims:
             tag = confidence_tag(c["knowledge_state"], c["confidence"])
             lines.append(claim_bullet(c["text"], tag))
     else:
-        lines.append("_Bu kaynak henüz bir claim atfetmedi._")
+        lines.append("_Bu kaynağa bağlı iddia yok._")
     lines.append("")
 
     return "\n".join(lines)
@@ -804,12 +810,12 @@ def render_inbox_note(conn) -> str:
     for item in items:
         by_priority.setdefault(item["priority"], []).append(item)
 
-    lines = ["# Intelligence Inbox", "", "_Sadece status=NEW öğeler — bkz. web UI'da tam geçmiş için `/inbox`._", ""]
+    lines = ["# Gelen Kutusu", "", "_Yalnızca yeni öğeler. Tam geçmiş arayüzdeki Gelen Kutusu'nda._", ""]
     for priority in _PRIORITY_ORDER:
         bucket = by_priority.get(priority, [])
         if not bucket:
             continue
-        lines.append(f"## {priority}")
+        lines.append(f"## {PRIORITY_LABELS.get(priority, priority)}")
         for item in bucket:
             link = _target_link(conn, item["target_type"], item["target_id"])
             # Faz 12 sonrası bulgu (F56): aynı kaynaktan gelen iki tarama bildirimi burada
@@ -822,12 +828,12 @@ def render_inbox_note(conn) -> str:
             # görünmesi, F47'nin düzelttiği belirsizliğin aynısı olurdu. (Tek kullanıcılı,
             # local-first bir araç — makinenin yerel saati kullanıcının saati.)
             stamp = item["created_at"].astimezone().strftime("%H:%M")
-            lines.append(f"- `{stamp}` **{item['item_type']}** — {_one_line(item['title'])} — {link}")
+            lines.append(f"- `{stamp}` **{INBOX_TYPE_LABELS.get(item['item_type'], item['item_type'])}** — {_one_line(item['title']).replace("Yeni claim: ", "Yeni iddia: ", 1)} — {link}")
             for headline in _inbox_headlines(item):
                 lines.append(f"    - {_one_line(headline)}")
         lines.append("")
     if not items:
-        lines.append("_Inbox boş._")
+        lines.append("_Gelen Kutusu boş._")
 
     return "\n".join(lines)
 
@@ -858,26 +864,26 @@ def render_dashboard_note(conn) -> str:
 
     queue_stats = _queue_stats(conn)
 
-    lines = ["# OsintLab — Dashboard", ""]
-    lines.append(f"_Son render: {datetime.now(timezone.utc).isoformat()}_")
+    lines = ["# OsintLab — Genel bakış", ""]
+    lines.append(f"_Son güncelleme: {datetime.now(timezone.utc).isoformat()}_")
     lines.append("")
     lines.append("## Genel Durum")
     lines.append(
-        f"- {counts['Entity']} Entity · {counts['Event']} Event · {counts['Source']} Source · "
-        f"{counts['Claim']} Claim · {counts['Investigation']} Investigation "
+        f"- {counts['Entity']} varlık · {counts['Event']} olay · {counts['Source']} kaynak · "
+        f"{counts['Claim']} iddia · {counts['Investigation']} soruşturma "
         f"({len(active_investigations)} aktif)"
     )
     lines.append("")
     # Faz 16 — kuyruk derinliği Obsidian'da da görünsün. Vault, grafın deterministik
     # render'ı; "sistem bir şey biriktiriyor ama kimse değerlendirmiyor" hâlini burada da
     # görebilmek, kuyruğun tekrar sessizce şişmesini önleyen ikinci gözdür.
-    lines.append("## Değerlendirme Kuyruğu")
+    lines.append("## Terfi Kuyruğu")
     if queue_stats["pending"]:
         # "0 gündür bekliyor" bir bilgi değil gürültü; ibare ancak gerçekten günler geçmişse anlamlı.
         days = queue_stats["oldest_days"]
         oldest = f", en eskisi {days} gündür bekliyor" if days else ""
         lines.append(
-            f"- **{queue_stats['pending']}** gözlem promote kararı bekliyor{oldest}."
+            f"- **{queue_stats['pending']}** gözlem terfi kararı bekliyor{oldest}."
         )
         lines.append(f"- {queue_stats['dismissed']} gözlem değerlendirilip elendi (silinmedi).")
     else:
@@ -897,22 +903,22 @@ def render_dashboard_note(conn) -> str:
             epss = f" · EPSS %{row['epss'] * 100:.1f}" if row.get("epss") is not None else ""
             lines.append(f"- `{row['cve']}` {row.get('vendor') or ''} {row.get('product') or ''}{ransom}{epss} — {row['sightings']} gözlem")
         lines.append("")
-    lines.append("## Açık Investigation'lar")
+    lines.append("## Açık soruşturmalar")
     if active_investigations:
         for i in active_investigations:
-            lines.append(f"- {wikilink('investigations', i['id'], i['title'])} ({i['status']})")
+            lines.append(f"- {wikilink('investigations', i['id'], i['title'])} ({label(INVESTIGATION_LABELS, i['status'])})")
     else:
-        lines.append("_Açık investigation yok._")
+        lines.append("_Açık soruşturma yok._")
     lines.append("")
-    lines.append("## Yüksek Öncelikli Bekleyen Inbox Öğeleri")
+    lines.append("## Bekleyen yüksek öncelikli bildirimler")
     if high_priority_inbox:
         for item in high_priority_inbox:
-            lines.append(f"- [{item['priority']}] {item['title']}")
+            lines.append(f"- [{PRIORITY_LABELS.get(item['priority'], item['priority'])}] {_one_line(item['title'])}")
     else:
-        lines.append("_CRITICAL/HIGH öncelikli bekleyen bir şey yok._")
+        lines.append("_Kritik ya da yüksek öncelikli bekleyen yok._")
     lines.append("")
     lines.append("## Son Oturumda Ne Değişti")
-    lines.append("_Bkz. [[daily/" + datetime.now(timezone.utc).date().isoformat() + "]] — session-end hook'u tarafından güncellenir._")
+    lines.append("_Bkz. [[daily/" + datetime.now(timezone.utc).date().isoformat() + "]] — oturum kapanırken güncellenir._")
     lines.append("")
 
     return "\n".join(lines)

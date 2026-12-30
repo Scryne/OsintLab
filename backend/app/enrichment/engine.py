@@ -23,7 +23,7 @@ from typing import Any
 
 from app import pivot
 from app.collector import CollectorFetchError, CollectorSecurityError
-from app.db import DATA_ROOT, atomic_write_text, bump_data_version, fetch_all, fetch_one, get_connection, graph_lock
+from app.db import DATA_ROOT, atomic_write_text, bump_data_version, fetch_all, fetch_one, get_connection, graph_lock, locked
 from app.enrichment import modules_net, modules_vuln, modules_world
 from app.enrichment.base import ACTIVE, OPSEC_LABELS, Ctx, Module, ModuleError, Result, Target
 from app.selectorindex import KIND_LABELS
@@ -63,6 +63,7 @@ def is_enabled(module: Module, settings: dict | None = None) -> bool:
     return module.name not in settings["disabled"]
 
 
+@locked
 def set_enabled(name: str, enabled: bool) -> dict:
     module = REGISTRY.get(name)
     if module is None:
@@ -299,6 +300,21 @@ def run(name: str, target_id: str, *, force: bool = False, confirm_active: bool 
 
 
 def _execute(run_id: str, module: Module, target: Target, started: datetime) -> None:
+    """Koşuyu yürütür ve kaydı MUTLAKA kapatır: ham yanıt yazılamazsa (dolu disk) ya da graf yazımı
+    düşerse kayıt RUNNING'de kalıyor, aynı modül o hedefe 15 dakika başlatılamıyordu."""
+    try:
+        _run_and_record(run_id, module, target, started)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Zenginleştirme %s / %s kaydedilemedi", module.name, target.id)
+        with graph_lock:
+            get_connection().execute(
+                "MATCH (r:EnrichmentRun {id: $id}) SET r.status = 'FAILED', r.error = $e, r.finished_at = $now",
+                {"id": run_id, "e": f"Sonuç kaydedilemedi ({type(exc).__name__}): {exc}", "now": datetime.now(timezone.utc)},
+            )
+        bump_data_version()
+
+
+def _run_and_record(run_id: str, module: Module, target: Target, started: datetime) -> None:
     ctx = Ctx(module.hosts)
     status, error = "DONE", None
     result: Result | None = None
@@ -364,7 +380,7 @@ def recover_stale() -> int:
     for row in rows:
         conn.execute(
             "MATCH (r:EnrichmentRun {id: $id}) SET r.status = 'FAILED', r.error = $e, r.finished_at = $now",
-            {"id": row["id"], "e": "Backend koşu sürerken yeniden başladı; sonuç alınamadı.", "now": datetime.now(timezone.utc)},
+            {"id": row["id"], "e": "Sunucu koşu sürerken yeniden başladı; sonuç alınamadı.", "now": datetime.now(timezone.utc)},
         )
     return len(rows)
 

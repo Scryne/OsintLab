@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query
 
+from app.db import locked
 from app import pivot, selectorindex
 from app.models_pivot import (
     EntitySelector,
@@ -165,6 +166,7 @@ def graph(selector_id: str, depth: int = Query(2, ge=1, le=3)) -> dict:
 
 
 @router.post("/{selector_id:path}/entities", status_code=201)
+@locked
 def link_entity(selector_id: str, payload: SelectorEntityLinkCreate) -> dict:
     if not pivot.link_entity(selector_id, payload.entity_id, payload.note):
         raise HTTPException(status_code=404, detail="Seçici ya da varlık bulunamadı")

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.db import fetch_all, fetch_one, get_connection
+from app.db import fetch_all, fetch_one, get_connection, locked
 from app.eventcluster import event_candidates, recompute_event_confidence, set_claim_about
 from app.models import (
     Event,
@@ -82,6 +82,7 @@ def list_event_candidates(
 
 
 @router.post("/from-cluster", response_model=EventFromClusterResult, status_code=201)
+@locked
 def create_event_from_cluster(payload: EventFromCluster) -> EventFromClusterResult:
     """Bir olay adayını Event'e çevirir: olayı yaratır, claim'leri ona bağlar, claim'lerin
     entity'lerini INVOLVED_IN ile, kaynaklarını REPORTED_BY ile olaya taşır.
@@ -176,6 +177,7 @@ def get_event(event_id: str) -> Event:
 
 
 @router.patch("/{event_id}", response_model=Event)
+@locked
 def update_event(event_id: str, payload: EventUpdate) -> Event:
     """Olayın sınıflandırma alanlarını düzeltir. Bir olayın NE ZAMAN olduğu genellikle ilk
     claim'den sonra netleşir; düzeltme yolu olmasaydı olay adayından kurulan her olay
@@ -183,7 +185,12 @@ def update_event(event_id: str, payload: EventUpdate) -> Event:
     conn = get_connection()
     if fetch_one(conn.execute("MATCH (e:Event {id: $id}) RETURN e.id AS id", {"id": event_id})) is None:
         raise HTTPException(status_code=404, detail="Olay bulunamadı")
-    updates = payload.model_dump(exclude_none=True)
+    # Gönderilmeyen alan dokunulmaz; açıkça `null` gönderilen tarih/konum TEMİZLENİR — yanlış
+    # girilmiş bir tarihi kaldırmanın başka yolu yoktu. Başlık ve tür boş kalamaz.
+    updates = {
+        k: v for k, v in payload.model_dump(exclude_unset=True).items()
+        if v is not None or k in ("occurred_at", "location")
+    }
     if not updates:
         return get_event(event_id)
     assignments = ", ".join(f"e.{field} = ${field}" for field in updates)
@@ -193,6 +200,7 @@ def update_event(event_id: str, payload: EventUpdate) -> Event:
 
 
 @router.put("/{event_id}/claims/{claim_id}", response_model=Event)
+@locked
 def link_claim(event_id: str, claim_id: str) -> Event:
     """Mevcut bir claim'i bu olaya bağlar (Faz 11/F16'nın dersi: bağ SONRADAN kurulabilmeli).
 
@@ -223,6 +231,7 @@ def link_claim(event_id: str, claim_id: str) -> Event:
 
 
 @router.delete("/{event_id}/claims/{claim_id}", response_model=Event)
+@locked
 def unlink_claim(event_id: str, claim_id: str) -> Event:
     """Claim'i olaydan ayırır — claim SİLİNMEZ (History Is Immutable), yalnızca bağ kalkar.
     Yanlış kümelenmiş bir claim'i düzeltmenin yolu bu."""
@@ -246,6 +255,7 @@ def unlink_claim(event_id: str, claim_id: str) -> Event:
 
 
 @router.put("/{event_id}/entities/{entity_id}", status_code=204)
+@locked
 def link_entity(event_id: str, entity_id: str, payload: InvolvedInLink) -> None:
     """Entity <-INVOLVED_IN- Event ilişkisini kurar (recall.py'nin entity_recall/event_recall'ı
     zaten okuyordu ama yazan bir uç eksikti). Faz 7: hedef Entity izleniyorsa, yeni bir
@@ -283,6 +293,7 @@ def link_entity(event_id: str, entity_id: str, payload: InvolvedInLink) -> None:
 
 
 @router.delete("/{event_id}/entities/{entity_id}", status_code=204)
+@locked
 def unlink_entity(event_id: str, entity_id: str) -> None:
     conn = get_connection()
     if fetch_one(
@@ -300,6 +311,7 @@ def unlink_entity(event_id: str, entity_id: str) -> None:
 
 
 @router.put("/{event_id}/sources/{source_id}", status_code=204)
+@locked
 def link_source(event_id: str, source_id: str) -> None:
     """Event <-REPORTED_BY- Source: bu event'i hangi kaynaklar bildirdi (provenance,
     ASSERTS'ten bağımsız — bir Source bir Claim'e hiç ASSERTS yapmadan da bir Event'i
@@ -333,6 +345,7 @@ def recall_event(event_id: str) -> dict:
 
 
 @router.delete("/{event_id}", status_code=204)
+@locked
 def delete_event(event_id: str) -> None:
     """Yalnızca BOŞ bir olay silinir.
 

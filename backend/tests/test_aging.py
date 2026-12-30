@@ -85,6 +85,7 @@ def test_due_for_aging_skips_every_exempt_signal():
             self.id = code
             self.signal_score = score
             self.created_at = now - timedelta(days=365)
+            self.restored_at = None
             self.signal_reasons = [triage.SignalReason(code=code, text="x", weight=0.1)]
 
     items = [Item(code) for code in aging.EXEMPT_CODES] + [Item("SOURCE_RELIABILITY")]

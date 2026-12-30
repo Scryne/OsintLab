@@ -5,7 +5,7 @@ bağlanmadı; sabit alanlar (durum, OPSEC, hash, zaman) her koşuda aynı."""
 import threading
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.enrichment import datasets, engine
@@ -76,7 +76,7 @@ def run(payload: RunRequest) -> dict:
 
 
 @router.get("/exploited")
-def exploited(limit: int = 50) -> list[dict]:
+def exploited(limit: int = Query(50, ge=1, le=500)) -> list[dict]:
     """Korpustaki KEV'deki CVE'ler (Ana Çalışma Alanı paneli ve rapor için)."""
     return engine.exploited_cves(min(max(limit, 1), 500))
 
@@ -87,7 +87,7 @@ def stats() -> dict:
 
 
 @router.get("/runs")
-def recent(limit: int = 100) -> list[dict]:
+def recent(limit: int = Query(100, ge=1, le=1000)) -> list[dict]:
     return engine.recent_runs(min(max(limit, 1), 500))
 
 

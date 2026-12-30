@@ -10,7 +10,7 @@ Yol `/archive`; her uç claim_id ile konuşur çünkü kullanıcının sorusu he
 from fastapi import APIRouter, HTTPException
 
 from app import archive
-from app.db import fetch_one, get_connection
+from app.db import fetch_one, get_connection, locked
 from app.monitoring import claim_headline
 from app.models import (
     ArchiveBatchItem,
@@ -69,6 +69,7 @@ def get_claim_archive(claim_id: str) -> ArchiveRecord:
 
 
 @router.post("/create", response_model=ArchiveBatchResult)
+@locked
 def create_archives(payload: ArchiveBatchRequest) -> ArchiveBatchResult:
     """Arşiv kopyalarını üretir. Ağ KULLANMAZ — arşiv gözlemin ham metninden doğar.
 

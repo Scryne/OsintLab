@@ -50,10 +50,10 @@ STATUS_LABELS = {
     PENDING: "Sırada bekliyor",
     RUNNING: "İşleniyor",
     DONE: "Metin çıkarıldı",
-    NO_TEXT_LAYER: "Taranmış belge — metin katmanı yok",
+    NO_TEXT_LAYER: "Okunabilir metin bulunamadı",
     ENCRYPTED: "Parola korumalı — açılamadı",
     CORRUPT: "Dosya okunamadı (geçerli bir PDF değil)",
-    UNSUPPORTED: "PDF değil — metin çıkarma uygulanmadı",
+    UNSUPPORTED: "PDF ya da görsel değil — metin çıkarılmadı",
     FAILED: "Çıkarma beklenmedik şekilde başarısız oldu",
 }
 
@@ -145,7 +145,7 @@ def extract(path: Path, *, on_progress: Callable[[int, int], None] | None = None
 
     if not looks_like_pdf(path):
         # Hata değil: bir fotoğraf ya da video kanıtı için metin çıkarma anlamsız.
-        return _result(UNSUPPORTED, error="Dosya PDF değil (sihirli bayt %PDF bulunamadı).")
+        return _result(UNSUPPORTED, error="Dosya PDF değil: içeriği PDF imzasıyla başlamıyor.")
 
     from pypdf import PdfReader  # geç import: pypdf yalnızca gerçekten belge işlerken yüklensin
     # pypdf 6'da tüm kütüphane hatalarının tabanı `PyPdfError` (`PdfReadError`,
@@ -190,8 +190,10 @@ def extract(path: Path, *, on_progress: Callable[[int, int], None] | None = None
     total_chars = 0
     failed_pages: list[int] = []
     truncated = False
+    pages_done = 0
 
     for index in range(page_count):
+        pages_done = index + 1
         try:
             page_text = reader.pages[index].extract_text() or ""
         except Exception:  # noqa: BLE001 — tek bozuk sayfa belgenin tamamını düşürmemeli
@@ -207,7 +209,6 @@ def extract(path: Path, *, on_progress: Callable[[int, int], None] | None = None
         if on_progress is not None and (index + 1) % PROGRESS_EVERY == 0:
             on_progress(index + 1, page_count)
 
-    pages_done = page_count if not truncated else len(parts)
     if on_progress is not None:
         on_progress(pages_done, page_count)
 
@@ -227,7 +228,7 @@ def extract(path: Path, *, on_progress: Callable[[int, int], None] | None = None
         notes.insert(
             0,
             "Belgede çıkarılabilir metin katmanı bulunamadı — büyük olasılıkla taranmış "
-            "(görüntü) bir belge. İçeriği okumak için OCR gerekir (Faz 15.4).",
+            "(görüntü) bir belge. İçeriği okumak için OCR gerekir.",
         )
         return _result(
             NO_TEXT_LAYER,

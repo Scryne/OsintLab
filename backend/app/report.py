@@ -21,10 +21,15 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import re
 from datetime import datetime, timezone
+from urllib.parse import quote
 
 from app import admiralty, pivot
 from app.db import fetch_all, fetch_one, get_connection
+from app.labels import (
+    ARCHIVE_LABELS, ENTITY_TYPE_LABELS, HYPOTHESIS_LABELS, INVESTIGATION_LABELS, STANCE_LABELS, STATE_LABELS, label,
+)
 from app.selectorindex import KIND_LABELS
 
 TLP_LEVELS = {
@@ -35,10 +40,15 @@ TLP_LEVELS = {
     "RED": "Yalnızca adı geçen alıcılar; başka kimseyle paylaşılmaz.",
 }
 
-STATE_LABELS = {
-    "UNKNOWN": "Bilinmiyor", "OBSERVED": "Gözlemlendi", "REPORTED": "Bildirildi", "SUPPORTED": "Destekleniyor",
-    "CORROBORATED": "Doğrulandı", "HIGH_CONFIDENCE": "Yüksek güven", "CONTRADICTED": "Çelişkili",
-}
+
+def attachment(name: str) -> str:
+    """İndirme başlığı. HTTP başlığı latin-1'dir: "İhale şüphesi.md" olduğu gibi yazılınca yanıt
+    500'e düşüyordu. ASCII yedek + RFC 5987 `filename*` (tarayıcı ikincisini kullanır)."""
+    plain = re.sub(r"[^A-Za-z0-9._-]+", "-", name.translate(_ASCII)).strip("-") or "rapor"
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
+
+
+_ASCII = str.maketrans("çğıöşüâîûÇĞİÖŞÜ", "cgiosuaiuCGIOSU")
 
 
 def _enrichment_highlights(selector_id: str) -> list[str]:
@@ -150,6 +160,11 @@ def _md(text) -> str:
     return text.replace("<", "&lt;").replace(">", "&gt;")
 
 
+def _cell(text) -> str:
+    """Tablo hücresi: kaçırılmamış bir `|` satırı bölüp sütunları kaydırırdı."""
+    return _md(text).replace("|", "&#124;")
+
+
 def _pct(x) -> str:
     return f"%{round((x or 0) * 100)}"
 
@@ -159,11 +174,11 @@ def to_markdown(r: dict, tlp: str = "CLEAR") -> str:
     lines = [
         f"**TLP:{tlp}** — {TLP_LEVELS[tlp]}",
         "",
-        f"# {inv['title']}",
+        f"# {_md(inv['title'])}",
         "",
-        f"- Durum: {inv['status']}",
+        f"- Durum: {label(INVESTIGATION_LABELS, inv['status'])}",
         f"- Açılış: {inv['created_at'][:10]}" + (f" · Sonuç: {inv['concluded_at'][:10]}" if inv.get("concluded_at") else ""),
-        f"- Rapor: {r['generated_at']} (OsintLab · {len(r['claims'])} claim, {len(r['selectors'])} seçici, {len(r['evidence'])} kanıt)",
+        f"- Rapor: {r['generated_at']} (OsintLab · {len(r['claims'])} iddia, {len(r['selectors'])} seçici, {len(r['evidence'])} kanıt)",
         "",
         "## Araştırma sorusu",
         "",
@@ -174,8 +189,8 @@ def to_markdown(r: dict, tlp: str = "CLEAR") -> str:
     ]
     ents = r["scope"].get("entities", [])
     evs = r["scope"].get("events", [])
-    lines += [f"- Entity: {e['name']} ({e.get('entity_type', '')})" for e in ents]
-    lines += [f"- Olay: {e['title']}" for e in evs]
+    lines += [f"- Varlık: {_md(e['name'])} ({_md(label(ENTITY_TYPE_LABELS, e.get('entity_type')))})" for e in ents]
+    lines += [f"- Olay: {_md(e['title'])}" for e in evs]
     if not ents and not evs:
         lines.append("_(kapsam tanımlanmamış)_")
 
@@ -199,7 +214,7 @@ def to_markdown(r: dict, tlp: str = "CLEAR") -> str:
             f"{c['admiralty']['info_label'].lower()} bilgi)",
         ]
         if c.get("archive_hash"):
-            out.append(f"- **Arşiv:** {c.get('archive_status')} · sha256 `{c['archive_hash']}`" + (f" · {c['archive_url']}" if c.get("archive_url") else ""))
+            out.append(f"- **Arşiv:** {label(ARCHIVE_LABELS, c.get('archive_status'))} · sha256 `{c['archive_hash']}`" + (f" · {c['archive_url']}" if c.get("archive_url") else ""))
         if c["selectors"]:
             out.append("- **Seçiciler:** " + ", ".join(f"`{s.split(':', 1)[1]}`" for s in c["selectors"]))
         out.append("")
@@ -214,7 +229,7 @@ def to_markdown(r: dict, tlp: str = "CLEAR") -> str:
 
     if r["hypotheses"]:
         lines += ["## Hipotezler", ""]
-        lines += [f"- [{h['status']}] {h['text']}" for h in r["hypotheses"]]
+        lines += [f"- **{label(HYPOTHESIS_LABELS, h['status'])}:** {_md(h['text'])}" for h in r["hypotheses"]]
         lines.append("")
 
     lines += ["## Analiz (araştırmacının yorumu)", "", inv.get("analysis") or "_(yazılmamış)_", "",
@@ -228,7 +243,7 @@ def to_markdown(r: dict, tlp: str = "CLEAR") -> str:
     if r["selectors"]:
         lines += ["## Teknik göstergeler (seçiciler)", "", "| Tür | Değer | Zenginleştirme |", "| --- | --- | --- |"]
         for s in r["selectors"]:
-            hl = "<br>".join(s["highlights"]) or "—"
+            hl = "<br>".join(_cell(h) for h in s["highlights"]) or "—"
             lines.append(f"| {s['label']} | `{s['value']}` | {hl} |")
         lines.append("")
 
@@ -237,12 +252,12 @@ def to_markdown(r: dict, tlp: str = "CLEAR") -> str:
         for e in r["evidence"]:
             name = (e.get("file_path") or "").replace("\\", "/").split("/")[-1]
             digest = f"`{e['content_hash']}`" if e.get("content_hash") else "— (dosyasız kayıt)"
-            lines.append(f"| {e.get('evidence_type')} | {name} | {e['stance']} | {digest} |")
+            lines.append(f"| {_cell(e.get('evidence_type'))} | {_cell(name) or '—'} | {STANCE_LABELS.get(e['stance'], e['stance'])} | {digest} |")
         lines.append("")
 
     if r["sources"]:
         lines += ["## Kaynaklar", ""]
-        lines += [f"- {s['name']} ({s.get('source_type')}) — güvenilirlik {_pct(s.get('reliability'))}" for s in r["sources"]]
+        lines += [f"- {_md(s['name'])} ({_md(s.get('source_type'))}) — güvenilirlik {_pct(s.get('reliability'))}" for s in r["sources"]]
         lines.append("")
 
     lines += [
@@ -250,7 +265,7 @@ def to_markdown(r: dict, tlp: str = "CLEAR") -> str:
         "",
         "Güven skoru deterministik bir formülle hesaplanır (kaynak kalitesi %40, bağımsızlık %25, kanıt %20, doğrulama %15); "
         "türetilmiş kaynaklar bağımsız sayılmaz. Zenginleştirme sonuçları herkese açık kaynaklardan alınmıştır ve her birinin "
-        "ham yanıtı OsintLab'de SHA-256 ile saklanır. Claim metinleri kaynaklardan aynen alınmıştır; yorum yalnızca "
+        "ham yanıtı OsintLab'de SHA-256 ile saklanır. İddia metinleri kaynaklardan aynen alınmıştır; yorum yalnızca "
         "'Analiz' ve 'Sonuç' bölümlerindedir.",
         "",
     ]
@@ -274,14 +289,12 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid 
 
 def _md_inline(text: str) -> str:
     """Kaçırılmış metinde yalnızca **kalın** ve `kod` biçimini uygular — başka hiçbir şey."""
-    import re
-
     # Markdown çıktısı `<`/`>`i zaten varlığa çevirdi (`_md`); çift kaçırma olmasın diye geri
     # alınıp TEK kez kaçırılıyor.
     text = html.escape(text.replace("&lt;", "<").replace("&gt;", ">"))
     text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
-    return text.replace("&lt;br&gt;", "<br>")
+    return text.replace("&lt;br&gt;", "<br>").replace("&amp;#124;", "|")
 
 
 def to_html(r: dict, tlp: str = "CLEAR") -> str:

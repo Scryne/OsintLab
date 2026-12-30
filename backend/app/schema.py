@@ -380,6 +380,7 @@ COLUMN_ADDITIONS = [
     "ALTER TABLE Observation ADD IF NOT EXISTS dismissed BOOLEAN",
     "ALTER TABLE Observation ADD IF NOT EXISTS dismissed_at TIMESTAMP",
     "ALTER TABLE Observation ADD IF NOT EXISTS dismiss_reason STRING",
+    "ALTER TABLE Observation ADD IF NOT EXISTS restored_at TIMESTAMP",
     # Faz 26 (Kanıt Katmanı) — bir claim'in dayandığı sayfanın arşiv kopyası. Evidence
     # tablosunun kendi `file_path`/`content_hash`/`collected_at` alanları zaten var; eksik
     # olan, arşivin NEREDEN geldiği ve o kaynağın HÂLÂ aynı şeyi söyleyip söylemediğiydi.

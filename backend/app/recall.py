@@ -6,6 +6,7 @@ gerekçelerdir. Akıcı/doğal dile çevirme işi Claude Code Agent katmanına (
 .claude/skills/osint-brain/) bırakılır — SOURCE FACT/SYSTEM INFERENCE ayrımı burada korunur.
 """
 from app.db import fetch_all, fetch_one
+from app.labels import INVESTIGATION_LABELS, label
 
 
 def same_as_group(conn, entity_id: str) -> list[dict]:
@@ -250,7 +251,7 @@ def why_matters(conn, claim_id: str, claim_row: dict, confidence_result, about_e
             i for i in recall["related_investigations"] if i["status"] in ("OPEN", "ACTIVE", "PAUSED")
         ]
         if active_investigations:
-            titles = ", ".join(f"\"{i['title']}\" ({i['status']})" for i in active_investigations)
+            titles = ", ".join(f"\"{i['title']}\" ({label(INVESTIGATION_LABELS, i['status']).lower()})" for i in active_investigations)
             reasons.append({
                 "code": "ACTIVE_INVESTIGATION",
                 "text": f"İlgili varlık/olay sürmekte olan bir soruşturmada yer alıyor: {titles}.",
@@ -291,7 +292,7 @@ def why_matters(conn, claim_id: str, claim_row: dict, confidence_result, about_e
         else:
             reasons.append({
                 "code": "PRIOR_KNOWLEDGE_EXISTS",
-                "text": f"Bu varlık/olay hakkında zaten {len(prior_claims)} bilinen claim var.",
+                "text": f"Bu varlık/olay hakkında zaten {len(prior_claims)} kayıtlı iddia var.",
                 "detail": {"prior_claim_ids": [c["id"] for c in prior_claims]},
             })
 

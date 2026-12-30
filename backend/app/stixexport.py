@@ -81,15 +81,22 @@ def stix_bundle(selectors: list[dict], *, flags: dict[str, list[str]] | None = N
     return {"type": "bundle", "id": f"bundle--{uuid.uuid4()}", "objects": objects}
 
 
+def _cell(value) -> str:
+    """Elektronik tabloda formül olarak çalışacak hücreyi metne çevirir: değer toplanan metinden,
+    not kullanıcıdan gelir; `=HYPERLINK(...)` Excel'de açılınca çalışırdı (CSV injection)."""
+    text = " ".join(str(value or "").split())
+    return f"'{text}" if text[:1] in ("=", "+", "-", "@") else text
+
+
 def to_csv(selectors: list[dict], *, flags: dict[str, list[str]] | None = None) -> str:
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(["kind", "value", "origin", "status", "observations", "first_seen", "last_seen", "flags", "note"])
     for s in selectors:
         writer.writerow([
-            s["kind"], s["value"], s.get("origin"), s.get("status"), s.get("observation_count", 0),
+            s["kind"], _cell(s["value"]), s.get("origin"), s.get("status"), s.get("observation_count", 0),
             _ts(s["first_seen"]) if s.get("first_seen") else "", _ts(s["last_seen"]) if s.get("last_seen") else "",
-            "|".join((flags or {}).get(s["id"], [])), (s.get("note") or "").replace("\n", " "),
+            "|".join((flags or {}).get(s["id"], [])), _cell(s.get("note")),
         ])
     return buf.getvalue()
 

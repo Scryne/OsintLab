@@ -33,6 +33,7 @@ denemenin neden yanlış olduğu `docs/Roadmap.md` Faz 26 bölümünde ve aşağ
 """
 import hashlib
 import html
+import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -43,6 +44,7 @@ from app.collector import (
     CollectorSecurityError,
     extract_content_from_html,
     load_allowlist,
+    parse_telegram,
     safe_fetch,
 )
 from app.db import DATA_ROOT, fetch_all, fetch_one
@@ -232,9 +234,32 @@ gövde"; `mode=rss` metni ise
     ("Haberler", bir tarih) başlık sayılmaz: her sayfada bulunur ve doğrulamayı bedavaya
     geçirirdi."""
     for line in (raw.strip() for raw in archived_text.splitlines()):
+        if _TELEGRAM_HEADER.match(line):
+            continue
         if len(line) >= VERIFY_MIN_HEADLINE_LENGTH:
             return line
     return ""
+
+
+_TELEGRAM_POST = re.compile(r"^https?://t\.me/(?:s/)?([A-Za-z0-9_]{4,64})/(\d+)/?$")
+_TELEGRAM_HEADER = re.compile(r"^\[Telegram @[^\]]+\]( \([^)]*\))?$")
+
+
+def _live_text(url: str) -> str:
+    """Canlı sayfanın karşılaştırılacak metni.
+
+    Telegram mesajı ayrı: `t.me/kanal/123` metni taşımayan bir yönlendirme sayfasıdır ve gözlemin
+    ilk satırı bizim eklediğimiz "[Telegram @kanal]" etiketidir. İkisi birleşince ayakta duran her
+    mesaj "değişmiş" raporlanıyordu. Mesaj, kanalın açık önizlemesinde o numaradan başlatılarak
+    aranır; orada yoksa silinmiştir ve boş metin döner."""
+    match = _TELEGRAM_POST.match(url)
+    if match:
+        channel, post = match.groups()
+        _, content, _ = safe_fetch(f"https://t.me/s/{channel}/{post}", load_allowlist())
+        wanted = f"https://t.me/{channel}/{post}".lower()
+        return next((i["text"] for i in parse_telegram(content) if i["link"].lower() == wanted), "")
+    _, content, _ = safe_fetch(url, load_allowlist())
+    return extract_content_from_html(content)
 
 
 def _contains_line(line: str, haystack: str) -> bool:
@@ -285,7 +310,7 @@ def verify_archive(conn, evidence_id: str, claim_id: str) -> dict:
                 "match": None, "note": note, "scored": False}
 
     try:
-        _, content, _ = safe_fetch(url, load_allowlist())
+        live = _live_text(url)
     except CollectorFetchError as exc:
         if exc.status_code in GONE_STATUS_CODES:
             note = str(exc)
@@ -297,7 +322,6 @@ def verify_archive(conn, evidence_id: str, claim_id: str) -> dict:
     except CollectorSecurityError as exc:
         return _unchecked(conn, evidence_id, claim_id, str(exc))
 
-    live = extract_content_from_html(content)
     match = round(containment(archived, live), 3)
     headline = archive_headline(archived)
 
@@ -311,8 +335,8 @@ def verify_archive(conn, evidence_id: str, claim_id: str) -> dict:
 
     if _contains_line(headline, live):
         note = (
-            f"Kaynak hâlâ ayakta ve aynı başlığı taşıyor; arşiv gövdesinin "
-            f"%{match * 100:.0f}'i canlı sayfada bulundu."
+            f"Kaynak hâlâ ayakta ve aynı başlığı taşıyor; arşiv metninin "
+            f"canlı sayfada bulunan kısmı %{match * 100:.0f}."
         )
         _set_archive_result(conn, evidence_id, DOGRULANDI, match, note)
         if not _has_supports(conn, evidence_id, claim_id):

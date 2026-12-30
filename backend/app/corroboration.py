@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from datetime import timezone
 
 from app.db import fetch_all
+from app.textfold import fold
 from app.lineage import containment_similarity, resolve_independent_root, shingles
 
 logger = logging.getLogger(__name__)
@@ -96,7 +97,7 @@ _STOP = set(
 
 
 def _tokens(text: str) -> set[str]:
-    return {w for w in _WORD.findall(text.lower()) if len(w) > 2 and w not in _STOP}
+    return {w for w in _WORD.findall(fold(text)) if len(w) > 2 and w not in _STOP}
 
 
 @dataclass
@@ -313,7 +314,7 @@ def find_candidates(
                     f"Kaynaklar farklı ({a['source_name']} / {b['source_name']}) ama ikisi de "
                     f"aynı bağımsız köke iniyor: {root_name}",
                     "Türetilmiş kaynaklar bağımsız doğrulama SAYILMAZ — bağlanırsa güven skoru "
-                    "sahte yükselirdi (Q6, Faz 6 köken indirgemesi)",
+                    "sahte yükselirdi",
                 ]
             elif similarity >= DERIVED_SUSPECT_THRESHOLD:
                 kind = "DERIVED_SUSPECT"

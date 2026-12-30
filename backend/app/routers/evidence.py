@@ -1,4 +1,5 @@
 import hashlib
+import json
 import re
 import uuid
 from datetime import datetime, timezone
@@ -8,7 +9,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 
 from app import archive, doc_worker, docint, mediaint
-from app.db import DATA_ROOT, fetch_all, fetch_one, get_connection
+from app.db import DATA_ROOT, fetch_all, fetch_one, get_connection, graph_lock, locked
 from app.models import (
     _to_utc,
     Evidence,
@@ -22,6 +23,7 @@ from app.models import (
     FingerprintLinkCreate,
 )
 from app.models import Observation
+from app.labels import STANCE_LABELS
 from app.monitoring import claim_headline
 from app.routers.claims import _claim_about, _node_exists, _notify_change, _recompute_and_store, get_claim
 from app.vault import safe_render_vault
@@ -201,6 +203,12 @@ def upload_evidence(
     if not raw:
         raise HTTPException(status_code=422, detail="Dosya boş.")
 
+    # Hash denetimi ile kayıt arası kilitli: aynı dosya iki sekmeden yüklenince iki kanıt oluşmasın.
+    with graph_lock:
+        return _store_upload(raw, file.filename, evidence_type, collected_at)
+
+
+def _store_upload(raw: bytes, filename: str | None, evidence_type: str, collected_at: datetime | None) -> Evidence:
     content_hash = hashlib.sha256(raw).hexdigest()
     conn = get_connection()
     existing = fetch_one(
@@ -219,7 +227,7 @@ def upload_evidence(
             ),
         )
 
-    original_name = _safe_original_name(file.filename)
+    original_name = _safe_original_name(filename)
     target = _stored_path(content_hash, original_name)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(raw)
@@ -373,6 +381,7 @@ def get_evidence_fingerprint(evidence_id: str) -> EvidenceFingerprint:
 
 
 @router.put("/{evidence_id}/fingerprint/{entity_id}", response_model=EvidenceFingerprint)
+@locked
 def link_fingerprint_entity(
     evidence_id: str, entity_id: str, payload: FingerprintLinkCreate
 ) -> EvidenceFingerprint:
@@ -438,6 +447,7 @@ def link_fingerprint_entity(
 
 
 @router.delete("/{evidence_id}/fingerprint/{entity_id}", status_code=204)
+@locked
 def unlink_fingerprint_entity(evidence_id: str, entity_id: str, field: str) -> None:
     """Yanlış kurulmuş bir parmak izi bağını kaldırır.
 
@@ -500,7 +510,7 @@ def create_observation_from_evidence(
     if path is None:
         raise HTTPException(
             status_code=422,
-            detail="Bu kanıtın vault'ta yüklenmiş bir dosyası yok, gözlem üretilemez.",
+            detail="Bu kanıtın Kanıt Kasası'nda dosyası yok, gözlem üretilemez.",
         )
 
     # Faz 15.4: belge OCR ile okunmuşsa metin katmanı YOKTUR — aynı yoldan okumaya
@@ -563,7 +573,7 @@ def ocr_evidence(evidence_id: str) -> dict:
     if _resolve_stored_file(get_evidence(evidence_id).file_path) is None:
         raise HTTPException(
             status_code=422,
-            detail="Bu kanıtın vault'ta yüklenmiş bir dosyası yok, OCR yapılamaz.",
+            detail="Bu kanıtın Kanıt Kasası'nda dosyası yok, OCR yapılamaz.",
         )
     doc_worker.mark_pending(evidence_id)
     if not doc_worker.enqueue(evidence_id, "ocr"):
@@ -590,13 +600,13 @@ def reextract_evidence(evidence_id: str) -> dict:
     if _resolve_stored_file(get_evidence(evidence_id).file_path) is None:
         raise HTTPException(
             status_code=422,
-            detail="Bu kanıtın vault'ta yüklenmiş bir dosyası yok, çıkarılacak bir şey yok.",
+            detail="Bu kanıtın Kanıt Kasası'nda dosyası yok, çıkarılacak metin yok.",
         )
     doc_worker.mark_pending(evidence_id)
     if not doc_worker.enqueue(evidence_id):
         raise HTTPException(
             status_code=503,
-            detail="Belge işleyicisi çalışmıyor. Backend'i yeniden başlatmayı dene.",
+            detail="Belge işleyicisi çalışmıyor. Sunucuyu yeniden başlatmayı dene.",
         )
     return {
         "evidence_id": evidence_id,
@@ -606,17 +616,23 @@ def reextract_evidence(evidence_id: str) -> dict:
     }
 
 
+def _analysis_from_json(raw: str | None) -> dict | None:
+    try:
+        data = json.loads(raw) if raw else None
+    except ValueError:
+        return None  # yarım yazılmış analiz: "henüz çözümlenmedi" gibi davran, sayfayı düşürme
+    return data if isinstance(data, dict) else None
+
+
 @router.get("/{evidence_id}/media")
 def media_analysis(evidence_id: str) -> dict:
     """Faz 34 — görsel kanıtın analizi (EXIF, GPS, algısal hash, üretim/düzenleme izleri).
     Görsel değilse ya da henüz işlenmediyse `analysis: null`."""
-    import json
-
     get_evidence(evidence_id)
     row = fetch_one(get_connection().execute(
         "MATCH (ev:Evidence {id: $id}) RETURN ev.media_analysis AS m", {"id": evidence_id}
     ))
-    analysis = json.loads(row["m"]) if row and row["m"] else None
+    analysis = _analysis_from_json(row["m"] if row else None)
     similar = []
     if analysis:
         # Algısal olarak yakın diğer görseller (yeniden kodlanmış/kırpılmış kopya adayı).
@@ -625,11 +641,10 @@ def media_analysis(evidence_id: str) -> dict:
             "RETURN ev.id AS id, ev.file_path AS file_path, ev.media_analysis AS m",
             {"id": evidence_id},
         ))
-        mine = analysis["hashes"]["dhash"]
-        for o in others:
-            try:
-                theirs = json.loads(o["m"])["hashes"]["dhash"]
-            except (ValueError, KeyError, TypeError):
+        mine = (analysis.get("hashes") or {}).get("dhash")
+        for o in others if mine else ():
+            theirs = ((_analysis_from_json(o["m"]) or {}).get("hashes") or {}).get("dhash")
+            if not theirs:
                 continue
             distance = mediaint.hamming(mine, theirs)
             if distance <= 10:
@@ -646,7 +661,11 @@ def media_preview(evidence_id: str) -> Response:
     path = _resolve_stored_file(evidence.file_path)
     if path is None or not mediaint.is_image(path):
         raise HTTPException(status_code=404, detail="Bu kanıt bir görsel değil.")
-    return Response(content=mediaint.preview_png(path), media_type="image/png",
+    try:
+        png = mediaint.preview_png(path)
+    except Exception as exc:  # noqa: BLE001 — çözücü, bozuk dosyada türü belirsiz istisnalar atar
+        raise HTTPException(status_code=422, detail="Görsel açılamadı: dosya bozuk ya da yarım.") from exc
+    return Response(content=png, media_type="image/png",
                     headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
 
 
@@ -664,8 +683,8 @@ def download_evidence_file(evidence_id: str) -> FileResponse:
         raise HTTPException(
             status_code=404,
             detail=(
-                "Bu kanıtın yüklenmiş bir dosyası yok. (Elle girilen `file_path` alanı, "
-                "vault'a yüklenmiş bir dosyaya işaret etmiyor olabilir.)"
+                "Bu kanıtın yüklenmiş bir dosyası yok: elle girilen dosya yolu Kanıt Kasası'ndaki "
+                "bir dosyayı göstermiyor ya da dosya sonradan taşınmış."
             ),
         )
     # Depolanan ad "<hash16>-<özgün ad>"; kullanıcıya özgün adı geri veriyoruz.
@@ -709,6 +728,7 @@ def list_evidence_claims(evidence_id: str) -> list[dict]:
 
 
 @router.delete("/{evidence_id}/claims/{claim_id}", status_code=204)
+@locked
 def unlink_evidence_from_claim(evidence_id: str, claim_id: str) -> None:
     """Yanlış claim'e bağlanmış bir kanıtın bağını kaldırır.
 
@@ -784,6 +804,7 @@ def get_evidence(evidence_id: str) -> Evidence:
 
 
 @router.put("/{evidence_id}/claims/{claim_id}")
+@locked
 def link_evidence_to_claim(evidence_id: str, claim_id: str, payload: EvidenceClaimLink) -> dict:
     """Var olan bir Evidence'ı, sonradan bir Claim'e SUPPORTS ya da CONTRADICTS olarak
     bağlar (Faz 10 — create_claim'in evidence_ids/contradicting_evidence_ids ile aynı
@@ -796,6 +817,22 @@ def link_evidence_to_claim(evidence_id: str, claim_id: str, payload: EvidenceCla
     if not _node_exists(conn, "Claim", claim_id):
         raise HTTPException(status_code=404, detail="İddia bulunamadı")
     rel = _STANCE_TO_REL[payload.stance]
+    # Bir kanıtın bir iddia karşısında TEK duruşu var (hipotez bağlarındaki kuralın aynısı). Eskiden
+    # her çağrı yeni kenar ekliyordu: aynı kanıt iki kez bağlanınca kanıt puanı şişiyor, duruş
+    # değiştirilince hem destek hem çürütme sayılıyordu (2026-12-30 denetimi).
+    current = [r["rel"] for r in fetch_all(conn.execute(
+        "MATCH (ev:Evidence {id: $eid})-[r:SUPPORTS|CONTRADICTS]->(c:Claim {id: $cid}) RETURN label(r) AS rel",
+        {"eid": evidence_id, "cid": claim_id},
+    ))]
+    if current == [rel]:
+        raise HTTPException(
+            status_code=409, detail=f"Bu kanıt bu iddiaya zaten bağlı ({STANCE_LABELS[payload.stance]})"
+        )
+    for old in dict.fromkeys(current):
+        conn.execute(
+            f"MATCH (ev:Evidence {{id: $eid}})-[r:{old}]->(c:Claim {{id: $cid}}) DELETE r",
+            {"eid": evidence_id, "cid": claim_id},
+        )
     conn.execute(
         f"MATCH (ev:Evidence {{id: $eid}}), (c:Claim {{id: $cid}}) CREATE (ev)-[:{rel}]->(c)",
         {"eid": evidence_id, "cid": claim_id},
@@ -808,7 +845,7 @@ def link_evidence_to_claim(evidence_id: str, claim_id: str, payload: EvidenceCla
         about_entity_id=about_entity_id,
         about_event_id=about_event_id,
         result=result,
-        title=f"Bir iddiaya yeni kanıt bağlandı ({payload.stance})",
+        title=f"Bir iddiaya kanıt bağlandı ({STANCE_LABELS[payload.stance]})",
     )
     safe_render_vault(conn)
     return {

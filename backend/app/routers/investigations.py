@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException
 
-from app.db import fetch_all, fetch_one, get_connection
+from app.db import fetch_all, fetch_one, get_connection, locked
+from app.labels import INVESTIGATION_LABELS, label
 from app.models import (
     INVESTIGATION_TRANSITIONS,
     Hypothesis,
@@ -14,7 +15,7 @@ from app.models import (
     InvestigationNarrativeUpdate,
     InvestigationTransition,
 )
-from app.monitoring import claim_headline, notify_if_monitored
+from app.monitoring import claim_headline
 from app.vault import safe_render_vault
 
 router = APIRouter(prefix="/investigations", tags=["investigations"])
@@ -58,7 +59,7 @@ def _require_editable(conn, investigation_id: str) -> None:
     if row["status"] in READ_ONLY_STATUSES:
         raise HTTPException(
             status_code=409,
-            detail=f"Investigation {row['status']} durumunda — kapanmış bir defter değiştirilmez.",
+            detail=f"Soruşturma {label(INVESTIGATION_LABELS, row['status']).lower()} — kapanmış bir defter değiştirilmez.",
         )
 
 
@@ -96,6 +97,7 @@ def get_investigation(investigation_id: str) -> Investigation:
 
 
 @router.post("/{investigation_id}/transition", response_model=Investigation)
+@locked
 def transition_investigation(investigation_id: str, payload: InvestigationTransition) -> Investigation:
     conn = get_connection()
     current = get_investigation(investigation_id)
@@ -103,7 +105,12 @@ def transition_investigation(investigation_id: str, payload: InvestigationTransi
     if payload.to_status not in allowed:
         raise HTTPException(
             status_code=409,
-            detail=f"{current.status} durumundan {payload.to_status} durumuna geçilemez. İzin verilenler: {list(allowed)}",
+            detail=(
+                f"“{label(INVESTIGATION_LABELS, current.status)}” durumundan "
+                f"“{label(INVESTIGATION_LABELS, payload.to_status)}” durumuna geçilemez. "
+                + ("Geçilebilenler: " + ", ".join(label(INVESTIGATION_LABELS, s) for s in allowed) + "."
+                   if allowed else "Bu durum son durumdur.")
+            ),
         )
     # Faz 13 (madde 30): CLOSED, bulguların uzun süreli hafızaya promote edildiği adım —
     # yani "bu araştırma bitti ve şu bilgiyi bilgi grafına ekliyorum" demek. Sonucu hiçbir
@@ -132,6 +139,7 @@ def transition_investigation(investigation_id: str, payload: InvestigationTransi
 
 
 @router.patch("/{investigation_id}/narrative", response_model=Investigation)
+@locked
 def update_narrative(investigation_id: str, payload: InvestigationNarrativeUpdate) -> Investigation:
     """Analysis ve/veya Conclusion'ı yazar (madde 30'un son iki adımı).
 
@@ -174,29 +182,6 @@ def _notify_investigation_update(conn, investigation_id: str, from_status: str, 
     ve ileride "başkasının araştırması" gibi çok kullanıcılı bir senaryo çıkarsa bildirimin
     yeri burasıdır. Gövde boş ama gerekçe burada duruyor."""
     return
-
-
-def _notify_investigation_update_disabled(conn, investigation_id: str, from_status: str, to_status: str) -> None:
-    title = f"Soruşturma durumu değişti: {from_status} -> {to_status}"
-    detail = {"investigation_id": investigation_id, "from_status": from_status, "to_status": to_status}
-    notify_if_monitored(
-        conn, target_type="Investigation", target_id=investigation_id,
-        item_type="INVESTIGATION_UPDATE", title=title, detail=detail,
-    )
-    for row in fetch_all(conn.execute(
-        "MATCH (i:Investigation {id: $id})-[:INCLUDES]->(e:Entity) RETURN e.id AS id", {"id": investigation_id}
-    )):
-        notify_if_monitored(
-            conn, target_type="Entity", target_id=row["id"],
-            item_type="INVESTIGATION_UPDATE", title=title, detail=detail,
-        )
-    for row in fetch_all(conn.execute(
-        "MATCH (i:Investigation {id: $id})-[:INVESTIGATES]->(e:Event) RETURN e.id AS id", {"id": investigation_id}
-    )):
-        notify_if_monitored(
-            conn, target_type="Event", target_id=row["id"],
-            item_type="INVESTIGATION_UPDATE", title=title, detail=detail,
-        )
 
 
 def _promote_verified_findings(conn, investigation_id: str) -> list[str]:
@@ -413,6 +398,7 @@ def get_workspace(investigation_id: str) -> dict:
 
 
 @router.put("/{investigation_id}/entities/{entity_id}", status_code=204)
+@locked
 def include_entity(investigation_id: str, entity_id: str) -> None:
     conn = get_connection()
     _require_editable(conn, investigation_id)
@@ -430,6 +416,7 @@ def include_entity(investigation_id: str, entity_id: str) -> None:
 
 
 @router.delete("/{investigation_id}/entities/{entity_id}", status_code=204)
+@locked
 def exclude_entity(investigation_id: str, entity_id: str) -> None:
     """F35: kapsamdan çıkarma yolu yoktu. Yanlış eklenen bir entity'yi geri almanın hiçbir
     yolu olmaması, Faz 11'de üç kez tekrarlanan hatanın (F16, F23b, F29) aynısı olurdu.
@@ -444,6 +431,7 @@ def exclude_entity(investigation_id: str, entity_id: str) -> None:
 
 
 @router.put("/{investigation_id}/events/{event_id}", status_code=204)
+@locked
 def investigate_event(investigation_id: str, event_id: str) -> None:
     conn = get_connection()
     _require_editable(conn, investigation_id)
@@ -459,6 +447,7 @@ def investigate_event(investigation_id: str, event_id: str) -> None:
 
 
 @router.delete("/{investigation_id}/events/{event_id}", status_code=204)
+@locked
 def uninvestigate_event(investigation_id: str, event_id: str) -> None:
     conn = get_connection()
     _require_editable(conn, investigation_id)
@@ -470,6 +459,7 @@ def uninvestigate_event(investigation_id: str, event_id: str) -> None:
 
 
 @router.put("/{investigation_id}/findings/{claim_id}", status_code=204)
+@locked
 def add_finding(investigation_id: str, claim_id: str) -> None:
     conn = get_connection()
     _require_editable(conn, investigation_id)
@@ -487,6 +477,7 @@ def add_finding(investigation_id: str, claim_id: str) -> None:
 
 
 @router.delete("/{investigation_id}/findings/{claim_id}", status_code=204)
+@locked
 def remove_finding(investigation_id: str, claim_id: str) -> None:
     """F38: yanlış eklenen finding geri alınabilmeli. Claim SİLİNMEZ — yalnızca bu
     investigation'ın bulgu listesinden çıkarılır."""
@@ -536,6 +527,7 @@ def list_findings(investigation_id: str) -> list[dict]:
 # ---- Hypotheses ---------------------------------------------------
 
 @router.post("/{investigation_id}/hypotheses", response_model=Hypothesis, status_code=201)
+@locked
 def create_hypothesis(investigation_id: str, payload: HypothesisCreate) -> Hypothesis:
     conn = get_connection()
     _require_editable(conn, investigation_id)
@@ -615,6 +607,7 @@ def _hypothesis_investigation(conn, hypothesis_id: str) -> str:
 
 
 @hypotheses_router.put("/{hypothesis_id}/evidence", response_model=Hypothesis)
+@locked
 def link_hypothesis_evidence(hypothesis_id: str, payload: HypothesisEvidenceLink) -> Hypothesis:
     """Kanıtın bu hipotez karşısındaki duruşunu yazar — bir kanıtın bir hipoteze TEK duruşu var.
 
@@ -662,6 +655,7 @@ def list_hypothesis_evidence(hypothesis_id: str) -> list[dict]:
 
 
 @hypotheses_router.delete("/{hypothesis_id}/evidence/{evidence_id}", response_model=Hypothesis)
+@locked
 def unlink_hypothesis_evidence(hypothesis_id: str, evidence_id: str) -> Hypothesis:
     conn = get_connection()
     _require_editable(conn, _hypothesis_investigation(conn, hypothesis_id))
@@ -698,19 +692,20 @@ def investigation_report(investigation_id: str, format: str = "md", tlp: str = "
     if tlp not in report.TLP_LEVELS:
         raise HTTPException(status_code=422, detail=f"TLP şunlardan biri olmalı: {', '.join(report.TLP_LEVELS)}")
     data = report.build(investigation_id)
-    slug = "".join(ch if ch.isalnum() else "-" for ch in data["investigation"]["title"].lower())[:60].strip("-") or "rapor"
+    title = data["investigation"]["title"].replace("İ", "i").lower()
+    slug = "-".join("".join(ch if ch.isalnum() else " " for ch in title).split())[:60].strip("-") or "rapor"
     headers = {"X-Content-Type-Options": "nosniff"}
     if format == "json":
         return JSONResponse(data)
     if format == "html":
         headers["Content-Security-Policy"] = _REPORT_CSP
         if download:
-            headers["Content-Disposition"] = f'attachment; filename="{slug}.html"'
+            headers["Content-Disposition"] = report.attachment(f"{slug}.html")
         return HTMLResponse(report.to_html(data, tlp), headers=headers)
     if format != "md":
-        raise HTTPException(status_code=422, detail="format md, html ya da json olmalı")
+        raise HTTPException(status_code=422, detail="Rapor biçimi md, html ya da json olmalı")
     if download:
-        headers["Content-Disposition"] = f'attachment; filename="{slug}.md"'
+        headers["Content-Disposition"] = report.attachment(f"{slug}.md")
     return PlainTextResponse(report.to_markdown(data, tlp), media_type="text/markdown; charset=utf-8", headers=headers)
 
 

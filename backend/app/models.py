@@ -473,6 +473,8 @@ class Observation(ObservationCreate):
     dismissed: bool = False
     dismissed_at: datetime | None = None
     dismiss_reason: str | None = None
+    # Eleme geri alındığında damgalanır: yaşlanma süresi bu andan yeniden sayılır.
+    restored_at: datetime | None = None
 
 
 INVESTIGATION_STATUSES = ("OPEN", "ACTIVE", "PAUSED", "RESOLVED", "CLOSED", "ARCHIVED")
@@ -913,8 +915,8 @@ class LineageLinkRequest(BaseModel):
 
 
 class LineageDetectRequest(BaseModel):
-    claim_id_a: str = Field(..., description="Daha erken (upstream/orijinal) olduğu varsayılan claim — created_at otomatik karşılaştırılır")
-    claim_id_b: str = Field(..., description="İkinci claim — hangisinin daha erken olduğu created_at'e göre otomatik belirlenir")
+    claim_id_a: str = Field(..., description="Karşılaştırılacak ilk iddia; yön yayın tarihinden çıkar")
+    claim_id_b: str = Field(..., description="İkinci iddia; hangisinin önce yayımlandığı otomatik belirlenir")
 
 
 class AllowlistAdd(BaseModel):
@@ -1108,9 +1110,8 @@ class EventUpdate(BaseModel):
 
     History Is Immutable ile çelişmez: bir Event kaynağın iddiası değil, bizim
     SINIFLANDIRMAMIZ — olayın ne zaman olduğu genellikle ilk claim'den sonra netleşir.
-    Verilmeyen alanlar dokunulmadan kalır (`None` "temizle" demek DEĞİL, bu yüzden
-    `occurred_at`/`location` temizlemek için boş string / sentinel değil, ayrı bir çağrı
-    gerekmez — açıkça `null` gönderilen alan da atlanır)."""
+    Verilmeyen alan dokunulmadan kalır. Açıkça `null` gönderilen `occurred_at`/`location`
+    temizlenir ("tarihi bilinmiyor"); `title`/`event_type` için `null` yok sayılır."""
 
     title: str | None = None
     event_type: str | None = None

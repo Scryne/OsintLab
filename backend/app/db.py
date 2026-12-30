@@ -1,4 +1,5 @@
 """KùzuDB bağlantı yönetimi — Brain-Centric Architecture'daki Intelligence Core katmanı."""
+import functools
 import os
 import tempfile
 import threading
@@ -35,6 +36,22 @@ _connection_lock = threading.Lock()
 # (toplama, arşiv doğrulama) bu kilidin içinde YAPILMAZ — yoksa 45 sn'lik bir tarama arayüzdeki
 # her tıklamayı bekletirdi.
 graph_lock = threading.RLock()
+
+
+def locked(fn):
+    """Bütün gövdesi "kontrol et, sonra yaz" olan uçlar için `graph_lock`.
+
+    Çift tıklama ya da iki sekme aynı bağı iki kez kurabiliyordu: "zaten var mı" sorusu ile CREATE
+    arasında ikinci istek de "yok" cevabını alıyordu (2026-12-30 denetimi). Ağ isteği yapan bir
+    fonksiyona TAKILMAZ (yukarıdaki kapsam notu)."""
+
+    @functools.wraps(fn)
+    def inner(*args, **kwargs):
+        with graph_lock:
+            return fn(*args, **kwargs)
+
+    return inner
+
 
 # Grafın "sürümü": her yazma isteğinden ve arka plan yazmasından sonra artar. Pahalı türetilmiş
 # görünümler (Promote Kuyruğu'nun skorlanmış listesi) bunu önbellek anahtarı olarak kullanıyor —

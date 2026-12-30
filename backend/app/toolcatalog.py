@@ -272,7 +272,7 @@ TOOLS: list[dict] = [
     {"id": "google-fact-check", "name": "Google Fact Check Explorer", "category": "news", "url": "https://toolbox.google.com/factcheck/explorer", "cost": "free", "account": False,
      "templates": {"entity": "https://toolbox.google.com/factcheck/explorer/search/{q}"}},
     {"id": "mbfc", "name": "Media Bias/Fact Check", "category": "news", "url": "https://mediabiasfactcheck.com/", "cost": "free", "account": False,
-     "templates": {"domain": "https://mediabiasfactcheck.com/?s={domain}"}, "note": "Kaynak güvenilirliği değerlendirmesi — Source.reliability'ye girdi."},
+     "templates": {"domain": "https://mediabiasfactcheck.com/?s={domain}"}, "note": "Kaynak güvenilirliği değerlendirmesi — kaynağın güvenilirlik puanını belirlerken kullan."},
     {"id": "telegago", "name": "Telegago", "category": "social", "url": "https://cse.google.com/cse?cx=006368593537057042503:efxu7xprihg", "cost": "free", "account": False,
      "templates": {"entity": "https://cse.google.com/cse?cx=006368593537057042503:efxu7xprihg#gsc.q={q}",
                    "domain": "https://cse.google.com/cse?cx=006368593537057042503:efxu7xprihg#gsc.q={domain}",

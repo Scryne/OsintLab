@@ -3,10 +3,11 @@ import logging
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from app import archive, docint, pivot, triage
 from app.db import DATA_ROOT, bump_data_version, fetch_all, fetch_one, get_connection, graph_lock
+from app.labels import STATE_LABELS, label
 from app.models import (
     Claim,
     ClaimCreate,
@@ -39,7 +40,7 @@ _FIELDS = (
     # iki ayri hali anlatmak zorundaydi; bu alan olmadan elenen gozlem ertesi gun yine
     # kuyrugun icinde durur.
     "o.dismissed AS dismissed, o.dismissed_at AS dismissed_at, "
-    "o.dismiss_reason AS dismiss_reason"
+    "o.dismiss_reason AS dismiss_reason, o.restored_at AS restored_at"
 )
 
 # F32: OPTIONAL MATCH ile üretilmiş claim'in id'si. Ayrı bir sorgu yerine aynı sorguya
@@ -210,8 +211,8 @@ def list_observations(
 
 @router.get("/queue", response_model=ObservationQueue)
 def observation_queue(
-    limit: int = 200,
-    offset: int = 0,
+    limit: int = Query(200, ge=1, le=5000),
+    offset: int = Query(0, ge=0),
     host: str | None = None,
     max_score: float | None = None,
     min_score: float | None = None,
@@ -370,7 +371,7 @@ def promote_observations_batch(payload: ObservationPromoteBatch) -> ObservationP
                 ObservationPromoteBatchItem(
                     observation_id=observation_id, status="SKIPPED", headline=head,
                     message=(
-                        "Kaynak çözülemedi: bu adres için kayıtlı bir Source yok "
+                        "Kaynak çözülemedi: bu adres için kayıtlı bir kaynak yok "
                         f"({observation.source_url or 'adressiz'}). Kümeye tek bir kaynak seç "
                         "ya da kaynağı oluştur."
                     ),
@@ -435,7 +436,7 @@ def promote_observations_batch(payload: ObservationPromoteBatch) -> ObservationP
                 # Faz 16 ölçümü: 43 claim'in 42'si böyle. Mesaj bunu bir kayıp gibi
                 # anlatmıyor, olması gereken durumu söylüyor.
                 message=None if above else (
-                    f"REPORTED olarak girdi (confidence {claim.confidence:.2f}) — tek kaynaklı "
+                    f"“{label(STATE_LABELS, claim.knowledge_state)}” olarak girdi (güven %{claim.confidence * 100:.0f}) — tek kaynaklı "
                     "bir iddianın beklenen sonucu; ikinci bağımsız bir kaynak doğrulayınca yükselir."
                 ),
             )

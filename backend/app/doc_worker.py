@@ -82,7 +82,7 @@ def process_evidence(evidence_id: str, mode: str = "extract") -> str:
         _set_status(
             evidence_id,
             docint.FAILED,
-            extraction_error="Kanıtın vault'ta yüklenmiş bir dosyası yok.",
+            extraction_error="Bu kanıtın Kanıt Kasası'nda dosyası yok.",
             extracted_at=datetime.now(timezone.utc),
         )
         return docint.FAILED

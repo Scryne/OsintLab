@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException
@@ -15,7 +16,7 @@ from app.collector import (
     save_allowlist,
     telegram_preview_url,
 )
-from app.db import fetch_all, fetch_one, get_connection
+from app.db import fetch_all, fetch_one, get_connection, locked
 from app.models import (
     SCAN_MODES,
     AllowlistAdd,
@@ -44,23 +45,33 @@ from app.vault import safe_render_vault
 router = APIRouter(prefix="/collectors", tags=["collectors"])
 
 
+# En az bir nokta, etiket başına 63 karakter; son etiket tamamen rakam olamaz (IP adresi izin
+# listesine girmez: SSRF katmanı zaten reddederdi, listede durması yanıltıcı olurdu).
+_HOSTNAME = re.compile(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
 @router.get("/allowlist")
 def get_allowlist() -> dict:
     return {"hostnames": sorted(load_allowlist())}
 
 
 @router.post("/allowlist", status_code=201)
+@locked
 def add_to_allowlist(payload: AllowlistAdd) -> dict:
     hosts = load_allowlist()
     hostname = normalize_hostname(payload.hostname)
-    if not hostname:
-        raise HTTPException(status_code=422, detail="Geçerli bir sunucu adı değil")
+    if not _HOSTNAME.fullmatch(hostname) or not hostname.split(".")[-1].strip("0123456789"):
+        raise HTTPException(
+            status_code=422,
+            detail=f"“{payload.hostname.strip()}” geçerli bir sunucu adı değil. Örnek: feeds.bbci.co.uk",
+        )
     hosts.add(hostname)
     save_allowlist(hosts)
     return {"hostnames": sorted(hosts)}
 
 
 @router.delete("/allowlist/{hostname}", status_code=204)
+@locked
 def remove_from_allowlist(hostname: str) -> None:
     """Ekleme ile AYNI normalizasyon: `WWW.X.com` ya da `x.com.` eklenirken `x.com`a
     indirgeniyordu ama silinirken olduğu gibi aranıyordu — hiçbir şey silinmiyor, yine de
@@ -83,7 +94,7 @@ def fetch(payload: CollectorFetchRequest) -> dict:
     Faz 12: toplama mantığı `app/scanning.py`'ye taşındı; elle tarama ile zamanlanmış tarama
     artık aynı çekirdeği kullanıyor (güvenlik ve dedup davranışı ikisinde de aynı olsun diye)."""
     if payload.mode not in SCAN_MODES:
-        raise HTTPException(status_code=422, detail="mode 'rss', 'web' ya da 'telegram' olmalı")
+        raise HTTPException(status_code=422, detail="Tarama modu rss, web ya da telegram olmalı")
 
     try:
         result = collect_from_url(
@@ -188,6 +199,10 @@ def reparse_observations(payload: ReparseRequest) -> ReparseResult:
             observation_id=row["id"], source_url=row["source_url"], action="atlandi",
             old_length=len(stored),
         )
+        if not row["source_url"]:
+            item.reason = "Bu gözlemin kaynak adresi yok, yeniden okunacak sayfa bulunamadı."
+            items.append(item)
+            continue
         try:
             _, content, _ = safe_fetch(row["source_url"], allowlist)
         except (CollectorSecurityError, CollectorFetchError) as exc:
@@ -213,7 +228,7 @@ def reparse_observations(payload: ReparseRequest) -> ReparseResult:
             item.reason = (
                 f"Saklanan metin yeni gövdeden yeterince uzun değil "
                 f"({len(stored)} / {len(new_text)} = {len(stored) / max(len(new_text), 1):.2f}); "
-                "boilerplate sorunu görünmüyor."
+                "sayfa iskeleti karışmış görünmüyor."
             )
             items.append(item)
             continue
@@ -282,6 +297,7 @@ def _to_model(conn, row: dict) -> ScanSchedule:
 
 
 @router.post("/schedules", response_model=ScanSchedule, status_code=201)
+@locked
 def create_scan_schedule(payload: ScanScheduleCreate) -> ScanSchedule:
     """Bir kaynağı periyodik taramaya alır.
 
@@ -289,7 +305,7 @@ def create_scan_schedule(payload: ScanScheduleCreate) -> ScanSchedule:
     hostname ya da olmayan bir Source ile kurulan tarama, saatler sonra sessizce başarısız
     olurdu ve kullanıcı bunu ancak hiçbir şey gelmediğini fark edince anlardı."""
     if payload.mode not in SCAN_MODES:
-        raise HTTPException(status_code=422, detail="mode 'rss', 'web' ya da 'telegram' olmalı")
+        raise HTTPException(status_code=422, detail="Tarama modu rss, web ya da telegram olmalı")
 
     conn = get_connection()
     source = fetch_one(
@@ -312,7 +328,7 @@ def create_scan_schedule(payload: ScanScheduleCreate) -> ScanSchedule:
     if not url:
         raise HTTPException(
             status_code=422,
-            detail="Taranacak bir adres yok: ya `url` ver ya da kaynağın kendi `url` alanını doldur.",
+            detail="Taranacak bir adres yok: bir adres yaz ya da kaynağın adres alanını doldur.",
         )
 
     # Elle taramanın kullandığı kontrolün AYNISI (`_host_allowed`) — 'www.' toleransı dahil
@@ -361,6 +377,7 @@ def list_scan_schedules(active: bool | None = None) -> list[ScanSchedule]:
 
 
 @router.patch("/schedules/{schedule_id}", response_model=ScanSchedule)
+@locked
 def update_scan_schedule(schedule_id: str, payload: ScanScheduleUpdate) -> ScanSchedule:
     conn = get_connection()
     if get_schedule_row(conn, schedule_id) is None:

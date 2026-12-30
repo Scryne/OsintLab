@@ -39,7 +39,8 @@ from app.collector import (
 )
 from app.db import fetch_all, fetch_one, get_connection, graph_lock
 from app.models import Observation
-from app.monitoring import _pending_item_for, claim_headline, has_active_investigation, notify_if_monitored
+from app.monitoring import _pending_item_for, notify_if_monitored
+from app.textfold import fold
 from app.vault import safe_render_vault
 
 logger = logging.getLogger(__name__)
@@ -240,11 +241,11 @@ def match_entities_in_text(entity_rows: list[dict], text: str) -> list[dict]:
     sadece isim eşleşmesi; hangi ad üzerinden eşleştiği Inbox öğesinin detayında saklanıyor
     (Auditability). Faz 16'da kuyruğun sinyal skoru da aynı fonksiyonu kullanıyor — iki farklı
     "bu önemli mi" tanımı olsaydı Inbox ile kuyruk aynı gözleme ters cevap verirdi."""
-    blob = text.lower()
+    blob = fold(text)
     matched: list[dict] = []
     for row in entity_rows:
         for name in [row["name"], *(row["aliases"] or [])]:
-            needle = (name or "").strip().lower()
+            needle = fold(name).strip()
             if len(needle) < MIN_ENTITY_MATCH_LENGTH:
                 continue
             # Kelime sınırı şart: düz `in` kontrolü "Meta"yı "metadata" içinde bulur ve her
@@ -278,34 +279,6 @@ def _notify_new_observations(conn, schedule: dict, observations: list[Observatio
     Fonksiyon SİLİNMEDİ, gerekçe burada dursun diye; çağrı noktası da korunuyor ki bir gün
     kaynak-bazlı bildirim gerçekten gerekirse yeri belli olsun."""
     return None
-
-
-def _notify_new_observations_disabled(conn, schedule: dict, observations: list[Observation]) -> dict | None:
-    if not observations:
-        return None
-    entities = _matching_entities(conn, [o.raw_content for o in observations])
-    active_investigation = any(
-        has_active_investigation(conn, "Entity", e["id"]) for e in entities
-    )
-    label = schedule.get("label") or schedule.get("source_name") or schedule["url"]
-    return notify_if_monitored(
-        conn,
-        target_type="Source",
-        target_id=schedule["source_id"],
-        item_type="NEW_OBSERVATION",
-        title=f"{label}: {len(observations)} yeni içerik",
-        detail={
-            "schedule_id": schedule["id"],
-            "url": schedule["url"],
-            "observation_ids": [o.id for o in observations],
-            # İlk beş başlık: Inbox'ta öğeyi açmadan "bu benim işime yarar mı" kararı
-            # verilebilsin diye. claim_headline (F46) bileşik metnin ilk satırını alır.
-            "headlines": [claim_headline(o.raw_content) for o in observations[:5]],
-            "matched_entities": entities,
-        },
-        mentions_known_entity=bool(entities),
-        active_investigation=active_investigation,
-    )
 
 
 def _notify_scan_failure(conn, schedule: dict, error: str, failures: int) -> dict | None:

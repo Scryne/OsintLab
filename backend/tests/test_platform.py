@@ -286,7 +286,7 @@ def test_schedule_patch_rejects_null_interval(client, conn, make_source):
 
 def _scan_failed_items(conn, source_id):
     return [
-        dict(zip(("priority", "title"), r))
+        dict(zip(("priority", "title"), r, strict=True))
         for r in conn.execute(
             "MATCH (n:InboxItem) WHERE n.item_type = 'SCAN_FAILED' AND n.target_id = $tid "
             "RETURN n.priority, n.title",

@@ -65,7 +65,10 @@ def due_for_aging(items, *, now: datetime) -> dict[str, list[str]]:
         if is_exempt(item) or item.created_at is None:
             continue
         limit = age_limit_days(item)
-        if (now - item.created_at).days >= limit:
+        # Geri alınan gözlem yeni gelmiş sayılır. Yaş yalnızca `created_at`ten ölçülürken "Geri al"
+        # sözü tutmuyordu: gözlem kuyruğa dönüyor, altı saat sonraki turda yeniden eleniyordu.
+        waiting_since = max(item.created_at, item.restored_at or item.created_at)
+        if (now - waiting_since).days >= limit:
             high = item.signal_score >= triage.HIGH_SIGNAL_THRESHOLD
             groups.setdefault(reason_for(limit, high), []).append(item.id)
     return groups

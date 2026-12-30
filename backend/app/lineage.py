@@ -43,6 +43,7 @@ import re
 from dataclasses import dataclass
 
 from app.db import fetch_one
+from app.textfold import fold
 
 # Kelime n-gram (shingle) boyutu — çok küçük (ör. 2-3) yanlış pozitif üretir (ortak kalıp
 # ifadeler), çok büyük (ör. 8+) hafif yeniden yazılmış metni kaçırır. 5 kelime, cümle
@@ -86,7 +87,7 @@ _WORD_PATTERN = re.compile(r"[\w']+", re.UNICODE)
 
 
 def normalize_text(text: str) -> str:
-    return " ".join(_WORD_PATTERN.findall(text.lower()))
+    return " ".join(_WORD_PATTERN.findall(fold(text)))
 
 
 def shingles(text: str, n: int = SHINGLE_SIZE) -> set[str]:

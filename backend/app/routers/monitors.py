@@ -4,7 +4,8 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.db import fetch_all, fetch_one, get_connection
+from app.db import fetch_all, fetch_one, get_connection, locked
+from app.labels import NODE_LABELS
 from app.models import (
     _to_utc,
     INBOX_ITEM_STATUSES,
@@ -35,21 +36,29 @@ _INBOX_FIELDS = (
 
 def _row_to_inbox_item(row: dict) -> InboxItem:
     row = dict(row)
-    row["detail"] = json.loads(row["detail"]) if row["detail"] else {}
+    try:
+        detail = json.loads(row["detail"]) if row["detail"] else {}
+    except ValueError:
+        detail = {}  # tek bozuk kayıt bütün Gelen Kutusu'nu 500'e düşürmesin
+    row["detail"] = detail if isinstance(detail, dict) else {}
+    # 2026-12-30 öncesi bildirimlerin başlığı "Yeni claim: …" diye yazılmıştı.
+    if (row["title"] or "").startswith("Yeni claim: "):
+        row["title"] = "Yeni iddia: " + row["title"][len("Yeni claim: "):]
     return InboxItem(**row)
 
 
 # ---- Monitors -----------------------------------------------------------
 
 @router.post("/monitors", response_model=Monitor, status_code=201)
+@locked
 def create_monitor(payload: MonitorCreate) -> Monitor:
     if payload.target_type not in MONITOR_TARGET_TYPES:
-        raise HTTPException(status_code=422, detail=f"target_type şunlardan biri olmalı: {MONITOR_TARGET_TYPES}")
+        raise HTTPException(status_code=422, detail=f"İzlenebilecek hedef türleri: {', '.join(MONITOR_TARGET_TYPES)}")
     conn = get_connection()
     if fetch_one(conn.execute(
         f"MATCH (t:{payload.target_type} {{id: $id}}) RETURN t.id AS id", {"id": payload.target_id}
     )) is None:
-        raise HTTPException(status_code=404, detail=f"{payload.target_type} bulunamadı: {payload.target_id}")
+        raise HTTPException(status_code=404, detail=f"{NODE_LABELS.get(payload.target_type, payload.target_type)} bulunamadı: {payload.target_id}")
 
     existing = fetch_one(
         conn.execute(
@@ -58,7 +67,7 @@ def create_monitor(payload: MonitorCreate) -> Monitor:
         )
     )
     if existing is not None:
-        raise HTTPException(status_code=409, detail="Bu hedef için zaten aktif bir Monitor var")
+        raise HTTPException(status_code=409, detail="Bu hedef zaten izleniyor")
 
     monitor_id = str(uuid.uuid4())
     created_at = datetime.now(timezone.utc)
@@ -105,9 +114,9 @@ def list_inbox(
     conn = get_connection()
     threshold = min_priority or load_inbox_settings().get("min_priority", "INFO")
     if threshold not in PRIORITY_LEVELS:
-        raise HTTPException(status_code=422, detail=f"min_priority şunlardan biri olmalı: {PRIORITY_LEVELS}")
+        raise HTTPException(status_code=422, detail=f"Öncelik şunlardan biri olmalı: {', '.join(PRIORITY_LEVELS)}")
     if status is not None and status not in INBOX_ITEM_STATUSES:
-        raise HTTPException(status_code=422, detail=f"status şunlardan biri olmalı: {INBOX_ITEM_STATUSES}")
+        raise HTTPException(status_code=422, detail=f"Durum şunlardan biri olmalı: {', '.join(INBOX_ITEM_STATUSES)}")
 
     if status is None:
         result = conn.execute(f"MATCH (n:InboxItem) RETURN {_INBOX_FIELDS} ORDER BY n.created_at DESC")
@@ -128,17 +137,18 @@ def get_inbox_settings() -> InboxSettings:
 @router.put("/inbox/settings", response_model=InboxSettings)
 def update_inbox_settings(payload: InboxSettings) -> InboxSettings:
     if payload.min_priority not in PRIORITY_LEVELS:
-        raise HTTPException(status_code=422, detail=f"min_priority şunlardan biri olmalı: {PRIORITY_LEVELS}")
+        raise HTTPException(status_code=422, detail=f"Öncelik şunlardan biri olmalı: {', '.join(PRIORITY_LEVELS)}")
     save_inbox_settings(payload.model_dump())
     return payload
 
 
 @router.patch("/inbox/{item_id}", response_model=InboxItem)
+@locked
 def update_inbox_item(item_id: str, payload: InboxStatusUpdate) -> InboxItem:
     """Q14: kullanıcı davranışı (Ignore/Confirm/Reject/Investigate/Follow) loglanır — v1'de
     prioritization algoritmasını otomatik ETKİLEMEZ, sadece audit trail için tutulur."""
     if payload.status not in INBOX_ITEM_STATUSES:
-        raise HTTPException(status_code=422, detail=f"status şunlardan biri olmalı: {INBOX_ITEM_STATUSES}")
+        raise HTTPException(status_code=422, detail=f"Durum şunlardan biri olmalı: {', '.join(INBOX_ITEM_STATUSES)}")
     conn = get_connection()
     if fetch_one(conn.execute("MATCH (n:InboxItem {id: $id}) RETURN n.id AS id", {"id": item_id})) is None:
         raise HTTPException(status_code=404, detail="Gelen Kutusu öğesi bulunamadı")
