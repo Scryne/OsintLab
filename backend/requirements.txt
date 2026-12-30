@@ -10,7 +10,7 @@ python-multipart==0.0.32
 
 # Faz 15.1 (DOCINT): PDF metin + metadata cikarma. Saf Python, sistem bagimliligi yok.
 # Faz 15 spike'inda 6.17.0 ile gercek belgelerle dogrulandi (NIST SP 800-53r5, 492 sayfa).
-pypdf==6.21.2
+pypdf==7.4.2
 
 # Faz 15.4 (DOCINT/OCR): taranmis belgeler. pypdfium2 sayfayi goruntuye cevirir (saf pip),
 # pytesseract ise SISTEME KURULU tesseract.exe'yi cagirir -- projenin ilk sistem-seviyesi
