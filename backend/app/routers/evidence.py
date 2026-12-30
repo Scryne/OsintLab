@@ -663,7 +663,7 @@ def media_preview(evidence_id: str) -> Response:
         raise HTTPException(status_code=404, detail="Bu kanıt bir görsel değil.")
     try:
         png = mediaint.preview_png(path)
-    except Exception as exc:  # noqa: BLE001 — çözücü, bozuk dosyada türü belirsiz istisnalar atar
+    except Exception as exc:  # çözücü, bozuk dosyada türü belirsiz istisnalar atar
         raise HTTPException(status_code=422, detail="Görsel açılamadı: dosya bozuk ya da yarım.") from exc
     return Response(content=png, media_type="image/png",
                     headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})

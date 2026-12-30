@@ -84,7 +84,7 @@ def test_queue_views_never_hide_records(client, make_entity):
     make_entity(name=name)
     url = f"https://t{uuid.uuid4().hex[:8]}.com/haber"
     first, second = _observe(client, f"{name} limanı kapattı", url), _observe(client, f"{name} limanı kapattı.", url)
-    get = lambda view: client.get("/observations/queue", params={"limit": 5000, "view": view}).json()  # noqa: E731
+    get = lambda view: client.get("/observations/queue", params={"limit": 5000, "view": view}).json()
     full, grouped = get("all"), get("stories")
     row = next(i for i in full["items"] if i["id"] == first)
     assert set(row["story_ids"]) == {first, second}

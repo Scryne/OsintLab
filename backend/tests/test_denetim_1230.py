@@ -47,7 +47,7 @@ def test_restored_observation_is_not_aged_out_again(client, conn):
                                              "source_url": "https://ornek.test/a"}).json()["id"]
     conn.execute("MATCH (o:Observation {id: $id}) SET o.created_at = $at",
                  {"id": obs, "at": datetime.now(timezone.utc) - timedelta(days=60)})
-    state = lambda: client.get(f"/observations/{obs}").json()["dismissed"]  # noqa: E731
+    state = lambda: client.get(f"/observations/{obs}").json()["dismissed"]
     aging.age_out(conn)
     assert state() is True
     client.post("/observations/undismiss", json={"observation_ids": [obs]})
@@ -64,7 +64,7 @@ def test_restored_observation_is_not_aged_out_again(client, conn):
 
 def test_evidence_has_one_stance_per_claim(client, make_source, make_claim):
     claim, ev = make_claim(make_source()["id"]), _upload(client, uuid.uuid4().hex)
-    link = lambda stance: client.put(f"/evidence/{ev}/claims/{claim['id']}", json={"stance": stance})  # noqa: E731
+    link = lambda stance: client.put(f"/evidence/{ev}/claims/{claim['id']}", json={"stance": stance})
     first = link("SUPPORTS")
     assert first.status_code < 300, first.text
     assert link("SUPPORTS").status_code == 409
@@ -122,7 +122,7 @@ def test_lineage_change_refreshes_whole_chain_and_neighbours(client, make_source
     client.post(f"/sources/{leaf['id']}/derived-from", json={"upstream_source_id": mid["id"]})
     base = make_claim(root["id"])
     neighbour = make_claim(leaf["id"], corroborates=[base["id"]])
-    score = lambda c: client.get(f"/claims/{c['id']}").json()["confidence"]  # noqa: E731
+    score = lambda c: client.get(f"/claims/{c['id']}").json()["confidence"]
     before = score(base), score(neighbour)
     client.post(f"/sources/{mid['id']}/derived-from", json={"upstream_source_id": root["id"]})
     linked = score(base), score(neighbour)
@@ -215,7 +215,7 @@ def test_run_is_closed_when_the_result_cannot_be_stored(client, conn, monkeypatc
 
 def test_interrupted_reindex_keeps_the_old_index(client, conn, monkeypatch):
     client.post("/observations", json={"raw_content": "Beacon to reindex-guard[.]example seen"})
-    count = lambda: conn.execute("MATCH (:Selector)-[r:SEEN_IN]->() RETURN count(r)").get_next()[0]  # noqa: E731
+    count = lambda: conn.execute("MATCH (:Selector)-[r:SEEN_IN]->() RETURN count(r)").get_next()[0]
     before = count()
     assert before
     monkeypatch.setattr(pivot, "_rows_for", lambda *a, **k: (_ for _ in ()).throw(KeyboardInterrupt()))
@@ -305,7 +305,7 @@ def test_observation_search_pages_and_partitions(client, make_source):
     client.post("/observations/dismiss", json={"observation_ids": ids[:1]})
     # Tek kaynaklı terfi eşiğin altında kalır ama iddia üretir: artık "bekliyor" değildir.
     client.post(f"/observations/{ids[1]}/promote", json={"source_id": make_source()["id"]})
-    find = lambda **p: client.get("/observations/search", params={"q": f"IZMIR {tag}", **p}).json()  # noqa: E731
+    find = lambda **p: client.get("/observations/search", params={"q": f"IZMIR {tag}", **p}).json()
     assert [o["id"] for o in find(limit=2)["items"]] == ids[:-3:-1], "en yeni üstte, istenen kadar"
     assert find(limit=2)["total"] == 5
     assert [o["id"] for o in find(limit=2, offset=4)["items"]] == ids[:1]

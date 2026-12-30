@@ -103,7 +103,7 @@ class _PinnedMixin:
             self._dns_host = address
             try:
                 return super()._new_conn()
-            except Exception as exc:  # noqa: BLE001 — sıradaki adres denenir, sonuncusu yükselir
+            except Exception as exc:  # sıradaki adres denenir, sonuncusu yükselir
                 failure = exc
             finally:
                 self._dns_host = name
