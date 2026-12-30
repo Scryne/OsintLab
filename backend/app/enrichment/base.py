@@ -115,7 +115,7 @@ class Ctx:
 
     def get(self, url: str, params: dict[str, Any] | None = None, *, headers: dict[str, str] | None = None,
             max_bytes: int | None = None, max_seconds: float | None = None, timeout: float | None = None,
-            record: bool = True) -> tuple[bytes, str]:
+            record: bool = True, robots: bool = False) -> tuple[bytes, str]:
         if params:
             url = f"{url}{'&' if '?' in url else '?'}{urlencode(params, doseq=True)}"
         host = (urlparse(url).hostname or "").lower()
@@ -124,7 +124,8 @@ class Ctx:
         for attempt in range(2):
             try:
                 final_url, content, content_type = safe_fetch(
-                    url, self.hosts, headers=headers, max_bytes=max_bytes, max_seconds=max_seconds, timeout=timeout
+                    url, self.hosts, headers=headers, max_bytes=max_bytes, max_seconds=max_seconds, timeout=timeout,
+                    robots=robots,
                 )
                 break
             except CollectorFetchError as exc:

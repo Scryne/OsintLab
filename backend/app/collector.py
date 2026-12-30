@@ -29,6 +29,7 @@ import feedparser
 import requests
 from bs4 import BeautifulSoup
 
+from app import robots as robots_rules
 from app.db import DATA_ROOT, atomic_write_text
 
 logger = logging.getLogger(__name__)
@@ -68,6 +69,12 @@ ALLOWLIST_PATH = DATA_ROOT / "config" / "collector_allowlist.json"
 
 class CollectorSecurityError(Exception):
     """Allowlist/SSRF/boyut ihlali — collector isteği reddedildi."""
+
+
+class CollectorRobotsError(CollectorSecurityError):
+    """Sitenin robots.txt'i bu adresi otomatik okumaya kapatmış. "Biz reddettik" ailesinden:
+    karşı taraf cevap vermedi değil, kuralına biz uyuyoruz. Arşiv doğrulamasında bu yüzden
+    "sayfa yok" sayılmaz, önceki durum korunur."""
 
 
 class CollectorFetchError(Exception):
@@ -163,20 +170,31 @@ def _host_allowed(hostname: str, allowlist: set[str]) -> bool:
 
 
 def _validate_hop(url: str, allowlist: set[str]) -> str:
-    parsed = urlparse(url)
+    # `urlparse` bozuk IPv6'da, `.port` aralık dışı porta ValueError yükseltir; adresler dış
+    # beslemelerden geldiği için bu bir programcı hatası değil, reddedilecek bir girdidir.
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError as exc:
+        raise CollectorSecurityError(f"Adres geçerli değil: {url[:200]!r}") from exc
     if parsed.scheme not in ALLOWED_SCHEMES:
-        raise CollectorSecurityError(f"İzin verilmeyen scheme: {parsed.scheme!r}")
+        raise CollectorSecurityError(
+            f"Yalnızca http ve https adresleri okunur (gelen: {parsed.scheme or 'şemasız'!r})"
+        )
     hostname = parsed.hostname
     if not hostname:
-        raise CollectorSecurityError("URL'de hostname yok")
+        raise CollectorSecurityError("Adreste sunucu adı yok")
     if not _host_allowed(hostname, allowlist):
         raise CollectorSecurityError(
             f"Reddedildi: {hostname!r} izin listesinde değil — Toplayıcılar sayfasından ekleyebilirsin."
         )
     try:
-        infos = socket.getaddrinfo(hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
+        infos = socket.getaddrinfo(hostname, port or (443 if parsed.scheme == "https" else 80))
     except socket.gaierror as exc:
-        raise CollectorSecurityError(f"DNS çözümlenemedi: {exc}") from exc
+        # Ağ arızası bizim reddimiz değil: "izin listesi mi engelledi, ağ mı yok" ayrımı (F25).
+        raise CollectorFetchError(f"{hostname} adı çözümlenemedi (DNS) — ağ bağlantını ve adresi kontrol et.") from exc
+    except UnicodeError as exc:
+        raise CollectorSecurityError(f"Sunucu adı geçerli değil: {hostname!r}") from exc
     resolved_ips = {info[4][0] for info in infos}
     for ip_str in resolved_ips:
         if not is_safe_ip(ip_str):
@@ -203,6 +221,7 @@ def safe_fetch(
     max_bytes: int | None = None,
     max_seconds: float | None = None,
     timeout: float | None = None,
+    robots: bool = True,
 ) -> tuple[str, bytes, str]:
     """Allowlist + SSRF doğrulaması yapılmış GET isteği. Her redirect hop'u ayrıca doğrulanır
     (yönlendirme zinciriyle korumayı atlatmak mümkün olmasın diye). Dönen: (final_url, content, content_type).
@@ -217,7 +236,10 @@ def safe_fetch(
     Faz 30: zenginleştirme modülleri aynı güvenlik katmanından geçiyor ama kendi başlıklarına
     (DoH `Accept: application/dns-json`), boyut sınırına (ATT&CK veri seti 55 MB) ve süresine
     ihtiyaç duyuyor. Verilmezse modül sabitleri geçerli — testlerin değiştirdiği değerler de
-    çağrı anında okunuyor."""
+    çağrı anında okunuyor.
+
+    `robots`: varsayılan AÇIK — bir siteyi okuyan yeni bir çağrı kuralı unutamasın. Yalnızca
+    belgelenmiş API ve veri seti uçları kapatır (bkz. `app/robots.py`)."""
     deadline = time.monotonic() + (MAX_FETCH_SECONDS if max_seconds is None else max_seconds)
     request_headers = DEFAULT_HEADERS if headers is None else {**DEFAULT_HEADERS, **headers}
     limit = MAX_BYTES if max_bytes is None else max_bytes
@@ -225,6 +247,8 @@ def safe_fetch(
         current_url = url
         for _ in range(MAX_REDIRECTS + 1):
             _validate_hop(current_url, allowlist)
+            if robots:
+                _check_robots(current_url, allowlist)
             hostname = urlparse(current_url).hostname or current_url
             try:
                 response = session.get(
@@ -244,7 +268,7 @@ def safe_fetch(
                 if response.status_code in (301, 302, 303, 307, 308):
                     location = response.headers.get("Location")
                     if not location:
-                        raise CollectorSecurityError("Location header'sız redirect")
+                        raise CollectorSecurityError("Site yönlendirdi ama hedef adresi bildirmedi")
                     current_url = urljoin(current_url, location)
                     continue
                 content = _read_body(response, hostname, deadline, limit, max_seconds)
@@ -252,7 +276,34 @@ def safe_fetch(
                 response.close()
             return _finish(response, current_url, content)
 
-    raise CollectorSecurityError("Çok fazla redirect")
+    raise CollectorSecurityError(f"Site {MAX_REDIRECTS} yönlendirmeden sonra hâlâ yönlendiriyor — okunmadı")
+
+
+def _fetch_robots(url: str, allowlist: set[str]) -> bytes | None:
+    try:
+        return safe_fetch(url, allowlist, max_bytes=robots_rules.MAX_ROBOTS_BYTES, robots=False)[1]
+    except CollectorFetchError as exc:
+        if exc.status_code is not None and 400 <= exc.status_code < 500 and exc.status_code != 429:
+            return None
+        raise CollectorFetchError(
+            f"{urlparse(url).hostname} robots.txt'i okunamadı, site kuralı bilinmeden sayfa okunmaz; "
+            f"sonra tekrar denenecek. ({exc})",
+        ) from exc
+    except CollectorSecurityError as exc:
+        # robots.txt izin listesi dışına yönleniyor ya da aşırı büyük: RFC 9309 bunu "yok" sayar.
+        logger.info("robots.txt izlenemedi (%s): %s", url, exc)
+        return None
+
+
+def _check_robots(url: str, allowlist: set[str]) -> None:
+    rules = robots_rules.rules_for(url, lambda robots_url: _fetch_robots(robots_url, allowlist))
+    blocked = rules.blocking_rule(url)
+    if blocked:
+        raise CollectorRobotsError(
+            f"{urlparse(url).hostname} bu adresin otomatik okunmasını istemiyor (robots.txt, {blocked}). "
+            "Sayfayı tarayıcıda açıp gözlemi elle girebilirsin."
+        )
+    robots_rules.wait_turn(url, rules)
 
 
 def _check_peer(response: requests.Response, hostname: str) -> None:

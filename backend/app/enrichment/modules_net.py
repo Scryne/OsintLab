@@ -583,7 +583,7 @@ def run_http(ctx: Ctx, target: Target) -> Result:
     ctx.allow(host, f"www.{host}" if not host.startswith("www.") else host[4:])
     from bs4 import BeautifulSoup
 
-    content, ctype = ctx.get(url, max_bytes=3_000_000)
+    content, ctype = ctx.get(url, max_bytes=3_000_000, robots=True)
     soup = BeautifulSoup(content, "html.parser")
     title = " ".join(soup.title.get_text().split()) if soup.title else None
     generator = soup.find("meta", attrs={"name": "generator"})
@@ -602,7 +602,7 @@ def run_http(ctx: Ctx, target: Target) -> Result:
     try:
         icon_host = urlparse(icon_url).hostname or ""
         if icon_host in ctx.hosts:
-            icon_bytes, _ = ctx.get(icon_url, max_bytes=500_000, record=False)
+            icon_bytes, _ = ctx.get(icon_url, max_bytes=500_000, record=False, robots=True)
             icon_hash = favicon_hash(icon_bytes)
         else:
             icon_note = f"favicon başka bir host'ta ({icon_host}) — aktif modül yalnızca hedef host'a istek atar."

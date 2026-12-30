@@ -124,6 +124,7 @@ class _FakeSession:
 @pytest.fixture
 def no_dns(monkeypatch):
     monkeypatch.setattr(collector, "_validate_hop", lambda url, allow: "example.com")
+    monkeypatch.setattr(collector, "_check_robots", lambda url, allow: None)  # kendi testleri: test_robots.py
 
 
 def test_safe_fetch_wraps_network_errors(no_dns, monkeypatch):
@@ -165,7 +166,7 @@ def test_validate_hop_rejects_non_allowlisted_and_private(monkeypatch):
     monkeypatch.setattr(collector.socket, "getaddrinfo", lambda *a, **k: [(None, None, None, None, ("10.0.0.5", 443))])
     with pytest.raises(CollectorSecurityError, match="SSRF"):
         collector._validate_hop("https://example.com/", {"example.com"})
-    with pytest.raises(CollectorSecurityError, match="scheme"):
+    with pytest.raises(CollectorSecurityError, match="http ve https"):
         collector._validate_hop("file:///etc/passwd", {"example.com"})
 
 

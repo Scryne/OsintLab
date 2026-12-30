@@ -239,7 +239,8 @@ def download(name: str) -> dict:
         blobs: dict[str, bytes] = {}
         hashes: dict[str, str] = {}
         for key, url in spec["files"].items():
-            _, content, _ = safe_fetch(url, set(spec["hosts"]), max_bytes=spec["max_bytes"], max_seconds=300)
+            _, content, _ = safe_fetch(url, set(spec["hosts"]), max_bytes=spec["max_bytes"], max_seconds=300,
+                                          robots=False)
             blobs[key] = content
             hashes[key] = hashlib.sha256(content).hexdigest()
         build: Callable = spec["build"]
