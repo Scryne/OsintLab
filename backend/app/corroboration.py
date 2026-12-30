@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from datetime import timezone
 
 from app.db import fetch_all
+from app.labels import tr_num
 from app.textfold import fold
 from app.lineage import containment_similarity, resolve_independent_root, shingles
 
@@ -294,8 +295,8 @@ def find_candidates(
                     continue
                 kind = "SAME_SOURCE_DUPLICATE"
                 reasons = [
-                    f"Aynı kaynak ({a['source_name']}) — bağımsız doğrulama olamaz",
-                    f"Metinler neredeyse aynı (benzerlik {similarity:.2f}): aynı haber iki kez kaydedilmiş görünüyor",
+                    f"Aynı kaynak ({a['source_name']}), bağımsız doğrulama olamaz",
+                    f"Metinler neredeyse aynı (benzerlik {tr_num(similarity)}): aynı haber iki kez kaydedilmiş görünüyor",
                 ]
             elif same_root:
                 # Faz 6'nın tam konusu: Source'lar FARKLI ama DERIVED_FROM zinciri ikisini de
@@ -313,14 +314,14 @@ def find_candidates(
                 reasons = [
                     f"Kaynaklar farklı ({a['source_name']} / {b['source_name']}) ama ikisi de "
                     f"aynı bağımsız köke iniyor: {root_name}",
-                    "Türetilmiş kaynaklar bağımsız doğrulama SAYILMAZ — bağlanırsa güven skoru "
+                    "Türetilmiş kaynaklar bağımsız doğrulama SAYILMAZ, bağlanırsa güven skoru "
                     "sahte yükselirdi",
                 ]
             elif similarity >= DERIVED_SUSPECT_THRESHOLD:
                 kind = "DERIVED_SUSPECT"
                 reasons = [
-                    f"Kaynaklar farklı ({a['source_name']} / {b['source_name']}) ama metin benzerliği çok yüksek ({similarity:.2f})",
-                    "Bu bağımsız doğrulama DEĞİL, tespit edilmemiş bir türetme olabilir — önce kaynağın kökenini işaretle",
+                    f"Kaynaklar farklı ({a['source_name']} / {b['source_name']}) ama metin benzerliği çok yüksek ({tr_num(similarity)})",
+                    "Bu bağımsız doğrulama DEĞİL, tespit edilmemiş bir türetme olabilir, önce kaynağın kökenini işaretle",
                 ]
             elif days > MAX_DAYS_APART:
                 continue
@@ -329,11 +330,11 @@ def find_candidates(
                 reasons = [
                     f"Ortak nadir terimler: {', '.join(terms)}",
                     f"Bağımsız kaynaklar: {a['source_name']} / {b['source_name']}",
-                    f"{days:.1f} gün arayla yayınlandı" if days >= 0.05 else "Aynı gün yayınlandı",
+                    f"{tr_num(days, 1)} gün arayla yayınlandı" if days >= 0.05 else "Aynı gün yayınlandı",
                 ]
                 if similarity > 0:
                     reasons.append(
-                        f"Metin benzerliği düşük ({similarity:.2f}) — aynı olay, bağımsız yazım"
+                        f"Metin benzerliği düşük ({tr_num(similarity)}), aynı olay, bağımsız yazım"
                     )
 
             pair = CandidatePair(
@@ -513,7 +514,7 @@ def find_observation_candidates(
             )
             reasons = [
                 "Ortak nadir terimler: " + ", ".join(terms),
-                (f"{days:.1f} gün arayla" if days >= 0.05 else "Aynı gün"),
+                (f"{tr_num(days, 1)} gün arayla" if days >= 0.05 else "Aynı gün"),
             ]
             if obs["dismissed"]:
                 # Q17: elenen kaybolmaz. Ama kullanıcı bunu bilerek elemişti — sessizce geri
@@ -521,17 +522,17 @@ def find_observation_candidates(
                 note = "Bu gözlem daha önce elenmişti"
                 if obs["dismiss_reason"]:
                     note += " (" + obs["dismiss_reason"] + ")"
-                reasons.append(note + " — terfi ettirilirse eleme kendiliğinden kalkar")
+                reasons.append(note + ", terfi ettirilirse eleme kendiliğinden kalkar")
 
             if same_source:
                 kind = "SAME_SOURCE"
-                reasons.insert(0, "Aynı kaynak (" + str(claim["source_name"]) + ") — bağımsız doğrulama olamaz")
+                reasons.insert(0, "Aynı kaynak (" + str(claim["source_name"]) + "), bağımsız doğrulama olamaz")
             elif same_root:
                 kind = "SHARED_ROOT"
                 reasons.insert(0, "Kaynaklar farklı ama ikisi de aynı bağımsız köke iniyor (Q6)")
             elif similarity >= DERIVED_SUSPECT_THRESHOLD:
                 kind = "DERIVED_SUSPECT"
-                reasons.insert(0, f"Metin benzerliği çok yüksek ({similarity:.2f}) — türetme olabilir")
+                reasons.insert(0, f"Metin benzerliği çok yüksek ({tr_num(similarity)}), türetme olabilir")
             else:
                 kind = "CORROBORATION"
                 reasons.insert(

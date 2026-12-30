@@ -208,7 +208,10 @@ def check_selector(selector: dict, *, now: datetime | None = None, force: bool =
         if not changes:
             continue
         alert = any(c["code"] in ALERT_CODES for c in changes)
-        title = f"{selector['value']} — {module.label}: " + "; ".join(c["text"] for c in changes[:2])
+        text = "; ".join(c["text"] for c in changes[:2])
+        # Metin modülün adıyla başlıyorsa ad yinelenmez ("EPSS: EPSS yüzdelik dilimi…").
+        lead = "" if text.casefold().startswith(module.label.casefold()) else f"{module.label}: "
+        title = f"{selector['value']}: {lead}{text}"
         with graph_lock:
             notice = notify_if_monitored(
                 get_connection(),

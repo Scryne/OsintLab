@@ -59,7 +59,7 @@ def _require_editable(conn, investigation_id: str) -> None:
     if row["status"] in READ_ONLY_STATUSES:
         raise HTTPException(
             status_code=409,
-            detail=f"Soruşturma {label(INVESTIGATION_LABELS, row['status']).lower()} — kapanmış bir defter değiştirilmez.",
+            detail=f"Soruşturma {label(INVESTIGATION_LABELS, row['status']).lower()}, kapanmış bir defter değiştirilmez.",
         )
 
 

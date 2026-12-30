@@ -109,7 +109,7 @@ async def _loop() -> None:
 def start() -> bool:
     global _task
     if not enabled():
-        logger.info("Zamanlayıcı %s ile kapatıldı — otomatik tarama çalışmayacak", ENV_FLAG)
+        logger.info("Zamanlayıcı %s ile kapatıldı, otomatik tarama çalışmayacak", ENV_FLAG)
         return False
     if _task is not None and not _task.done():
         return True

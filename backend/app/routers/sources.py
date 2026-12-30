@@ -151,7 +151,7 @@ def detect_lineage(payload: LineageDetectRequest) -> dict:
         return result
 
     if claim_a["source_id"] == claim_b["source_id"]:
-        result["note"] = "Aynı kaynak — köken ilişkisi gereksiz."
+        result["note"] = "Aynı kaynak, köken ilişkisi gereksiz."
         return result
 
     # Daha sonra YAYIMLANAN (downstream) -> daha önce yayımlanan (upstream). Kayıt anı değil: aynı
@@ -183,7 +183,7 @@ def detect_lineage(payload: LineageDetectRequest) -> dict:
         )
     ) is not None:
         result["note"] = (
-            "Ters yönde bir köken bağı zaten var (üst kaynak bu kaynaktan türetilmiş) — döngü "
+            "Ters yönde bir köken bağı zaten var (üst kaynak bu kaynaktan türetilmiş), döngü "
             "kurulmadı. Yön yanlışsa var olan bağı kaldırıp elle kur."
         )
         result["downstream_source_id"] = downstream_id

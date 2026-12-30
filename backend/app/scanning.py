@@ -128,7 +128,7 @@ def collect_from_url(url: str, mode: str, *, limit: int, since_days: int | None)
         # `@kanal`, `t.me/kanal` ya da tam önizleme adresi kabul edilir; istek hep önizlemeye gider.
         preview = telegram_preview_url(url)
         if preview is None:
-            raise CollectorFetchError(f"Telegram kanal adı tanınamadı: {url!r} (ör. @kanal ya da https://t.me/s/kanal)")
+            raise CollectorFetchError(f"Telegram kanal adı tanınamadı: {url!r} (örnek: @kanal ya da https://t.me/s/kanal)")
         url = preview
     final_url, content, content_type = safe_fetch(
         url, allowlist, max_bytes=FEED_MAX_BYTES if mode == "rss" else None

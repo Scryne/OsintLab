@@ -19,18 +19,22 @@ import logging
 import socket
 import threading
 import time
+import warnings
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse
 
 import feedparser
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, MarkupResemblesLocatorWarning
 
 from app import netresolve
 from app import robots as robots_rules
 from app.db import DATA_ROOT, atomic_write_text
 
 logger = logging.getLogger(__name__)
+
+# Kısa bir özet yalnız bir adresten oluşabilir; bu metindir, açılacak bir dosya ya da adres değil.
+warnings.filterwarnings("ignore", category=MarkupResemblesLocatorWarning)
 
 ALLOWED_SCHEMES = {"http", "https"}
 MAX_REDIRECTS = 3
@@ -100,7 +104,7 @@ def load_allowlist() -> set[str]:
     except (OSError, ValueError):
         # Bozuk dosya bütün toplamayı beklenmedik bir istisnayla düşürüyordu. Güvenli taraf
         # boş allowlist: her istek "allowlist'te değil" diye reddedilir ve sebep görünür.
-        logger.exception("İzin listesi okunamadı (%s) — boş kabul ediliyor", ALLOWLIST_PATH)
+        logger.exception("İzin listesi okunamadı (%s), boş kabul ediliyor", ALLOWLIST_PATH)
         return set()
     return {h for h in hosts if isinstance(h, str)} if isinstance(hosts, list) else set()
 
@@ -184,19 +188,19 @@ def _validate_hop(url: str, allowlist: set[str]) -> str:
         raise CollectorSecurityError("Adreste sunucu adı yok")
     if not _host_allowed(hostname, allowlist):
         raise CollectorSecurityError(
-            f"Reddedildi: {hostname!r} izin listesinde değil — Toplayıcılar sayfasından ekleyebilirsin."
+            f"Reddedildi: {hostname!r} izin listesinde değil, Toplayıcılar sayfasından ekleyebilirsin."
         )
     try:
         resolved_ips = netresolve.resolve(hostname, port or (443 if parsed.scheme == "https" else 80))
     except socket.gaierror as exc:
         # Ağ arızası bizim reddimiz değil: "izin listesi mi engelledi, ağ mı yok" ayrımı (F25).
-        raise CollectorFetchError(f"{hostname} adı çözümlenemedi (DNS) — ağ bağlantını ve adresi kontrol et.") from exc
+        raise CollectorFetchError(f"{hostname} adı çözümlenemedi (DNS), ağ bağlantını ve adresi kontrol et.") from exc
     except UnicodeError as exc:
         raise CollectorSecurityError(f"Sunucu adı geçerli değil: {hostname!r}") from exc
     for ip_str in resolved_ips:
         if not is_safe_ip(ip_str):
             raise CollectorSecurityError(
-                f"Reddedildi: {hostname!r} genel-olmayan bir adrese çözümleniyor ({ip_str}) — SSRF koruması"
+                f"Reddedildi: {hostname!r} genel-olmayan bir adrese çözümleniyor ({ip_str}): SSRF koruması"
             )
     return hostname
 
@@ -262,7 +266,7 @@ def safe_fetch(
                 )
             except requests.RequestException as exc:
                 raise CollectorFetchError(
-                    f"{hostname} adresine ulaşılamadı ({type(exc).__name__}) — ağ, DNS ya da "
+                    f"{hostname} adresine ulaşılamadı ({type(exc).__name__}), ağ, DNS ya da "
                     "kaynağın sunucusu yanıt vermiyor; sonra tekrar denenecek."
                 ) from exc
             try:
@@ -278,7 +282,7 @@ def safe_fetch(
                 response.close()
             return _finish(response, current_url, content)
 
-    raise CollectorSecurityError(f"Site {MAX_REDIRECTS} yönlendirmeden sonra hâlâ yönlendiriyor — okunmadı")
+    raise CollectorSecurityError(f"Site {MAX_REDIRECTS} yönlendirmeden sonra hâlâ yönlendiriyor, okunmadı")
 
 
 def _fetch_robots(url: str, allowlist: set[str]) -> bytes | None:
@@ -319,7 +323,7 @@ def _check_peer(response: requests.Response, hostname: str) -> None:
     kapatıldı. Karşı adres okunamazsa (urllib3 iç yapısı değişirse) istek engellenmez, loglanır."""
     sock = getattr(getattr(getattr(response, "raw", None), "_connection", None), "sock", None)
     if sock is None:
-        logger.debug("Karşı adres okunamadı (%s) — rebinding kontrolü atlandı", hostname)
+        logger.debug("Karşı adres okunamadı (%s), rebinding kontrolü atlandı", hostname)
         return
     try:
         peer_ip = sock.getpeername()[0]
@@ -327,7 +331,7 @@ def _check_peer(response: requests.Response, hostname: str) -> None:
         return
     if not is_safe_ip(peer_ip):
         raise CollectorSecurityError(
-            f"Reddedildi: {hostname!r} bağlantı anında genel-olmayan bir adrese ({peer_ip}) gitti — DNS rebinding koruması"
+            f"Reddedildi: {hostname!r} bağlantı anında genel-olmayan bir adrese ({peer_ip}) gitti: DNS rebinding koruması"
         )
 
 
@@ -367,7 +371,7 @@ def _read_body(
         watchdog.cancel()
     if timed_out.is_set():
         raise CollectorFetchError(
-            f"{hostname} yanıtı {MAX_FETCH_SECONDS if seconds is None else seconds} saniyede bitmedi — sunucu içeriği çok "
+            f"{hostname} yanıtı {MAX_FETCH_SECONDS if seconds is None else seconds} saniyede bitmedi, sunucu içeriği çok "
             "yavaş gönderiyor, istek bırakıldı."
         )
     return bytes(content)
@@ -389,14 +393,14 @@ def _finish(response: requests.Response, current_url: str, content: bytes) -> tu
         if response.status_code in (401, 403, 429):
             teshis = "kaynak otomatik erişimi engelledi (kaynakta içerik yok demek DEĞİL)"
         elif response.status_code in (404, 410):
-            teshis = "böyle bir adres yok — besleme adresini kontrol et"
+            teshis = "böyle bir adres yok, besleme adresini kontrol et"
         elif response.status_code >= 500:
             teshis = "kaynağın kendi sunucusu arızalı, sonra tekrar dene"
         else:
             teshis = "istek kabul edilmedi"
         raise CollectorFetchError(
             f"{hostname} {response.status_code} döndü: {teshis}. "
-            f"(Yanıt gövdesi {len(content)} byte, {content_type or 'tür belirtilmemiş'} — "
+            f"(Yanıt gövdesi {len(content)} byte, {content_type or 'tür belirtilmemiş'}, "
             "içerik olarak kaydedilmedi.)",
             status_code=response.status_code,
         )

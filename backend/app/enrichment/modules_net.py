@@ -249,7 +249,7 @@ def run_rdap(ctx: Ctx, target: Target) -> Result:
             # Kayıt kuruluşu bu adı tanımıyor: alan adı kayıtlı değil (süresi dolmuş ya da silinmiş
             # olabilir). Bu bir HATA değil, başlı başına bir bulgu — eski bir C2 alanı için tipik.
             return Result({"server": urlparse(base).hostname, "queried": queried, "registered": False,
-                           "note": "Kayıt kuruluşu bu alan adını tanımıyor — şu an kayıtlı değil."})
+                           "note": "Kayıt kuruluşu bu alan adını tanımıyor, şu an kayıtlı değil."})
         raise
     events = {e.get("eventAction"): e.get("eventDate") for e in data.get("events", []) or []}
     entities = _rdap_entities(data.get("entities", []))
@@ -605,7 +605,7 @@ def run_http(ctx: Ctx, target: Target) -> Result:
             icon_bytes, _ = ctx.get(icon_url, max_bytes=500_000, record=False, robots=True)
             icon_hash = favicon_hash(icon_bytes)
         else:
-            icon_note = f"favicon başka bir host'ta ({icon_host}) — aktif modül yalnızca hedef host'a istek atar."
+            icon_note = f"favicon başka bir host'ta ({icon_host}), aktif modül yalnızca hedef host'a istek atar."
     except (CollectorFetchError, ModuleError) as exc:
         icon_note = f"favicon alınamadı: {exc}"
     links = Counter()
@@ -647,11 +647,11 @@ MODULES = [
            "selector", ("domain", "ip", "asn"), PASSIVE, frozenset({"data.iana.org"}), run_rdap, cache_hours=72,
            docs_url="https://about.rdap.org/"),
     Module("crtsh", "Sertifika şeffaflığı", "crt.sh (yedek: Cert Spotter)",
-           "Alan adı için yayımlanmış bütün TLS sertifikaları — gizli alt alan adlarını ve altyapının kuruluş tarihini gösterir.",
+           "Alan adı için yayımlanmış bütün TLS sertifikaları, gizli alt alan adlarını ve altyapının kuruluş tarihini gösterir.",
            "selector", ("domain", "email", "url"), PASSIVE, frozenset({"crt.sh", "api.certspotter.com"}), run_crtsh,
            cache_hours=72, docs_url="https://crt.sh/", terms_note="crt.sh dakikada ~5 isteği kaldırıyor; istekler 12 sn aralıkla atılır."),
     Module("wayback", "Wayback Machine", "Internet Archive",
-           "İlk/son arşiv tarihi, en yakın kopya ve arşivlenmiş adres örneği — silinmiş sayfaların izi.",
+           "İlk/son arşiv tarihi, en yakın kopya ve arşivlenmiş adres örneği, silinmiş sayfaların izi.",
            "selector", ("domain", "url", "email"), PASSIVE, frozenset({"archive.org", "web.archive.org"}), run_wayback,
            cache_hours=72, docs_url="https://archive.org/help/wayback_api.php"),
     Module("internetdb", "Shodan InternetDB", "Shodan",

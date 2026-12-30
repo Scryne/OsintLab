@@ -288,7 +288,8 @@ def _bech32_ok(value: str) -> bool:
 
 _EMAIL_RE = re.compile(r"(?<![\w.+-])([a-z0-9][a-z0-9._%+-]{0,63})@((?:" + _LABEL + r"\.)+[a-z]{2,24})\b", re.I)
 _CVE_RE = re.compile(r"\bCVE-(\d{4})-(\d{4,7})\b", re.I)
-_ATTACK_RE = re.compile(r"\b(T1[0-6]\d{2}(?:\.\d{3})?)\b")
+# Aralık ATT&CK'in bugünkü en büyük tekniğinden (T1700) bir yüzlük geniş tutulur.
+_ATTACK_RE = re.compile(r"\b(T1[0-7]\d{2}(?:\.\d{3})?)\b")
 _ASN_RE = re.compile(r"\bASN?\s?(\d{2,10})\b")
 _ASN_CONTEXT = re.compile(
     r"\b(?:asn|autonomous system|bgp|announced|prefix(?:es)?|hosting|hosted|network|isp|provider|ip address|netblock)\b",

@@ -295,3 +295,85 @@ def test_transition_error_speaks_turkish(client, make_investigation):
     r = client.post(f"/investigations/{inv['id']}/transition", json={"to_status": "CLOSED"})
     assert r.status_code == 409 or r.status_code == 422
     assert "“Açık”" in r.json()["detail"] and "OPEN" not in r.json()["detail"]
+
+
+# --- Listeler ----------------------------------------------------------------------
+
+def test_observation_search_pages_and_partitions(client, make_source):
+    tag = uuid.uuid4().hex[:8]
+    ids = [client.post("/observations", json={"raw_content": f"İzmir {tag} kaydı {i}"}).json()["id"] for i in range(5)]
+    client.post("/observations/dismiss", json={"observation_ids": ids[:1]})
+    # Tek kaynaklı terfi eşiğin altında kalır ama iddia üretir: artık "bekliyor" değildir.
+    client.post(f"/observations/{ids[1]}/promote", json={"source_id": make_source()["id"]})
+    find = lambda **p: client.get("/observations/search", params={"q": f"IZMIR {tag}", **p}).json()  # noqa: E731
+    assert [o["id"] for o in find(limit=2)["items"]] == ids[:-3:-1], "en yeni üstte, istenen kadar"
+    assert find(limit=2)["total"] == 5
+    assert [o["id"] for o in find(limit=2, offset=4)["items"]] == ids[:1]
+    assert {k: find(status=k)["total"] for k in ("pending", "claimed", "dismissed")} == {
+        "pending": 3, "claimed": 1, "dismissed": 1}
+    only = client.get("/observations/search", params={"ids": ",".join(ids[:2])}).json()
+    assert only["counts"] == {"all": 2, "pending": 0, "claimed": 1, "dismissed": 1}
+
+
+def test_evidence_list_carries_each_records_own_claims(client, make_source, make_claim):
+    source = make_source()["id"]
+    first, second, lonely = (_upload(client, f"liste {i} {uuid.uuid4().hex}") for i in range(3))
+    a, b = make_claim(source)["id"], make_claim(source)["id"]
+    client.put(f"/evidence/{first}/claims/{a}", json={"stance": "SUPPORTS"})
+    client.put(f"/evidence/{second}/claims/{b}", json={"stance": "CONTRADICTS"})
+    links = {e["id"]: [(c["claim_id"], c["stance"]) for c in e["linked_claims"]] for e in client.get("/evidence").json()}
+    assert (links[first], links[second], links[lonely]) == ([(a, "SUPPORTS")], [(b, "CONTRADICTS")], [])
+
+
+def test_inbox_count_respects_threshold(client, conn):
+    before = client.get("/inbox/count").json()["new"]
+    now = datetime.now(timezone.utc)
+    ids = [uuid.uuid4().hex for _ in range(2)]
+    for item, priority in zip(ids, ("LOW", "CRITICAL"), strict=True):
+        conn.execute("CREATE (:InboxItem {id: $id, item_type: 'NEW_EVENT', priority: $p, status: 'NEW', title: 'x', created_at: $at})",
+                     {"id": item, "p": priority, "at": now})
+    saved = client.get("/inbox/settings").json()
+    client.put("/inbox/settings", json={"min_priority": "HIGH"})
+    try:
+        got = client.get("/inbox/count").json()
+        assert got["top_priority"] == "CRITICAL" and got["new"] >= 1
+        client.put("/inbox/settings", json={"min_priority": "INFO"})
+        assert client.get("/inbox/count").json()["new"] == before + 2
+    finally:
+        client.put("/inbox/settings", json=saved)
+        conn.execute("MATCH (n:InboxItem) WHERE n.id IN $ids DELETE n", {"ids": ids})
+
+
+# --- Ekrana giden metin ------------------------------------------------------------
+
+def test_new_attack_techniques_are_recognized():
+    from app import selectorindex
+
+    found = {f.value for f in selectorindex.extract("Saldırgan T1685 ve T1700.001 tekniklerini kullandı; T1900 yok.") if f.kind == "attack"}
+    assert found == {"T1685", "T1700.001"}
+
+
+def test_reasons_use_turkish_decimals():
+    from app.labels import tr_num
+
+    assert tr_num(0.4567) == "0,46"
+    assert tr_num(2.0, 1) == "2,0"
+
+
+def test_user_facing_strings_have_no_dash_separator():
+    """Dışa aktarım biçimleri (kasa notu, rapor) dışında ekrana giden metinde " — " ayracı yoktur."""
+    import ast
+
+    root = Path(archive.__file__).parent
+    skip = {"vault.py", "report.py", "models.py"}
+    bad = []
+    for path in root.rglob("*.py"):
+        if path.name in skip:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        docs = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
+        bad += [f"{path.name}:{n.lineno}" for n in ast.walk(tree)
+                if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs and " — " in n.value]
+    assert bad == []
+
+

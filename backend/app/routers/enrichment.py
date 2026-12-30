@@ -175,7 +175,7 @@ def dataset_download(name: str) -> dict:
             datasets.download(name)
             _dataset_errors.pop(name, None)
         except Exception as exc:  # noqa: BLE001
-            _dataset_errors[name] = f"{datetime.now(timezone.utc).isoformat()} — {exc}"
+            _dataset_errors[name] = f"{datetime.now(timezone.utc).isoformat()}, {exc}"
 
     threading.Thread(target=work, name=f"dataset-{name}", daemon=True).start()
     return {"name": name, "started": True}

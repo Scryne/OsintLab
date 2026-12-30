@@ -49,7 +49,7 @@ def load_settings() -> dict[str, list[str]]:
     try:
         data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        logger.exception("Zenginleştirme ayarları okunamadı — varsayılanlar kullanılıyor")
+        logger.exception("Zenginleştirme ayarları okunamadı, varsayılanlar kullanılıyor")
         return {"disabled": [], "enabled_active": []}
     return {"disabled": list(data.get("disabled", [])), "enabled_active": list(data.get("enabled_active", []))}
 
@@ -254,7 +254,7 @@ def run(name: str, target_id: str, *, force: bool = False, confirm_active: bool 
     if not is_enabled(module):
         raise EnrichmentError(
             f"{module.label} kapalı. Zenginleştirme ayarlarından açabilirsin"
-            + (" — aktif bir modül olduğu için hedefin sunucusuna doğrudan istek atar." if module.opsec == ACTIVE else "."),
+            + (", aktif bir modül olduğu için hedefin sunucusuna doğrudan istek atar." if module.opsec == ACTIVE else "."),
             409,
         )
     if module.opsec == ACTIVE and not confirm_active:
@@ -412,7 +412,7 @@ def start_bulk(name: str, kind: str, *, only_missing: bool = True, limit: int = 
     if not entity_bulk and kind not in module.kinds:
         raise EnrichmentError(f"{module.label} {KIND_LABELS.get(kind, kind)} türünü zenginleştirmez.")
     if module.opsec == ACTIVE:
-        raise EnrichmentError("Aktif modüller toplu çalıştırılamaz — her hedef için ayrı onay gerekir.", 409)
+        raise EnrichmentError("Aktif modüller toplu çalıştırılamaz, her hedef için ayrı onay gerekir.", 409)
     if not is_enabled(module):
         raise EnrichmentError(f"{module.label} kapalı.", 409)
     if entity_bulk:

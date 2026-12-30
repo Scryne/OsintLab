@@ -10,7 +10,7 @@ Yol `/archive`; her uç claim_id ile konuşur çünkü kullanıcının sorusu he
 from fastapi import APIRouter, HTTPException
 
 from app import archive
-from app.db import fetch_one, get_connection, locked
+from app.db import fetch_all, fetch_one, get_connection, locked
 from app.monitoring import claim_headline
 from app.models import (
     ArchiveBatchItem,
@@ -27,13 +27,21 @@ from app.vault import safe_render_vault
 router = APIRouter(prefix="/archive", tags=["archive"])
 
 
-def _record(conn, row: dict) -> ArchiveRecord:
-    scored = fetch_one(
-        conn.execute(
-            "MATCH (ev:Evidence {id: $eid})-[:SUPPORTS]->(c:Claim {id: $cid}) RETURN ev.id AS id",
-            {"eid": row["evidence_id"], "cid": row["claim_id"]},
+def _scored_pairs(conn, rows: list[dict]) -> set[tuple[str, str]]:
+    """Güven hesabına giren (kanıt, iddia) çiftleri, tek sorguda."""
+    return {
+        (r["eid"], r["cid"])
+        for r in fetch_all(
+            conn.execute(
+                "MATCH (ev:Evidence)-[:SUPPORTS]->(c:Claim) WHERE ev.id IN $ids RETURN ev.id AS eid, c.id AS cid",
+                {"ids": [r["evidence_id"] for r in rows]},
+            )
         )
-    ) is not None
+    }
+
+
+def _record(row: dict, scored_pairs: set[tuple[str, str]]) -> ArchiveRecord:
+    scored = (row["evidence_id"], row["claim_id"]) in scored_pairs
     status = row["archive_status"] or archive.ARSIVLENDI
     return ArchiveRecord(
         evidence_id=row["evidence_id"], claim_id=row["claim_id"],
@@ -50,7 +58,9 @@ def _record(conn, row: dict) -> ArchiveRecord:
 @router.get("", response_model=list[ArchiveRecord])
 def list_archives() -> list[ArchiveRecord]:
     conn = get_connection()
-    return [_record(conn, row) for row in archive.archive_rows(conn)]
+    rows = archive.archive_rows(conn)
+    scored = _scored_pairs(conn, rows)
+    return [_record(row, scored) for row in rows]
 
 
 @router.get("/pending", response_model=list[str])
@@ -65,7 +75,7 @@ def get_claim_archive(claim_id: str) -> ArchiveRecord:
     rows = archive.archive_rows(conn, [claim_id])
     if not rows:
         raise HTTPException(status_code=404, detail="Bu iddianın arşiv kopyası yok.")
-    return _record(conn, rows[0])
+    return _record(rows[0], _scored_pairs(conn, rows))
 
 
 @router.post("/create", response_model=ArchiveBatchResult)

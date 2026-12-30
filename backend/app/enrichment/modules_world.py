@@ -260,7 +260,7 @@ NOT_SCREENABLE_TYPES = {
 def run_sanctions(ctx: Ctx, target: Target) -> Result:
     if target.type == "entity" and (target.entity_type or "").strip().lower() in NOT_SCREENABLE_TYPES:
         return Result({"queries": [target.value], "match_count": 0, "matches": [], "skipped": True,
-                       "caution": f"'{target.entity_type}' türü yaptırım listelerinin kapsamında değil (kişi, kurum, gemi, uçak) — taranmadı."})
+                       "caution": f"'{target.entity_type}' türü yaptırım listelerinin kapsamında değil (kişi, kurum, gemi, uçak), taranmadı."})
     index, meta = datasets.load("ofac", auto_refresh=True)
     if target.type == "entity":
         queries = [target.value, *target.aliases]
@@ -271,7 +271,7 @@ def run_sanctions(ctx: Ctx, target: Target) -> Result:
                     matches[m["ent_num"]] = {**m, "query": q}
         found = sorted(matches.values(), key=lambda m: -m["score"])
         summary = {"queries": queries, "match_count": len(found), "matches": found,
-                   "caution": "Ad eşleşmesi kimlik değildir — aynı adı taşıyan farklı kişi/kurumlar olabilir. Doğrulamadan iddia olarak kullanma."}
+                   "caution": "Ad eşleşmesi kimlik değildir, aynı adı taşıyan farklı kişi/kurumlar olabilir. Doğrulamadan iddia olarak kullanma."}
     else:
         key = target.value.lower() if target.value.lower().startswith(("0x", "bc1")) else target.value
         hit = index["crypto"].get(key)
@@ -334,31 +334,31 @@ def run_adsb(ctx: Ctx, target: Target) -> Result:
         "count": len(aircraft),
         "military_count": sum(1 for a in aircraft if a["military"]),
         "aircraft": aircraft[:200],
-        "note": "Anlık görüntü — yalnızca sorgu anındaki ADS-B yayınları. Askeri/devlet uçakları çoğu zaman yayın yapmaz.",
+        "note": "Anlık görüntü, yalnızca sorgu anındaki ADS-B yayınları. Askeri/devlet uçakları çoğu zaman yayın yapmaz.",
     })
 
 
 MODULES = [
     Module("gdelt", "GDELT haber araması", "GDELT Project",
-           "Son 3 ayda dünya basınında bu değeri geçiren haberler — bağımsız doğrulayıcı kaynak bulmak için.",
+           "Son 3 ayda dünya basınında bu değeri geçiren haberler, bağımsız doğrulayıcı kaynak bulmak için.",
            "selector", ("cve", "attack", "domain", "ip", "asn"), PASSIVE, frozenset({"api.gdeltproject.org"}), run_gdelt,
            cache_hours=12, docs_url="https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/",
            terms_note="GDELT sık sık 429 döndürüyor; istekler 6 sn aralıkla atılır."),
     Module("gdelt-entity", "GDELT haber araması", "GDELT Project",
-           "Son 3 ayda dünya basınında bu adı geçiren haberler — bağımsız doğrulayıcı kaynak bulmak için.",
+           "Son 3 ayda dünya basınında bu adı geçiren haberler, bağımsız doğrulayıcı kaynak bulmak için.",
            "entity", (), PASSIVE, frozenset({"api.gdeltproject.org"}), run_gdelt, cache_hours=12,
            docs_url="https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/"),
     Module("news", "Haber araması", "Google News (RSS)",
-           "Bu değeri geçiren haberler ve yayıncıları — bağımsız doğrulayıcı kaynak bulmak için.",
+           "Bu değeri geçiren haberler ve yayıncıları, bağımsız doğrulayıcı kaynak bulmak için.",
            "selector", ("cve", "attack", "domain", "ip", "asn"), PASSIVE, frozenset({"news.google.com"}), run_news,
            cache_hours=12, docs_url="https://news.google.com/",
            terms_note="Besleme yalnızca kişisel, ticari olmayan okuma için açık."),
     Module("news-entity", "Haber araması", "Google News (RSS)",
-           "Bu adı geçiren haberler ve yayıncıları — bağımsız doğrulayıcı kaynak bulmak için.",
+           "Bu adı geçiren haberler ve yayıncıları, bağımsız doğrulayıcı kaynak bulmak için.",
            "entity", (), PASSIVE, frozenset({"news.google.com"}), run_news, cache_hours=12,
            docs_url="https://news.google.com/", terms_note="Besleme yalnızca kişisel, ticari olmayan okuma için açık."),
     Module("news-claim", "Doğrulayıcı haber ara", "Google News (RSS)",
-           "Bu iddiayı başka hangi yayıncıların aktardığı — bulunan haberi gözleme çevirip doğrulama hattına sok.",
+           "Bu iddiayı başka hangi yayıncıların aktardığı, bulunan haberi gözleme çevirip doğrulama hattına sok.",
            "claim", (), PASSIVE, frozenset({"news.google.com"}), run_news, cache_hours=12,
            docs_url="https://news.google.com/", terms_note="Besleme yalnızca kişisel, ticari olmayan okuma için açık."),
     Module("wikidata", "Wikidata", "Wikimedia",

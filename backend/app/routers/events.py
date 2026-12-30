@@ -367,7 +367,7 @@ def delete_event(event_id: str) -> None:
             status_code=409,
             detail=(
                 f"Bu olaya bağlı {attached['n']} iddia var. Silmeden önce iddiaları olaydan ayır "
-                "ya da başka bir varlığa/olaya taşı — aksi hâlde hiçbir şey hakkında olmayan iddialar kalır."
+                "ya da başka bir varlığa/olaya taşı, aksi hâlde hiçbir şey hakkında olmayan iddialar kalır."
             ),
         )
     conn.execute("MATCH (e:Event {id: $id}) DETACH DELETE e", {"id": event_id})

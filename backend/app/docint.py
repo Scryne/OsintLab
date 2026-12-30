@@ -51,9 +51,9 @@ STATUS_LABELS = {
     RUNNING: "İşleniyor",
     DONE: "Metin çıkarıldı",
     NO_TEXT_LAYER: "Okunabilir metin bulunamadı",
-    ENCRYPTED: "Parola korumalı — açılamadı",
+    ENCRYPTED: "Parola korumalı, açılamadı",
     CORRUPT: "Dosya okunamadı (geçerli bir PDF değil)",
-    UNSUPPORTED: "PDF ya da görsel değil — metin çıkarılmadı",
+    UNSUPPORTED: "PDF ya da görsel değil, metin çıkarılmadı",
     FAILED: "Çıkarma beklenmedik şekilde başarısız oldu",
 }
 
@@ -227,7 +227,7 @@ def extract(path: Path, *, on_progress: Callable[[int, int], None] | None = None
         # sessiz veri kaybı olurdu — belge "işlendi" görünür, içeriği hiçbir yere ulaşmaz.
         notes.insert(
             0,
-            "Belgede çıkarılabilir metin katmanı bulunamadı — büyük olasılıkla taranmış "
+            "Belgede çıkarılabilir metin katmanı bulunamadı, büyük olasılıkla taranmış "
             "(görüntü) bir belge. İçeriği okumak için OCR gerekir.",
         )
         return _result(

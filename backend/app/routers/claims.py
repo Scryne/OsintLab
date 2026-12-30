@@ -263,7 +263,7 @@ def _corroboration_block_reason(conn, source_id: str | None, other_claim_id: str
     if source_id and other_source:
         if resolve_independent_root(conn, source_id) == resolve_independent_root(conn, other_source["id"]):
             return (
-                "İki iddia aynı bağımsız kaynağa iniyor — doğrulama bağı kurulmadı. "
+                "İki iddia aynı bağımsız kaynağa iniyor, doğrulama bağı kurulmadı. "
                 "Bağımsız olmayan bir doğrulama güven skorunu sahte yükseltirdi (Q6). "
                 "Aynı haberin iki kaydıysa biri ötekinin yerine geçmeli."
             )
@@ -294,7 +294,7 @@ def _supersede_block(conn, *, old_claim_id: str, new_valid_from, new_claim_id: s
     if new_valid_from is not None and old["valid_from"] is not None and new_valid_from < old["valid_from"]:
         return 422, (
             "Yerini alan iddia daha ESKİ bir tarihte geçerli olmaya başlıyor "
-            f"({new_valid_from} < {old['valid_from']}) — zaman çizgisi tersine dönerdi. "
+            f"({new_valid_from} < {old['valid_from']}), zaman çizgisi tersine dönerdi. "
             "Yön yanlış olabilir: hangisi yenisi?"
         )
     # Döngü: eski claim zaten (dolaylı olarak) yenisinin yerini almışsa bağ bir halka kurardı.

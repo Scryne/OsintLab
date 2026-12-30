@@ -286,7 +286,7 @@ def why_matters(conn, claim_id: str, claim_row: dict, confidence_result, about_e
         if not prior_claims:
             reasons.append({
                 "code": "NEWLY_DISCOVERED",
-                "text": "Bu varlık/olay hakkında daha önce bilgi yoktu — yeni keşfedildi.",
+                "text": "Bu varlık/olay hakkında daha önce bilgi yoktu, yeni keşfedildi.",
                 "detail": {},
             })
         else:

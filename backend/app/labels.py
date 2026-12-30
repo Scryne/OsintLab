@@ -47,3 +47,8 @@ ENTITY_TYPE_LABELS = {
 
 def label(table: dict[str, str], value: str | None) -> str:
     return table.get(value or "", value or "")
+
+
+def tr_num(value: float, digits: int = 2) -> str:
+    """Ekrana giden ondalık sayı: virgüllü (0,45)."""
+    return f"{value:.{digits}f}".replace(".", ",")

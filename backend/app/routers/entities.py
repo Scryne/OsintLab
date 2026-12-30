@@ -146,7 +146,7 @@ def delete_entity(entity_id: str) -> None:
         raise HTTPException(
             status_code=409,
             detail=(
-                "Bu varlık kullanılıyor (" + ", ".join(usage) + ") — silinmez. Aynı şeyin ikinci "
+                "Bu varlık kullanılıyor (" + ", ".join(usage) + "), silinmez. Aynı şeyin ikinci "
                 "kaydıysa Olası Eşleşmeler'den birleştir; yanlış bir bağsa o bağı kaldır."
             ),
         )
@@ -179,7 +179,7 @@ def _write_entity_relation(conn, entity_id: str, payload: EntityRelationCreate) 
         raise HTTPException(status_code=422, detail="Bir varlık kendisiyle ilişkilendirilemez")
     relation_type = payload.relation_type.strip()
     if not relation_type:
-        raise HTTPException(status_code=422, detail="İlişki türü boş olamaz — türü sistem tahmin etmez")
+        raise HTTPException(status_code=422, detail="İlişki türü boş olamaz, türü sistem tahmin etmez")
     # Aynı türde AKTİF bir ilişki zaten varsa ikincisi kurulmaz: ikiz kenar entity sayfasında
     # çift satır, grafta çift çizgi ve kuyruk sinyalinde (RELATED_PAIR) aynı bilginin iki kez
     # sayılması demekti.
@@ -529,7 +529,7 @@ def decide_relations(payload: RelationBatch) -> RelationBatchResult:
         if decision.from_entity_id == decision.to_entity_id:
             raise HTTPException(status_code=422, detail="Bir varlık kendisiyle ilişkilendirilemez")
         if action == "CREATE" and not decision.relation_type.strip():
-            raise HTTPException(status_code=422, detail="İlişki türü boş olamaz — türü sistem tahmin etmez")
+            raise HTTPException(status_code=422, detail="İlişki türü boş olamaz, türü sistem tahmin etmez")
 
     created = rejected = skipped = 0
     for decision in payload.decisions:

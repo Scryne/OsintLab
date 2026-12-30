@@ -214,13 +214,13 @@ def analyze(path: Path) -> dict:
     editors = sorted({m.group(0) for m in _EDITORS.finditer(blob)}, key=str.lower)
     flags = []
     if c2pa:
-        flags.append({"code": "C2PA", "text": "İçerik kimlik bilgisi (C2PA) bloğu var — contentcredentials.org/verify ile doğrulanabilir."})
+        flags.append({"code": "C2PA", "text": "İçerik kimlik bilgisi (C2PA) bloğu var, contentcredentials.org/verify ile doğrulanabilir."})
     if ai:
         flags.append({"code": "AI_DECLARED", "text": f"Dosya üretken bir araç beyan ediyor: {', '.join(ai)}"})
     if editors:
         flags.append({"code": "EDITED", "text": f"Düzenleme yazılımı izi: {', '.join(editors)}"})
     if not fields and not gps and not xmp:
-        flags.append({"code": "NO_METADATA", "text": "Üst veri (metadata) yok — sosyal medya platformları yüklemede siler; bu kendi başına bir şey kanıtlamaz."})
+        flags.append({"code": "NO_METADATA", "text": "Üst veri (metadata) yok, sosyal medya platformları yüklemede siler; bu kendi başına bir şey kanıtlamaz."})
     if "DateTimeOriginal" in fields and "DateTime" in fields and fields["DateTimeOriginal"] != fields["DateTime"]:
         flags.append({"code": "MODIFIED_AFTER", "text": f"Çekimden sonra kaydedilmiş: çekim {fields['DateTimeOriginal']}, son kayıt {fields['DateTime']}."})
 

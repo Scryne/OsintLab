@@ -503,7 +503,7 @@ def create_observation_from_evidence(
             status_code=422,
             detail=(
                 f"Tek gözlem için en fazla {tavan} sayfa seçilebilir ({sayfa} seçildi). "
-                "Bir gözlem tek bir iddiaya dönüşecek birim olmalı — aralığı daralt."
+                "Bir gözlem tek bir iddiaya dönüşecek birim olmalı, aralığı daralt."
             ),
         )
     path = _resolve_stored_file(evidence.file_path)
@@ -707,24 +707,27 @@ def list_evidence_claims(evidence_id: str) -> list[dict]:
     conn = get_connection()
     if not _node_exists(conn, "Evidence", evidence_id):
         raise HTTPException(status_code=404, detail="Kanıt bulunamadı")
-    rows = []
+    return _claims_by_evidence(conn, [evidence_id]).get(evidence_id, [])
+
+
+def _claims_by_evidence(conn, evidence_ids: list[str]) -> dict[str, list[dict]]:
+    """Kanıt kimliği -> bağlı iddialar. Liste ucu her kanıt için ayrı sorgu atmasın diye toplu."""
+    out: dict[str, list[dict]] = {}
     for stance, rel in _STANCE_TO_REL.items():
-        rows += [
-            {**row, "stance": stance}
-            for row in fetch_all(
-                conn.execute(
-                    f"MATCH (ev:Evidence {{id: $id}})-[:{rel}]->(c:Claim) "
-                    "OPTIONAL MATCH (s:Source)-[:ASSERTS]->(c) "
-                    "RETURN c.id AS claim_id, c.text AS text, "
-                    "c.knowledge_state AS knowledge_state, c.confidence AS confidence, "
-                    "s.id AS source_id, s.name AS source_name ORDER BY c.created_at",
-                    {"id": evidence_id},
-                )
+        for row in fetch_all(
+            conn.execute(
+                f"MATCH (ev:Evidence)-[:{rel}]->(c:Claim) WHERE ev.id IN $ids "
+                "OPTIONAL MATCH (s:Source)-[:ASSERTS]->(c) "
+                "RETURN ev.id AS evidence_id, c.id AS claim_id, c.text AS text, "
+                "c.knowledge_state AS knowledge_state, c.confidence AS confidence, "
+                "s.id AS source_id, s.name AS source_name, c.created_at AS created_at ORDER BY created_at",
+                {"ids": evidence_ids},
             )
-        ]
-    for row in rows:
-        row["headline"] = claim_headline(row.pop("text"))
-    return rows
+        ):
+            row.pop("created_at")
+            row["headline"] = claim_headline(row.pop("text"))
+            out.setdefault(row.pop("evidence_id"), []).append({**row, "stance": stance})
+    return out
 
 
 @router.delete("/{evidence_id}/claims/{claim_id}", status_code=204)
@@ -781,16 +784,16 @@ def list_evidence(include_archives: bool = False) -> list[EvidenceVaultItem]:
     where = "" if include_archives else "WHERE ev.evidence_type <> $archive_type "
     params = {} if include_archives else {"archive_type": archive.ARCHIVE_TYPE}
     result = conn.execute(f"MATCH (ev:Evidence) {where}RETURN {_FIELDS} ORDER BY ev.created_at", params)
-    items = []
-    for row in fetch_all(result):
-        items.append(
-            EvidenceVaultItem(
-                **_with_status_label(row),
-                has_file=_resolve_stored_file(row["file_path"]) is not None,
-                linked_claims=list_evidence_claims(row["id"]),
-            )
+    rows = fetch_all(result)
+    claims = _claims_by_evidence(conn, [r["id"] for r in rows])
+    return [
+        EvidenceVaultItem(
+            **_with_status_label(row),
+            has_file=_resolve_stored_file(row["file_path"]) is not None,
+            linked_claims=claims.get(row["id"], []),
         )
-    return items
+        for row in rows
+    ]
 
 
 @router.get("/{evidence_id}", response_model=Evidence)

@@ -31,6 +31,7 @@ from urllib.parse import urlparse
 
 from app import stories
 from app.db import data_version, fetch_all, fetch_one, graph_lock
+from app.labels import tr_num
 from app.models import (
     ObservationDismiss,
     ObservationDismissResult,
@@ -483,7 +484,7 @@ def score_observation(observation, ctx: dict) -> tuple[float, list[SignalReason]
             reasons.append(
                 SignalReason(
                     code="DEFANGED_IOC",
-                    text=f"Yazar {defanged} göstergeyi bilerek etkisizleştirerek yazmış (defang) — tehdit raporu işareti",
+                    text=f"Yazar {defanged} göstergeyi bilerek etkisizleştirerek yazmış (defang), tehdit raporu işareti",
                     weight=SIGNAL_WEIGHTS["DEFANGED_IOC"],
                 )
             )
@@ -505,7 +506,7 @@ def score_observation(observation, ctx: dict) -> tuple[float, list[SignalReason]
         reasons.append(
             SignalReason(
                 code="MANUAL_ENTRY",
-                text="Elle girilmiş gözlem — otomatik toplanmadı",
+                text="Elle girilmiş gözlem, otomatik toplanmadı",
                 weight=SIGNAL_WEIGHTS["MANUAL_ENTRY"],
             )
         )
@@ -517,7 +518,7 @@ def score_observation(observation, ctx: dict) -> tuple[float, list[SignalReason]
         reasons.append(
             SignalReason(
                 code="SOURCE_RELIABILITY",
-                text=f"Tanınan kaynak: {source['name']} (güvenilirlik {source['reliability']:.2f})",
+                text=f"Tanınan kaynak: {source['name']} (güvenilirlik {tr_num(source['reliability'])})",
                 weight=weight,
             )
         )
@@ -593,7 +594,7 @@ def score_observation(observation, ctx: dict) -> tuple[float, list[SignalReason]
         reasons.append(
             SignalReason(
                 code="INJECTION_WARNING",
-                text=f"Metinde talimat-görünümlü {len(observation.injection_hits)} ifade var — puana etkisi yok, dikkat gerektirir",
+                text=f"Metinde talimat-görünümlü {len(observation.injection_hits)} ifade var, puana etkisi yok, dikkat gerektirir",
                 weight=0.0,
             )
         )

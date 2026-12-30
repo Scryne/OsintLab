@@ -477,6 +477,13 @@ class Observation(ObservationCreate):
     restored_at: datetime | None = None
 
 
+class ObservationPage(BaseModel):
+    """Gözlem arşivinin bir sayfası. `counts` sekmelerin sayıları, `total` süzgeç sonrası kayıt."""
+    total: int
+    counts: dict[str, int]
+    items: list[Observation]
+
+
 INVESTIGATION_STATUSES = ("OPEN", "ACTIVE", "PAUSED", "RESOLVED", "CLOSED", "ARCHIVED")
 
 # Q16 durum makinesi. ARCHIVED terminaldir (v1'de yeniden açılmaz).

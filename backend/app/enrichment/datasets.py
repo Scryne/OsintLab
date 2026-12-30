@@ -168,7 +168,7 @@ DATASETS: dict[str, dict[str, Any]] = {
         "refresh_hours": 24 * 30,
         "max_bytes": 120_000_000,
         "build": _attack_index,
-        "license": "ATT&CK® MITRE kullanım koşulları — atıfla serbest kullanım.",
+        "license": "ATT&CK® MITRE kullanım koşulları, atıfla serbest kullanım.",
     },
     "ofac": {
         "label": "OFAC SDN (ABD yaptırım listesi)",

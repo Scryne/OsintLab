@@ -60,10 +60,10 @@ DEGISMIS = "DEGISMIS"
 ERISILEMEDI = "ERISILEMEDI"
 
 STATUS_LABELS = {
-    ARSIVLENDI: "Arşivlendi — canlı sayfaya karşı henüz bakılmadı",
-    DOGRULANDI: "Doğrulandı — kaynak ayakta ve aynı başlığı taşıyor",
-    DEGISMIS: "Değişmiş — canlı sayfa arşivdeki başlığı artık taşımıyor",
-    ERISILEMEDI: "Erişilemedi — kaynak sayfa artık yok (404/410)",
+    ARSIVLENDI: "Arşivlendi: canlı sayfaya karşı henüz bakılmadı",
+    DOGRULANDI: "Doğrulandı: kaynak ayakta ve aynı başlığı taşıyor",
+    DEGISMIS: "Değişmiş: canlı sayfa arşivdeki başlığı artık taşımıyor",
+    ERISILEMEDI: "Erişilemedi: kaynak sayfa artık yok (404/410)",
 }
 
 # Doğrulamanın ölçtüğü şey: **başlık canlı sayfada hâlâ duruyor mu.**
@@ -178,7 +178,7 @@ def create_archive(conn, claim_id: str) -> dict:
     if observation is None:
         return {"claim_id": claim_id, "action": "atlandi", "evidence_id": None,
                 "archive_status": None,
-                "reason": "Bu iddia bir gözlemden üretilmemiş (üretim bağı yok) — "
+                "reason": "Bu iddia bir gözlemden üretilmemiş (üretim bağı yok), "
                           "arşivlenecek ham içerik yok."}
     text = observation["raw_content"] or ""
     if not text.strip():
@@ -304,7 +304,7 @@ def verify_archive(conn, evidence_id: str, claim_id: str) -> dict:
     archived = row["text"] or ""
     url = row["url"]
     if not url:
-        note = "Arşivin kaynak adresi yok — canlı sayfa ile karşılaştırılamaz."
+        note = "Arşivin kaynak adresi yok, canlı sayfa ile karşılaştırılamaz."
         _set_archive_result(conn, evidence_id, ERISILEMEDI, None, note)
         return {"evidence_id": evidence_id, "claim_id": claim_id, "status": ERISILEMEDI,
                 "match": None, "note": note, "scored": False}
@@ -326,7 +326,7 @@ def verify_archive(conn, evidence_id: str, claim_id: str) -> dict:
     headline = archive_headline(archived)
 
     if not headline:
-        note = ("Arşivde karşılaştırılacak bir başlık satırı yok — bu kayıt otomatik "
+        note = ("Arşivde karşılaştırılacak bir başlık satırı yok, bu kayıt otomatik "
                 "doğrulanamaz.")
         _set_archive_result(conn, evidence_id, DEGISMIS, match, note)
         _drop_supports(conn, evidence_id, claim_id)
@@ -348,7 +348,7 @@ def verify_archive(conn, evidence_id: str, claim_id: str) -> dict:
                 "match": match, "note": note, "scored": True}
 
     note = (
-        "Canlı sayfa arşivdeki başlığı artık taşımıyor — yazı geri çekilmiş, düzenlenmiş ya "
+        "Canlı sayfa arşivdeki başlığı artık taşımıyor, yazı geri çekilmiş, düzenlenmiş ya "
         "da adres başka bir içeriğe gitmiş olabilir. Arşiv artık bu içeriğin TEK kaydı."
     )
     _set_archive_result(conn, evidence_id, DEGISMIS, match, note)

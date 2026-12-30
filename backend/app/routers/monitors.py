@@ -129,6 +129,22 @@ def list_inbox(
     return [item for item in items if priority_at_least(item.priority, threshold)]
 
 
+@router.get("/inbox/count")
+def count_inbox() -> dict:
+    """Menü rozeti: kayıtlı eşiğin üstündeki yeni bildirim sayısı ve en yüksek önceliği.
+
+    Rozet eskiden 30 saniyede bir listenin tamamını indiriyordu."""
+    threshold = load_inbox_settings().get("min_priority", "INFO")
+    rows = fetch_all(
+        get_connection().execute(
+            "MATCH (n:InboxItem {status: 'NEW'}) RETURN n.priority AS priority, count(n) AS n"
+        )
+    )
+    seen = {r["priority"]: r["n"] for r in rows if priority_at_least(r["priority"], threshold)}
+    top = max(seen, key=PRIORITY_LEVELS.index, default=None)
+    return {"new": sum(seen.values()), "top_priority": top}
+
+
 @router.get("/inbox/settings", response_model=InboxSettings)
 def get_inbox_settings() -> InboxSettings:
     return InboxSettings(**load_inbox_settings())

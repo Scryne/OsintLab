@@ -29,9 +29,9 @@ ACTIVE = "ACTIVE"
 LOCAL = "LOCAL"
 
 OPSEC_LABELS = {
-    PASSIVE: "Pasif — üçüncü taraf bir veritabanına sorulur, hedefin altyapısına dokunulmaz. Sorgu o servise araştırma ilgini gösterir.",
-    ACTIVE: "Aktif — hedefin kendi sunucusuna doğrudan istek atılır. Hedef bunu loglarında görebilir.",
-    LOCAL: "Yerel — yalnızca bilgisayarındaki veri setine bakılır, dışarı istek çıkmaz.",
+    PASSIVE: "Pasif: üçüncü taraf bir veritabanına sorulur, hedefin altyapısına dokunulmaz. Sorgu o servise araştırma ilgini gösterir.",
+    ACTIVE: "Aktif: hedefin kendi sunucusuna doğrudan istek atılır. Hedef bunu loglarında görebilir.",
+    LOCAL: "Yerel: yalnızca bilgisayarındaki veri setine bakılır, dışarı istek çıkmaz.",
 }
 
 # Host başına iki istek arasındaki asgari süre (sn). Kaynaklar: crt.sh 2023 duyurusu (5/dk),
@@ -132,7 +132,7 @@ class Ctx:
                 if exc.status_code != 429:
                     raise
                 if attempt == 1:
-                    raise ModuleError(f"{host} istek kotası doldu (429) — biraz sonra tekrar dene.") from exc
+                    raise ModuleError(f"{host} istek kotası doldu (429), biraz sonra tekrar dene.") from exc
                 # Bir kez geri çekilip yeniden dene: Wikidata toplu kurum taramasında 1,5 sn aralıkla
                 # da 429 verdi (2026-10-24), kısa bir bekleme çoğunu kurtarıyor. Host kilidi tutulmadığı
                 # için bekleme diğer host'ları durdurmaz.

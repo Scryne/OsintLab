@@ -17,6 +17,7 @@ from app.collector import (
     telegram_preview_url,
 )
 from app.db import fetch_all, fetch_one, get_connection, locked
+from app.labels import tr_num
 from app.models import (
     SCAN_MODES,
     AllowlistAdd,
@@ -227,14 +228,14 @@ def reparse_observations(payload: ReparseRequest) -> ReparseResult:
         if len(stored) < len(new_text) * REPARSE_MIN_SHRINK:
             item.reason = (
                 f"Saklanan metin yeni gövdeden yeterince uzun değil "
-                f"({len(stored)} / {len(new_text)} = {len(stored) / max(len(new_text), 1):.2f}); "
+                f"({len(stored)} / {len(new_text)} = {tr_num(len(stored) / max(len(new_text), 1))}); "
                 "sayfa iskeleti karışmış görünmüyor."
             )
             items.append(item)
             continue
         if item.containment < REPARSE_MIN_CONTAINMENT:
             item.reason = (
-                f"Yeni gövdenin yalnızca %{item.containment * 100:.0f}'i saklanan metinde var — "
+                f"Yeni gövdenin yalnızca %{item.containment * 100:.0f}'i saklanan metinde var, "
                 "sayfa toplandığından beri değişmiş olabilir, üzerine yazılmadı."
             )
             items.append(item)
@@ -323,7 +324,7 @@ def create_scan_schedule(payload: ScanScheduleCreate) -> ScanSchedule:
         # host'u kontrol edilince 403 dönüyordu; saklanan adres de önizleme adresi olmalı.
         preview = telegram_preview_url(url)
         if preview is None:
-            raise HTTPException(status_code=422, detail=f"Telegram kanal adı tanınamadı: {url!r} (ör. @kanal ya da https://t.me/s/kanal)")
+            raise HTTPException(status_code=422, detail=f"Telegram kanal adı tanınamadı: {url!r} (örnek: @kanal ya da https://t.me/s/kanal)")
         url = preview
     if not url:
         raise HTTPException(
@@ -340,7 +341,7 @@ def create_scan_schedule(payload: ScanScheduleCreate) -> ScanSchedule:
             status_code=403,
             detail=(
                 f"{hostname or url} izin listesinde değil. Zamanlanmış tarama da elle tarama ile "
-                "aynı güvenlik katmanından geçer (Q22) — önce sunucu adını izin listesine ekle."
+                "aynı güvenlik katmanından geçer (Q22), önce sunucu adını izin listesine ekle."
             ),
         )
 

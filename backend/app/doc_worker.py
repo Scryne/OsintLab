@@ -139,7 +139,7 @@ def process_evidence(evidence_id: str, mode: str = "extract") -> str:
     hits = docint.scan_for_injection(result["text"], result["metadata"])
     if hits:
         logger.warning(
-            "DOCINT (%s): belgede %s talimat-görünümlü ifade bulundu — veri olarak işlendi, "
+            "DOCINT (%s): belgede %s talimat-görünümlü ifade bulundu, veri olarak işlendi, "
             "komut olarak DEĞİL",
             evidence_id[:8],
             len(hits),
@@ -164,7 +164,7 @@ def process_evidence(evidence_id: str, mode: str = "extract") -> str:
         ocr_lang=result.get("lang"),
     )
     logger.info(
-        "DOCINT tamam (%s): %s — %s sayfa, %s karakter",
+        "DOCINT tamam (%s): %s, %s sayfa, %s karakter",
         evidence_id[:8],
         result["status"],
         result["page_count"],
@@ -201,7 +201,7 @@ def _process_image(evidence_id: str, path) -> dict:
     base = {"metadata": {}, "page_count": 1, "pages_done": 1, "lang": lang}
     if ocr and len(ocr["text"]) >= 3:
         return {**base, "status": docint.DONE, "text": ocr["text"], "confidence": ocr["confidence"], "error": None}
-    note = "Görselde okunabilir yazı bulunamadı." if ocr is not None else "OCR kurulu değil — yalnızca görsel analizi yapıldı."
+    note = "Görselde okunabilir yazı bulunamadı." if ocr is not None else "OCR kurulu değil, yalnızca görsel analizi yapıldı."
     return {**base, "status": docint.NO_TEXT_LAYER, "text": "", "confidence": None, "error": note}
 
 

@@ -18,6 +18,7 @@ from app.models import (
     ObservationDismiss,
     ObservationDismissResult,
     ObservationFromEvidence,
+    ObservationPage,
     ObservationPromote,
     ObservationPromoteBatch,
     ObservationPromoteBatchItem,
@@ -29,6 +30,7 @@ from app.monitoring import claim_headline
 from app.recall import entity_recall, event_recall
 from app.recall import why_matters as compute_why_matters
 from app.routers.claims import _claim_about, _gather_confidence_inputs, create_claim_record, get_claim
+from app.textfold import fold
 from app.vault import safe_render_vault
 
 logger = logging.getLogger(__name__)
@@ -211,6 +213,56 @@ def list_observations(
     return [_observation_from_row(row) for row in fetch_all(result)]
 
 
+@router.get("/search", response_model=ObservationPage)
+def search_observations(
+    status: Literal["all", "pending", "claimed", "dismissed"] = "all",
+    q: str = "",
+    ids: str | None = None,
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+) -> ObservationPage:
+    """Gözlemler sayfası: en yeni üstte, sayfa sayfa.
+
+    `GET /observations` bütün metinleri tek seferde döndürür; binlerce kayıtta yanıt megabaytlara
+    çıkıyordu. Burada durumlar önce hafif bir sorguyla ayrılır, tam kayıt yalnız istenen sayfa için
+    okunur. Her gözlem tek bir durumdadır: iddia üretmiş, elenmiş ya da bekliyor."""
+    conn = get_connection()
+    id_list = [i.strip() for i in ids.split(",") if i.strip()] if ids else None
+    words = fold(q).split()
+    rows = fetch_all(
+        conn.execute(
+            f"MATCH (o:Observation) {'WHERE o.id IN $ids ' if id_list else ''}{_PRODUCED}"
+            "RETURN o.id AS id, o.promoted AS promoted, o.dismissed AS dismissed, c.id AS claim_id"
+            f"{', o.raw_content AS text, o.source_url AS url' if words else ''} ORDER BY o.created_at DESC, o.id",
+            {"ids": id_list} if id_list else {},
+        )
+    )
+    counts = {"all": 0, "pending": 0, "claimed": 0, "dismissed": 0}
+    matched: list[str] = []
+    for row in rows:
+        state = "claimed" if row["promoted"] or row["claim_id"] else "dismissed" if row["dismissed"] else "pending"
+        counts["all"] += 1
+        counts[state] += 1
+        if status not in ("all", state):
+            continue
+        if words:
+            hay = fold(f"{row['text']} {row['url'] or ''}")
+            if not all(w in hay for w in words):
+                continue
+        matched.append(row["id"])
+    page = matched[offset : offset + limit]
+    full = {}
+    if page:
+        for row in fetch_all(
+            conn.execute(
+                f"MATCH (o:Observation) WHERE o.id IN $ids {_PRODUCED}{_FROM_EVIDENCE}RETURN {_FIELDS_FULL}",
+                {"ids": page},
+            )
+        ):
+            full[row["id"]] = _observation_from_row(row)
+    return ObservationPage(total=len(matched), counts=counts, items=[full[i] for i in page if i in full])
+
+
 @router.get("/queue", response_model=ObservationQueue)
 def observation_queue(
     limit: int = Query(200, ge=1, le=5000),
@@ -388,7 +440,7 @@ def promote_observations_batch(payload: ObservationPromoteBatch) -> ObservationP
                 ObservationPromoteBatchItem(
                     observation_id=observation_id, status="SKIPPED", headline=head,
                     message=(
-                        "Varlık bağı yok — bağlanmazsa iddia yalıtık kalır (hafıza sorgusu "
+                        "Varlık bağı yok, bağlanmazsa iddia yalıtık kalır (hafıza sorgusu "
                         "bulamaz, kasa notunda görünmez). Kümeye tek bir varlık seç ya da bu "
                         "kaydı tek tek terfi ettir."
                     ),
@@ -441,7 +493,7 @@ def promote_observations_batch(payload: ObservationPromoteBatch) -> ObservationP
                 # Faz 16 ölçümü: 43 claim'in 42'si böyle. Mesaj bunu bir kayıp gibi
                 # anlatmıyor, olması gereken durumu söylüyor.
                 message=None if above else (
-                    f"“{label(STATE_LABELS, claim.knowledge_state)}” olarak girdi (güven %{claim.confidence * 100:.0f}) — tek kaynaklı "
+                    f"“{label(STATE_LABELS, claim.knowledge_state)}” olarak girdi (güven %{claim.confidence * 100:.0f}), tek kaynaklı "
                     "bir iddianın beklenen sonucu; ikinci bağımsız bir kaynak doğrulayınca yükselir."
                 ),
             )
@@ -503,7 +555,7 @@ def promote_observation(observation_id: str, payload: ObservationPromote) -> dic
                 detail=(
                     "Bu gözlemden zaten bir iddia üretilmiş "
                     f"(iddia {already_produced[:8]}…). Güven eşiği geçilmemiş olsa bile "
-                    "iddia grafta duruyor — aynı gözlemden ikinci bir iddia üretilmez."
+                    "iddia grafta duruyor, aynı gözlemden ikinci bir iddia üretilmez."
                 ),
             )
 
