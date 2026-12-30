@@ -36,7 +36,7 @@ ENV_FLAG = "OSINTLAB_QUEUE_AGING"
 
 EXEMPT_CODES = frozenset({"FROM_DOCUMENT", "MANUAL_ENTRY", "MONITORED_ENTITY", "ACTIVE_INVESTIGATION"})
 
-REASON_PREFIX = "Otomatik yaşlanma"
+REASON_PREFIX = triage.AGING_REASON_PREFIX
 
 _last_run: dict = {"at": None, "dismissed": 0, "low": 0, "high": 0}
 

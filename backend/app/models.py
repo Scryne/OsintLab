@@ -560,6 +560,13 @@ class QueueItem(Observation):
     suggested_entity_id: str | None = None
     host: str | None = None
     age_days: int = 0
+    # Aynı haberin kayıtları (app/stories.py): aynı sayfanın sürümleri ve başka yayınların aynı
+    # olayı veren haberleri. Kayıtlar ayrı kalır, ekran tek satırda gösterir.
+    story_id: str = ""
+    story_ids: list[str] = Field(default_factory=list)
+    story_hosts: list[str] = Field(default_factory=list)
+    # Bu sayfanın önceki bir sürümüne verdiğin karar: DISMISSED (eledin) | KEPT (iddia yaptın).
+    prior_decision: str | None = None
 
 
 class QueueHostBucket(BaseModel):
@@ -590,6 +597,9 @@ class QueueStats(BaseModel):
     aging_high_signal_days: int | None = None
     aging_last_run_at: datetime | None = None
     aging_last_dismissed: int = 0
+    # Bekleyen gözlemler kaç ayrı haber ediyor, bugünün kısa listesinde kaç haber var.
+    stories: int = 0
+    shortlist: int = 0
 
 
 class ObservationQueue(BaseModel):

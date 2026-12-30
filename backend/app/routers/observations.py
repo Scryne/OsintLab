@@ -3,6 +3,8 @@ import logging
 import uuid
 from datetime import datetime, timezone
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Query
 
 from app import archive, docint, pivot, triage
@@ -216,14 +218,17 @@ def observation_queue(
     host: str | None = None,
     max_score: float | None = None,
     min_score: float | None = None,
+    view: Literal["all", "stories", "shortlist"] = "all",
 ) -> ObservationQueue:
     """Faz 16 — degerlendirmeyi bekleyen gozlemler, sinyale gore sirali.
 
     Yol sirasi onemli: bu ucun `/observations/{observation_id}`DAN ONCE tanimlanmasi gerekiyor,
-    yoksa FastAPI "queue" kelimesini bir gozlem id'si sanar."""
+    yoksa FastAPI "queue" kelimesini bir gozlem id'si sanar.
+
+    `view`: `all` her gözlem, `stories` haber başına tek satır, `shortlist` bugünün kısa listesi."""
     return triage.build_queue(
         get_connection(), limit=limit, offset=offset, host=host,
-        max_score=max_score, min_score=min_score,
+        max_score=max_score, min_score=min_score, view=view,
     )
 
 

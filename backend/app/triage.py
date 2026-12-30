@@ -29,6 +29,7 @@ import time
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
+from app import stories
 from app.db import data_version, fetch_all, fetch_one, graph_lock
 from app.models import (
     ObservationDismiss,
@@ -44,6 +45,10 @@ from app.scanning import contains_word, load_entity_rows, match_entities_in_text
 from app.textfold import fold
 
 logger = logging.getLogger(__name__)
+
+# Otomatik yaşlanmanın eleme gerekçesi bununla başlar (app/aging.py). Kullanıcının kararından
+# ayırt edilebilmesi için burada: aging bu modülü import ediyor, tersi döngü olurdu.
+AGING_REASON_PREFIX = "Otomatik yaşlanma"
 
 # Sinyal ağırlıkları. Toplam bir olasılık değil, bir SIRALAMA aracı — confidence.py'nin
 # formülüyle karıştırılmamalı: orada bir iddianın ne kadar doğru olduğu hesaplanıyor, burada
@@ -88,6 +93,13 @@ SIGNAL_WEIGHTS = {
     "PENDING_CANDIDATE": 0.15,
     "DISMISSED_CANDIDATE": -0.10,
     "HOST_HISTORY": 0.15,
+    # --- 2026-12-30 denetimi (gerçek kararlar üzerinde ölçüldü, 261 tutulan / 2.222 elle elenen) ---
+    # Ad başlıkta geçiyorsa haber gerçekten onun hakkında: bilinen bir varlığa değen kayıtlardan
+    # tutulanların %77'sinde ad başlıktaydı, elenenlerin %57'sinde.
+    "HEADLINE_ENTITY": 0.10,
+    # Tek negatif istisna. "Google Workspace promo code" bilinen varlığa değdiği için eşiği
+    # geçiyordu; bu kalıba uyan 258 kararın 257'si eleme. Eşiğin altına iner, kuyrukta kalır.
+    "COMMERCIAL_CONTENT": -0.40,
     # --- Faz 30: seçici katmanının kuyruğa girdisi ---
     #
     # KNOWN_SELECTOR, KNOWN_ENTITY ile AYNI ağırlıkta ve aynı anlamda: gözlem, kullanıcının bir
@@ -266,16 +278,27 @@ def _load_context(conn) -> dict:
 
     # Host bazında eleme oranı (Q14 revizyonu, ağırlığın başındaki nota bak).
     host_totals: dict[str, dict] = {}
+    prior_decisions: dict[str | None, str] = {}
     for row in fetch_all(
         conn.execute(
             "MATCH (o:Observation) WHERE o.source_url IS NOT NULL "
             "OPTIONAL MATCH (o)-[:PRODUCED]->(c:Claim) "
-            "RETURN o.source_url AS url, o.dismissed AS dismissed, c.id AS claim_id"
+            "RETURN o.source_url AS url, o.dismissed AS dismissed, o.dismiss_reason AS reason, c.id AS claim_id"
         )
     ):
         host = normalize_host(row["url"])
         if not host:
             continue
+        # Otomatik yaşlanma bir KARAR değildir. Sayıldığında bakılmayan her haber "eledin" diye
+        # yazılıyor, kaynağın puanı kendiliğinden düşüyordu (5.413 otomatik / 2.222 elle eleme) —
+        # tam da bu sinyalin kurmamaya söz verdiği geri besleme döngüsü.
+        if row["dismissed"] and not row["claim_id"] and (row["reason"] or "").startswith(AGING_REASON_PREFIX):
+            continue
+        page = stories.url_key(row["url"])
+        if row["claim_id"]:
+            prior_decisions[page] = "KEPT"
+        elif row["dismissed"]:
+            prior_decisions.setdefault(page, "DISMISSED")
         bucket = host_totals.setdefault(host, {"decided": 0, "dismissed": 0})
         # "Karar verilmiş" = elenmiş YA DA claim üretmiş. Bekleyenler paydaya girmiyor:
         # girseydi taze toplanmış bir feed, henüz bakılmadığı için "az eleniyor" görünürdü —
@@ -336,6 +359,7 @@ def _load_context(conn) -> dict:
         "dismissed_candidate_needles": _needles(dismissed_candidate_names),
         "host_dismiss_rate": host_dismiss_rate,
         "host_totals": host_totals,
+        "prior_decisions": prior_decisions,
     }
 
 
@@ -359,6 +383,15 @@ def score_observation(observation, ctx: dict) -> tuple[float, list[SignalReason]
                 weight=SIGNAL_WEIGHTS["KNOWN_ENTITY"],
             )
         )
+        in_title = match_entities_in_text(ctx["entity_rows"], stories.headline(observation.raw_content))
+        if in_title:
+            reasons.append(
+                SignalReason(
+                    code="HEADLINE_ENTITY",
+                    text="Adı başlıkta geçiyor: " + ", ".join(dict.fromkeys(m["name"] for m in in_title)),
+                    weight=SIGNAL_WEIGHTS["HEADLINE_ENTITY"],
+                )
+            )
         in_investigation = [m for m in matched if m["id"] in ctx["investigated"]]
         if in_investigation:
             reasons.append(
@@ -533,6 +566,27 @@ def score_observation(observation, ctx: dict) -> tuple[float, list[SignalReason]
             )
         )
 
+    if observation.source_url and stories.is_commercial(observation.raw_content):
+        reasons.append(
+            SignalReason(
+                code="COMMERCIAL_CONTENT",
+                text="Başlık bir indirim, alışveriş listesi ya da bülten derlemesi gibi",
+                weight=SIGNAL_WEIGHTS["COMMERCIAL_CONTENT"],
+            )
+        )
+
+    prior = ctx.get("prior_decisions", {}).get(stories.url_key(observation.source_url))
+    if prior:
+        # Ağırlığı 0: değişen metin yeni bir bilgi de taşıyabilir. Kısa liste bunu ayrıca kullanır.
+        reasons.append(
+            SignalReason(
+                code="PREVIOUS_VERSION",
+                text="Bu sayfanın önceki sürümünü " + ("iddiaya dönüştürdün" if prior == "KEPT" else "eledin")
+                + "; metin o günden beri değişmiş",
+                weight=0.0,
+            )
+        )
+
     if observation.injection_hits:
         # Ağırlığı bilerek 0: bu bir sinyal değil, bir UYARI. Puanı yükseltseydi bir prompt
         # injection denemesi kendini kuyruğun tepesine taşıyabilirdi — Q22'nin tam tersi.
@@ -563,6 +617,7 @@ def score_observation(observation, ctx: dict) -> tuple[float, list[SignalReason]
         # Faz 11'in F15/F16 dersi: entity bağı atlanabiliyorsa sonradan onarılabilir olmalı.
         "suggested_entity_id": matched[0]["id"] if matched else None,
         "host": host,
+        "prior_decision": prior,
     }
     return score, reasons, matched, suggestion
 
@@ -637,6 +692,7 @@ def build_queue(
     host: str | None = None,
     max_score: float | None = None,
     min_score: float | None = None,
+    view: str = "all",
 ) -> ObservationQueue:
     """Bekleyen gözlemler, sinyale göre sıralı, kuyruk sağlığıyla birlikte.
 
@@ -647,6 +703,8 @@ def build_queue(
     scored, stats = _scored_queue(conn)
 
     filtered = scored
+    if view == "shortlist":
+        filtered = _shortlist(scored)
     if host:
         wanted = normalize_host(f"//{host}") or host.lower()
         filtered = [i for i in filtered if (i.host or "(adres yok)") in (wanted, host)]
@@ -658,6 +716,10 @@ def build_queue(
         filtered = [i for i in filtered if i.signal_score < max_score]
     if min_score is not None:
         filtered = [i for i in filtered if i.signal_score >= min_score]
+
+    # Filtrelerden SONRA: "bu sitenin haberleri" sorulunca temsilci o sitenin kaydı olmalı.
+    if view == "stories":
+        filtered = stories.representatives(filtered)
 
     # Eşit puanda yeni olan üstte: aynı derecede ilgili iki haberden taze olanı üzerine iş
     # yapılabilir olandır. `sorted` (yerinde değil): liste önbellekle paylaşılıyor.
@@ -687,6 +749,10 @@ def _scored_queue(conn) -> tuple[list[QueueItem], QueueStats]:
     return scored, stats
 
 
+def _shortlist(scored: list[QueueItem]) -> list[QueueItem]:
+    return stories.shortlist(scored, threshold=HIGH_SIGNAL_THRESHOLD)
+
+
 def _score_all(conn) -> tuple[list[QueueItem], QueueStats]:
     ctx = _load_context(conn)
     pending = _pending_observations(conn)
@@ -707,6 +773,17 @@ def _score_all(conn) -> tuple[list[QueueItem], QueueStats]:
                 **suggestion,
             )
         )
+
+    story_of = stories.group(scored)
+    members: dict[str, list[QueueItem]] = {}
+    for item in scored:
+        item.story_id = story_of[item.id]
+        members.setdefault(item.story_id, []).append(item)
+    for group in members.values():
+        ids = [i.id for i in group]
+        hosts = list(dict.fromkeys(i.host for i in group if i.host))
+        for item in group:
+            item.story_ids, item.story_hosts = ids, hosts
 
     # İstatistikler filtreden ÖNCE, kuyruğun tamamı üzerinden.
     counts = _counts(conn)
@@ -736,6 +813,8 @@ def _score_all(conn) -> tuple[list[QueueItem], QueueStats]:
         evaluated=counts["total"] - len(scored) - counts["dismissed"],
         total=counts["total"],
         high_signal=high,
+        stories=len(members),
+        shortlist=len(_shortlist(scored)),
         noise=len(scored) - high,
         oldest_pending_at=oldest,
         oldest_pending_age_days=max(0, (now - oldest).days) if oldest else None,
