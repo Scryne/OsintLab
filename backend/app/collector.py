@@ -9,12 +9,9 @@ Collector güvenlik katmanı — Q22 (kritik güvenlik sorusu).
        metin olarak döner; LLM'e "talimat" değil "güvenilmeyen veri" olarak sunulması
        görevi çağıran katmana (bkz. .claude/skills/osint-brain/) aittir.
 
-DNS rebinding (v1'de bilinçli kabul edilmiş sınırlamaydı, bkz. Roadmap.md Faz 5): hostname her
-redirect hop'unda çözülüp doğrulanıyor; v6'dan beri ayrıca bağlantı kurulduktan sonra soketin
-GERÇEK karşı adresi kontrol ediliyor (`_check_peer`) ve genel değilse yanıt gövdesi okunmadan
-istek bırakılıyor. Kalan pencere: istek satırı ve başlıklar o adrese gitmiş olur (yalnızca GET,
-gövdesiz). Tam çözüm IP'ye pinlemek; aktif modül olmasa bu risk yine v1'deki gibi yalnızca
-kullanıcının allowlist'ine eklediği host'larla sınırlı.
+DNS rebinding: ad her redirect hop'unda çözülüp doğrulanır ve bağlantı doğrulanan adresin
+kendisine kurulur (`app/netresolve.py`), ad ikinci kez sorulmaz. `_check_peer` ikinci kemer:
+bağlanılan soketin gerçek karşı adresi genel değilse yanıt gövdesi okunmadan istek bırakılır.
 """
 import ipaddress
 import json
@@ -29,6 +26,7 @@ import feedparser
 import requests
 from bs4 import BeautifulSoup
 
+from app import netresolve
 from app import robots as robots_rules
 from app.db import DATA_ROOT, atomic_write_text
 
@@ -189,13 +187,12 @@ def _validate_hop(url: str, allowlist: set[str]) -> str:
             f"Reddedildi: {hostname!r} izin listesinde değil — Toplayıcılar sayfasından ekleyebilirsin."
         )
     try:
-        infos = socket.getaddrinfo(hostname, port or (443 if parsed.scheme == "https" else 80))
+        resolved_ips = netresolve.resolve(hostname, port or (443 if parsed.scheme == "https" else 80))
     except socket.gaierror as exc:
         # Ağ arızası bizim reddimiz değil: "izin listesi mi engelledi, ağ mı yok" ayrımı (F25).
         raise CollectorFetchError(f"{hostname} adı çözümlenemedi (DNS) — ağ bağlantını ve adresi kontrol et.") from exc
     except UnicodeError as exc:
         raise CollectorSecurityError(f"Sunucu adı geçerli değil: {hostname!r}") from exc
-    resolved_ips = {info[4][0] for info in infos}
     for ip_str in resolved_ips:
         if not is_safe_ip(ip_str):
             raise CollectorSecurityError(
@@ -210,6 +207,9 @@ def _session() -> requests.Session:
     dış feed'lerden geldiği için ikisi de istenmeyen bir sızıntı/yönlendirme yüzeyi."""
     session = requests.Session()
     session.trust_env = False
+    adapter = netresolve.pinned_adapter(lambda ip: is_safe_ip(ip))
+    session.mount("http://", adapter)
+    session.mount("https://", adapter)
     return session
 
 
@@ -240,7 +240,6 @@ def safe_fetch(
 
     `robots`: varsayılan AÇIK — bir siteyi okuyan yeni bir çağrı kuralı unutamasın. Yalnızca
     belgelenmiş API ve veri seti uçları kapatır (bkz. `app/robots.py`)."""
-    deadline = time.monotonic() + (MAX_FETCH_SECONDS if max_seconds is None else max_seconds)
     request_headers = DEFAULT_HEADERS if headers is None else {**DEFAULT_HEADERS, **headers}
     limit = MAX_BYTES if max_bytes is None else max_bytes
     with _session() as session:
@@ -249,6 +248,9 @@ def safe_fetch(
             _validate_hop(current_url, allowlist)
             if robots:
                 _check_robots(current_url, allowlist)
+            # Süre sınırı sayfanın kendisi için: robots.txt okuması (kendi sınırı var) ve sitenin
+            # istediği bekleme (Crawl-delay) bu bütçeden düşmez, yoksa kurala uymak başarısızlık sayılırdı.
+            deadline = time.monotonic() + (MAX_FETCH_SECONDS if max_seconds is None else max_seconds)
             hostname = urlparse(current_url).hostname or current_url
             try:
                 response = session.get(

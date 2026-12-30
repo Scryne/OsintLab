@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import vault  # noqa: E402
+from app import netresolve, vault  # noqa: E402
 from app.db import DATA_ROOT, get_connection  # noqa: E402
 from app.main import app  # noqa: E402
 
@@ -37,6 +37,12 @@ def background_vault_renderer():
     vault.start_background_renderer()
     yield
     vault.stop_background_renderer()
+
+
+@pytest.fixture(autouse=True)
+def temiz_dns_onbellegi():
+    netresolve.clear_cache()
+    yield
 
 
 @pytest.fixture(scope="session")
