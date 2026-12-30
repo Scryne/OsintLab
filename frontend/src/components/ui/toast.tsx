@@ -1,61 +1,111 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState } from "react";
-import { AlertCircle, CheckCircle2, Info } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { AlertCircle, Check, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type ToastVariant = "default" | "success" | "error";
+type ToastAction = { label: string; onClick: () => void | Promise<void> };
+type Toast = (message: string, variant?: ToastVariant, options?: { action?: ToastAction }) => void;
+
 interface ToastItem {
-  id: string;
+  id: number;
   message: string;
   variant: ToastVariant;
+  action?: ToastAction;
+  count: number;
 }
 
-const ToastContext = createContext<((message: string, variant?: ToastVariant) => void) | null>(null);
+const ToastContext = createContext<Toast | null>(null);
 
-const VARIANT_ICON: Record<ToastVariant, typeof Info> = {
-  default: Info,
-  success: CheckCircle2,
-  error: AlertCircle,
-};
-const VARIANT_COLOR: Record<ToastVariant, string> = {
-  default: "text-text-secondary",
-  success: "text-confidence-supported-text",
-  error: "text-priority-critical-text",
-};
+const ICON = { default: Info, success: Check, error: AlertCircle };
 
-/** Bağımsızlıksız, minimal bir toast sistemi (YAGNI — react-hot-toast gibi bir kütüphaneye
- * bu ölçekte gerek yok, bkz. use-api.ts'nin aynı gerekçeyle React Query'i reddetmesi). */
+/** Bildirimin ekranda kalma süresi. Hata kendiliğinden kapanmaz: okunmadan kaybolan hata, hiç
+ * gösterilmemiş hatadır. Geri alma sunan bildirim karar vermeye yetecek kadar durur. */
+function lifetime(item: ToastItem): number | null {
+  if (item.variant === "error") return null;
+  return item.action ? 10_000 : Math.max(4_000, item.message.length * 70);
+}
+
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const nextId = useRef(1);
 
-  const toast = useCallback((message: string, variant: ToastVariant = "default") => {
-    const id = Math.random().toString(36).slice(2);
-    setToasts((prev) => [...prev, { id, message, variant }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3200);
+  const dismiss = useCallback((id: number) => setToasts((prev) => prev.filter((t) => t.id !== id)), []);
+
+  const toast = useCallback<Toast>((message, variant = "default", options) => {
+    const id = nextId.current++;
+    setToasts((prev) => {
+      // Aynı hata art arda gelirse yığılmaz, sayacı artar.
+      const last = prev.at(-1);
+      if (last && last.message === message && last.variant === variant && !options?.action) {
+        return [...prev.slice(0, -1), { ...last, id, count: last.count + 1 }];
+      }
+      return [...prev.slice(-3), { id, message, variant, action: options?.action, count: 1 }];
+    });
   }, []);
 
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-100 flex w-full max-w-sm flex-col gap-2">
-        {toasts.map((t) => {
-          const Icon = VARIANT_ICON[t.variant];
-          return (
-            <div
-              key={t.id}
-              role="status"
-              className="glass-panel glass-ring pointer-events-auto flex items-center gap-2.5 rounded-lg px-3.5 py-3 text-sm text-foreground shadow-2xl animate-in fade-in slide-in-from-bottom-2"
-            >
-              <Icon aria-hidden className={cn("h-4 w-4 shrink-0", VARIANT_COLOR[t.variant])} />
-              <span className="min-w-0">{t.message}</span>
-            </div>
-          );
-        })}
+      <div className="pointer-events-none fixed inset-x-4 bottom-4 z-100 flex flex-col items-end gap-2 sm:left-auto sm:w-96">
+        {toasts.map((t) => (
+          <ToastRow key={t.id} item={t} onDismiss={dismiss} />
+        ))}
       </div>
     </ToastContext.Provider>
+  );
+}
+
+function ToastRow({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number) => void }) {
+  const [held, setHeld] = useState(false);
+  const Icon = ICON[item.variant];
+
+  useEffect(() => {
+    const ms = lifetime(item);
+    if (ms === null || held) return;
+    const t = setTimeout(() => onDismiss(item.id), ms);
+    return () => clearTimeout(t);
+  }, [item, held, onDismiss]);
+
+  return (
+    <div
+      role={item.variant === "error" ? "alert" : "status"}
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+      className="pointer-events-auto flex w-full items-start gap-2.5 rounded-2xl border border-line-strong/60 bg-popover py-2.5 pr-2 pl-3 text-sm shadow-xl shadow-black/50 animate-in fade-in slide-in-from-bottom-2"
+    >
+      <Icon
+        aria-hidden
+        className={cn("mt-0.5 size-4 shrink-0", item.variant === "error" ? "text-priority-critical-text" : "text-text-secondary")}
+      />
+      <span className="min-w-0 flex-1 break-words">
+        {item.message}
+        {item.count > 1 && <span className="ml-1.5 text-text-tertiary tabular-nums">×{item.count}</span>}
+      </span>
+      {item.action && (
+        <button
+          type="button"
+          className="link shrink-0 px-1 font-medium"
+          onClick={() => {
+            onDismiss(item.id);
+            void item.action?.onClick();
+          }}
+        >
+          {item.action.label}
+        </button>
+      )}
+      <button
+        type="button"
+        aria-label="Bildirimi kapat"
+        onClick={() => onDismiss(item.id)}
+        className="-my-0.5 flex size-6 shrink-0 items-center justify-center rounded-sm text-text-tertiary hover:text-foreground"
+      >
+        <X aria-hidden className="size-3.5" />
+      </button>
+    </div>
   );
 }
 

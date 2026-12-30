@@ -1,297 +1,368 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Check, Eye, Flag, Star, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { errText, firstLine, fmtDateTime, fmtInt, fmtRelative } from "@/lib/format";
+import { statusLabel } from "@/lib/labels";
 import { selectorHref } from "@/lib/types-pivot";
 import { useApi } from "@/lib/use-api";
-import type { InboxItem, InboxStatus } from "@/lib/types";
+import type { InboxItem, InboxStatus, Priority } from "@/lib/types";
+import { PageHeader } from "@/components/desk/page";
+import { DetailPane, ListRow, Workbench, useListKeys } from "@/components/desk/workbench";
+import { PRIORITY_COLOR_VAR, PRIORITY_LABEL_TR, PRIORITY_ORDER, PriorityBadge } from "@/components/provenance/priority";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { ErrorState, EmptyState } from "@/components/ui/state";
-import { SkeletonRows } from "@/components/ui/skeleton";
-import { PriorityBadge, PRIORITY_ORDER, PRIORITY_LABEL_TR } from "@/components/provenance/priority";
+import { Kbd } from "@/components/ui/kbd";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state";
+import { TabCount, Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
-import { cn } from "@/lib/utils";
-import { statusLabel } from "@/lib/labels";
 
-const TARGET_HREF: Record<string, (id: string) => string> = {
-  Entity: (id) => `/entities/${id}`,
-  Event: (id) => `/events/${id}`,
-  Investigation: (id) => `/investigations/${id}`,
-  // Faz 12'de liste sayfasına bağlanıyordu (detay sayfası yoktu); Faz 13'te düzeltildi.
-  Source: (id) => `/sources/${id}`,
-  // Faz 36: izlenen altyapı (alan adı, IP, CVE, cüzdan).
-  Selector: (id) => selectorHref(id),
+const TARGET: Record<string, { href: (id: string) => string; label: string }> = {
+  Entity: { href: (id) => `/entities/${id}`, label: "Varlığa git" },
+  Event: { href: (id) => `/events/${id}`, label: "Olaya git" },
+  Investigation: { href: (id) => `/investigations/${id}`, label: "Soruşturmaya git" },
+  Source: { href: (id) => `/sources/${id}`, label: "Kaynağa git" },
+  Selector: { href: selectorHref, label: "Seçiciye git" },
 };
 
-/** Faz 12 — NEW_OBSERVATION öğesinin detayı: hangi başlıklar geldi, bildiğimiz hangi
- * entity'lerden bahsediyor. Bunlar olmadan bildirim "3 yeni içerik" deyip kullanıcıyı
- * Gözlemler sayfasında arama yapmaya zorlardı; öncelik gerekçesi de görünmezdi. */
-function ScanDetail({ detail }: { detail: Record<string, unknown> }) {
-  const headlines = Array.isArray(detail.headlines) ? (detail.headlines as string[]) : [];
-  const matched = Array.isArray(detail.matched_entities)
-    ? (detail.matched_entities as { id: string; name: string }[])
-    : [];
-  const total = Array.isArray(detail.observation_ids) ? detail.observation_ids.length : 0;
-  if (headlines.length === 0) return null;
-
-  return (
-    <div className="mt-2 flex flex-col gap-1.5">
-      <ul className="flex flex-col gap-0.5 text-xs text-text-secondary">
-        {headlines.map((h, i) => (
-          <li key={i} className="truncate">
-            · {h}
-          </li>
-        ))}
-        {total > headlines.length && (
-          <li className="text-text-tertiary">· ve {total - headlines.length} tane daha</li>
-        )}
-      </ul>
-      {/* F58: bildirim "17 yeni içerik" diyordu ama o gözleme gitmenin yolu yoktu —
-          observation_ids zaten detayda duruyordu, eksik olan yalnızca bu bağdı. */}
-      {total > 0 && (
-        <Link
-          href={`/observations?ids=${(detail.observation_ids as string[]).join(",")}`}
-          className="w-fit text-xs text-text-secondary underline decoration-white/20 underline-offset-2 hover:text-foreground hover:decoration-white/50"
-        >
-          {total} gözlemin tümünü aç →
-        </Link>
-      )}
-      {matched.length > 0 && (
-        <p className="text-[11px] text-text-tertiary">
-          Bildiğimiz varlıklar:{" "}
-          {matched.map((m, i) => (
-            <span key={m.id}>
-              {i > 0 && ", "}
-              <Link
-                href={`/entities/${m.id}`}
-                className="text-text-secondary underline decoration-white/20 underline-offset-2 hover:text-foreground"
-              >
-                {m.name}
-              </Link>
-            </span>
-          ))}
-        </p>
-      )}
-    </div>
-  );
-}
-
-// Q14 — Ignore/Confirm/Reject/Investigate/Follow. Loglanır, v1'de algoritmayı otomatik
-// etkilemez (bkz. app/monitoring.py).
-const ACTIONS: { status: InboxStatus; label: string; icon: typeof Check }[] = [
-  { status: "CONFIRMED", label: "Onayla", icon: Check },
-  { status: "REJECTED", label: "Reddet", icon: X },
-  { status: "INVESTIGATING", label: "Araştır", icon: Eye },
-  { status: "FOLLOWED", label: "Takip et", icon: Star },
-  { status: "IGNORED", label: "Yoksay", icon: Flag },
+/** Q14: karar kaydedilir, puanlamayı kendiliğinden değiştirmez. */
+const ACTIONS: { status: InboxStatus; label: string; key: string; hint: string }[] = [
+  { status: "CONFIRMED", label: "Onayla", key: "o", hint: "Bildirim doğru, gereği yapıldı" },
+  { status: "INVESTIGATING", label: "Araştır", key: "a", hint: "Bu bildirimden bir soruşturma açar" },
+  { status: "FOLLOWED", label: "Takip et", key: "t", hint: "Açık kalsın, dönüp bakacağım" },
+  { status: "REJECTED", label: "Reddet", key: "r", hint: "Bildirim yanlış" },
+  { status: "IGNORED", label: "Yoksay", key: "y", hint: "Doğru ama önemsiz" },
 ];
 
-/** Zamanlanmış tarama (Faz 12) en sık 3 saatte bir çalışıyor; 30 sn'lik yoklama "arkada bir
- * şey düştüyse görürüm" için fazlasıyla yeterli, üstelik sekme görünmezken duruyor. */
-const INBOX_POLL_MS = 30_000;
+type View = "new" | "all";
 
 export default function InboxPage() {
-  const [minPriority, setMinPriority] = useState<string>("INFO");
-  const { data: items, error, loading, reload, updatedAt } = useApi(
-    () => api.inbox.list({ min_priority: minPriority }),
-    [minPriority],
-    { pollMs: INBOX_POLL_MS }
-  );
-
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-[2rem] font-semibold tracking-tight text-balance text-foreground">Gelen Kutusu</h1>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-secondary">
-            Daha çok sinyal, daha az gürültü.
-            {/* Sayfanın canlı olduğunu SÖYLEMEK gerekiyor: sessizce tazelenen bir liste ile
-                donmuş bir liste ekranda birbirinin aynı görünür — kullanıcı yine elle
-                yenilemeye devam ederdi. */}
-            <LiveIndicator updatedAt={updatedAt} />
-          </p>
-        </div>
-        <Select
-          value={minPriority}
-          items={Object.fromEntries(PRIORITY_ORDER.map((p) => [p, `${PRIORITY_LABEL_TR[p]}+`]))}
-          onValueChange={(value) => value && setMinPriority(value)}
-        >
-          <SelectTrigger className="w-40" aria-label="En düşük öncelik">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {PRIORITY_ORDER.map((p) => (
-              <SelectItem key={p} value={p}>
-                {PRIORITY_LABEL_TR[p]}+
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {loading && <SkeletonRows count={4} />}
-      {error && <ErrorState error={error} onRetry={reload} />}
-      {!loading && !error && items?.length === 0 && (
-        <EmptyState
-            title="Gelen Kutusu boş"
-            description="Bu eşiğin üzerinde bekleyen bir şey yok. İzlenen bir kaynakta değişiklik olduğunda bildirim buraya düşer."
-          />
-      )}
-
-      <div className="flex flex-col gap-2">
-        {items?.map((item) => (
-          <InboxRow key={item.id} item={item} onChanged={reload} />
-        ))}
-      </div>
-    </div>
+    <Suspense>
+      <Inbox />
+    </Suspense>
   );
 }
 
-function LiveIndicator({ updatedAt }: { updatedAt: Date | null }) {
-  // Saniye sayacı kendi başına ilerlemeli; veri değişmese de "kaç sn önce" tazelenmeli.
-  //
-  // Önceden `Date.now()` render sırasında çağrılıyordu ve boş bir state sayaç turu
-  // zorluyordu. Şimdi geçen süre doğrudan state'te tutuluyor: saf olmayan çağrı
-  // effect'in içinde, render sadece hazır değeri okuyor. Aralık dolmadan da doğru
-  // görünsün diye `updatedAt` değiştiğinde hemen bir kez hesaplanıyor.
-  const [secs, setSecs] = useState(0);
-  useEffect(() => {
-    if (!updatedAt) return;
-    const hesapla = () => setSecs(Math.max(0, Math.round((Date.now() - updatedAt.getTime()) / 1000)));
-    hesapla();
-    const t = window.setInterval(hesapla, 10_000);
-    return () => window.clearInterval(t);
-  }, [updatedAt]);
-
-  if (!updatedAt) return null;
-  const label = secs < 60 ? `${secs} sn önce` : `${Math.round(secs / 60)} dk önce`;
-  return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-text-tertiary">
-      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-priority-low/80" />
-      canlı · {label} güncellendi
-    </span>
-  );
-}
-
-function InboxRow({ item, onChanged }: { item: InboxItem; onChanged: () => void }) {
+function Inbox() {
   const toast = useToast();
   const router = useRouter();
+  const wanted = useSearchParams().get("id");
+  const [view, setView] = useState<View>("new");
+  const [currentId, setCurrentId] = useState<string | null>(wanted);
+  const [opened, setOpened] = useState(Boolean(wanted));
   const [busy, setBusy] = useState(false);
-  const href = TARGET_HREF[item.target_type]?.(item.target_id);
-  const acted = item.status !== "NEW";
 
-  async function act(status: InboxStatus) {
+  // Eşik sunucuda saklanır: menüdeki sayaç da aynı eşiği kullanır.
+  const settings = useApi(() => api.inbox.getSettings(), []);
+  const [chosen, setChosen] = useState<Priority | null>(null);
+  const minPriority = chosen ?? (settings.data?.min_priority as Priority | undefined) ?? "INFO";
+  const { data, error, loading, reload, updatedAt } = useApi(() => api.inbox.list({ min_priority: minPriority }), [minPriority], { pollMs: 30_000 });
+
+  const fresh = (data ?? []).filter((i) => i.status === "NEW");
+  // Karar verilen kayıt, seçili kaldığı sürece "Yeni" listesinde durur: elinin altından kaymasın.
+  const items = view === "new" ? (data ?? []).filter((i) => i.status === "NEW" || i.id === currentId) : (data ?? []);
+  const found = items.findIndex((i) => i.id === currentId);
+  const index = found >= 0 ? found : 0;
+  const current = items[index] ?? null;
+
+  async function changeThreshold(p: Priority) {
+    setChosen(p);
+    try {
+      await api.inbox.updateSettings(p);
+    } catch (err) {
+      toast(errText(err, "Eşik kaydedilemedi."), "error");
+    }
+  }
+
+  async function setStatus(item: InboxItem, status: InboxStatus) {
+    const before = item.status;
     setBusy(true);
     try {
       await api.inbox.updateStatus(item.id, status);
-      onChanged();
+      const next = items.slice(index + 1).find((i) => i.status === "NEW") ?? items.find((i) => i.status === "NEW" && i.id !== item.id);
+      if (view === "new" && next) setCurrentId(next.id);
+      toast(`${statusLabel("inbox", status)}: ${firstLine(item.title, 60)}`, "success", {
+        action: {
+          label: "Geri al",
+          onClick: async () => {
+            try {
+              await api.inbox.updateStatus(item.id, before);
+              setCurrentId(item.id);
+              reload();
+            } catch (err) {
+              toast(errText(err, "Karar geri alınamadı."), "error");
+            }
+          },
+        },
+      });
+      reload();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Durum güncellenemedi", "error");
+      toast(errText(err, "Durum güncellenemedi."), "error");
     } finally {
       setBusy(false);
     }
   }
 
-  /** Faz 23: "Araştır" ARTIK gerçekten bir investigation açıyor.
-   *
-   * Ölçüm (2026-09-08): Investigation katmanında 0 aktif kayıt vardı ve sebebi bulundu —
-   * bu düğme yalnızca öğeye "INVESTIGATING" statüsünü YAZIYOR, hiçbir şey yaratmıyordu.
-   * Inbox'tan araştırmaya giden yol yoktu; iki katmanın da ölü olmasının aynı sebebi bu.
-   * Artık öğenin hedefi (entity/event) yeni investigation'ın kapsamına ekleniyor —
-   * araştırma boş bir kabuk olarak değil, sorusuyla ve konusuyla başlıyor. */
-  async function investigate() {
+  /** Bildirimden soruşturma açar, hedefini kapsama ekler ve oraya götürür. Açıldıktan sonraki bir
+   * adım düşerse yine de soruşturmaya gidilir; yeniden denemek ikinci bir kayıt açardı. */
+  async function investigate(item: InboxItem) {
     setBusy(true);
-    // Araştırma yaratıldıktan SONRA bir adım patlarsa kullanıcı yine de ona götürülür:
-    // eskiden kayıt sahipsiz kalıyor ve her yeniden deneme ikinci bir araştırma açıyordu.
     let createdId: string | null = null;
     try {
       const investigation = await api.investigations.create({
-        title: item.title.split("\n")[0].slice(0, 120),
+        title: firstLine(item.title, 120),
         research_question: `Bu bildirim ne anlama geliyor? (${statusLabel("inboxItem", item.item_type)})`,
       });
       createdId = investigation.id;
-      if (item.target_type === "Entity") {
-        await api.investigations.addEntity(investigation.id, item.target_id);
-      } else if (item.target_type === "Event") {
-        await api.investigations.addEvent(investigation.id, item.target_id);
-      }
+      if (item.target_type === "Entity") await api.investigations.addEntity(investigation.id, item.target_id);
+      else if (item.target_type === "Event") await api.investigations.addEvent(investigation.id, item.target_id);
       await api.inbox.updateStatus(item.id, "INVESTIGATING");
-      toast(`Araştırma açıldı: ${investigation.title}`, "success");
-      onChanged();
+      toast(`Soruşturma açıldı: ${investigation.title}`, "success");
       router.push(`/investigations/${investigation.id}`);
     } catch (err) {
-      const reason = err instanceof Error ? err.message : "bilinmeyen hata";
+      const why = errText(err, "bilinmeyen hata");
       if (createdId) {
-        toast(`Araştırma açıldı ama kurulumu tamamlanamadı (${reason}) — kapsamı oradan ekleyebilirsin.`, "error");
+        toast(`Soruşturma açıldı ama kapsamı eklenemedi (${why}). Kapsamı sayfasından ekleyebilirsin.`, "error");
         router.push(`/investigations/${createdId}`);
       } else {
-        toast(`Araştırma açılamadı: ${reason}`, "error");
+        toast(`Soruşturma açılamadı: ${why}`, "error");
       }
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <PriorityBadge priority={item.priority} />
-            <span className="text-[11px] uppercase tracking-wide text-text-tertiary">{statusLabel("inboxItem", item.item_type)}</span>
-          </div>
-          <p className="mt-1 text-sm text-foreground">{item.title}</p>
-          {item.item_type === "NEW_OBSERVATION" && <ScanDetail detail={item.detail} />}
-          {(item.item_type === "SELECTOR_CHANGE" || item.item_type === "SELECTOR_ALERT") && <SelectorChangeDetail detail={item.detail} />}
-          <div className="mt-1 flex items-center gap-2 text-[11px] text-text-tertiary">
-            <span className="font-mono">{new Date(item.created_at).toLocaleString("tr-TR")}</span>
-            {href && (
-              <Link href={href} className="text-text-secondary underline decoration-white/20 underline-offset-2 hover:text-foreground hover:decoration-white/50">
-                hedefe git →
-              </Link>
-            )}
-          </div>
-        </div>
-        {acted && <Badge variant="outline">{statusLabel("inbox", item.status)}</Badge>}
-      </div>
+  const act = (item: InboxItem, status: InboxStatus) => (status === "INVESTIGATING" ? investigate(item) : setStatus(item, status));
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {ACTIONS.map(({ status, label, icon: Icon }) => (
-          <Button
-            key={status}
-            size="sm"
-            variant={item.status === status ? "secondary" : "outline"}
-            disabled={busy}
-            onClick={() => (status === "INVESTIGATING" ? investigate() : act(status))}
-            className={cn("h-7 px-2 text-xs")}
+  useListKeys({
+    count: items.length,
+    index,
+    setIndex: (i) => setCurrentId(items[i].id),
+    keys: Object.fromEntries(ACTIONS.map((a) => [a.key, () => current && !busy && act(current, a.status)])),
+  });
+
+  const top = PRIORITY_ORDER.map((p) => ({ p, n: fresh.filter((i) => i.priority === p).length })).filter((x) => x.n);
+
+  return (
+    <Workbench
+      listLabel="Bildirimler"
+      detailTitle={current ? firstLine(current.title, 80) : "Bildirim"}
+      open={opened && !!current}
+      onClose={() => setOpened(false)}
+      header={
+        <PageHeader
+          title={!data ? "Gelen Kutusu" : fresh.length ? `${fmtInt(fresh.length)} yeni bildirim` : "Yeni bildirim yok"}
+          lead={
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {top.map(({ p, n }) => (
+                <span key={p} className="inline-flex items-center gap-1.5 tabular-nums">
+                  <span aria-hidden className="size-2" style={{ backgroundColor: PRIORITY_COLOR_VAR[p] }} />
+                  {n} {PRIORITY_LABEL_TR[p].toLocaleLowerCase("tr")}
+                </span>
+              ))}
+              <LiveIndicator updatedAt={updatedAt} />
+            </span>
+          }
+          actions={
+            <Select
+              value={minPriority}
+              items={Object.fromEntries(PRIORITY_ORDER.map((p) => [p, thresholdLabel(p)]))}
+              onValueChange={(v) => v && changeThreshold(v as Priority)}
+            >
+              <SelectTrigger aria-label="Gösterilecek en düşük öncelik">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PRIORITY_ORDER.map((p) => (
+                  <SelectItem key={p} value={p}>
+                    {thresholdLabel(p)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
+        />
+      }
+      toolbar={
+        <Tabs value={view} onValueChange={(v) => v && setView(v as View)}>
+          <TabsList className="border-b-0 px-4 md:pl-8" aria-label="Bildirim görünümü">
+            <TabsTrigger value="new">
+              Yeni <TabCount value={fresh.length} />
+            </TabsTrigger>
+            <TabsTrigger value="all">
+              Tümü <TabCount value={data?.length} />
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      }
+      list={
+        <>
+          {loading && !data && <SkeletonRows count={8} className="px-4 md:pl-8" />}
+          {error && (
+            <div className="p-4 md:pl-8">
+              <ErrorState error={error} onRetry={reload} />
+            </div>
+          )}
+          {data && items.length === 0 && (
+            <div className="px-4 md:pl-8">
+              <EmptyState
+                title={view === "new" ? "Yeni bildirim yok" : "Gelen Kutusu boş"}
+                description="İzlediğin bir varlık, kaynak ya da seçicide değişiklik olduğunda buraya düşer."
+              />
+            </div>
+          )}
+          <ol>
+            {items.map((item, i) => (
+              <ListRow
+                key={item.id}
+                id={`bildirim-${item.id}`}
+                active={i === index}
+                label={`${PRIORITY_LABEL_TR[item.priority]}: ${firstLine(item.title)}`}
+                onOpen={() => {
+                  setCurrentId(item.id);
+                  setOpened(true);
+                }}
+                lead={<span aria-hidden className="mt-1.5 block size-2" style={{ backgroundColor: PRIORITY_COLOR_VAR[item.priority], opacity: item.status === "NEW" ? 1 : 0.45 }} />}
+              >
+                <span className={`line-clamp-2 leading-snug break-words ${item.status === "NEW" ? "" : "text-text-secondary"}`}>{firstLine(item.title)}</span>
+                <span className="mt-1 flex flex-wrap gap-x-2.5 text-[0.8125rem] text-text-tertiary">
+                  <span>{statusLabel("inboxItem", item.item_type)}</span>
+                  <span>{fmtRelative(item.created_at)}</span>
+                  {item.status !== "NEW" && <span className="text-text-secondary">{statusLabel("inbox", item.status)}</span>}
+                </span>
+              </ListRow>
+            ))}
+          </ol>
+        </>
+      }
+      detail={
+        current ? (
+          <DetailPane
+            key={current.id}
+            actions={ACTIONS.map((a, i) => (
+              <Button
+                key={a.status}
+                title={a.hint}
+                variant={current.status === a.status ? "secondary" : i === 0 && current.status === "NEW" ? "default" : "outline"}
+                aria-pressed={current.status === a.status}
+                disabled={busy}
+                onClick={() => act(current, a.status)}
+              >
+                {a.label} <Kbd>{a.key.toLocaleUpperCase("tr")}</Kbd>
+              </Button>
+            ))}
           >
-            <Icon className="h-3.5 w-3.5" />
-            {label}
-          </Button>
-        ))}
-      </div>
-    </div>
+            <InboxDetail item={current} />
+          </DetailPane>
+        ) : (
+          <p className="px-8 py-10 text-text-secondary">{loading ? "Yükleniyor…" : "Gösterilecek bildirim yok."}</p>
+        )
+      }
+    />
   );
 }
 
+const thresholdLabel = (p: Priority) => (p === "CRITICAL" ? "Yalnız kritik" : p === "INFO" ? "Bütün öncelikler" : `${PRIORITY_LABEL_TR[p]} ve üstü`);
 
-/** Faz 36 — izlenen bir seçicideki değişikliğin ayrıntısı: hangi modül, ne değişti. */
-function SelectorChangeDetail({ detail }: { detail: Record<string, unknown> }) {
-  const changes = (detail.changes as { code: string; text: string }[] | undefined) ?? [];
-  if (!changes.length) return null;
+function LiveIndicator({ updatedAt }: { updatedAt: Date | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 5_000);
+    return () => window.clearInterval(t);
+  }, []);
+  if (!updatedAt) return null;
+  return <span className="text-[0.8125rem] text-text-tertiary tabular-nums">Güncellendi: {fmtRelative(updatedAt, Math.max(now, updatedAt.getTime()))}</span>;
+}
+
+function InboxDetail({ item }: { item: InboxItem }) {
+  const target = TARGET[item.target_type];
+  const d = item.detail;
+  const headlines = Array.isArray(d.headlines) ? (d.headlines as string[]) : [];
+  const ids = Array.isArray(d.observation_ids) ? (d.observation_ids as string[]) : [];
+  const matched = Array.isArray(d.matched_entities) ? (d.matched_entities as { id: string; name: string }[]) : [];
+  const changes = Array.isArray(d.changes) ? (d.changes as { code: string; text: string }[]) : [];
+  const failure = typeof d.error === "string" ? d.error : null;
+
   return (
-    <ul className="mt-1.5 flex flex-col gap-0.5 text-xs text-text-secondary">
-      <li className="text-text-tertiary">{String(detail.module_label ?? detail.module ?? "")}</li>
-      {changes.map((c) => (
-        <li key={c.code + c.text} className="font-mono">
-          {c.text}
-        </li>
-      ))}
-    </ul>
+    <>
+      <div className="max-lg:pr-10">
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-text-secondary">
+          <PriorityBadge priority={item.priority} />
+          {statusLabel("inboxItem", item.item_type)}
+          <span className="text-text-tertiary">{fmtDateTime(item.created_at)}</span>
+        </p>
+        <h2 className="mt-3 font-display text-xl leading-snug font-medium text-pretty break-words">{item.title}</h2>
+        <p className="mt-3 flex flex-wrap gap-x-5 text-text-secondary">
+          {target && (
+            <Link href={target.href(item.target_id)} className="link">
+              {target.label}
+            </Link>
+          )}
+          {item.status !== "NEW" && (
+            <span>
+              {statusLabel("inbox", item.status)}
+              {item.actioned_at && `, ${fmtRelative(item.actioned_at)}`}
+            </span>
+          )}
+        </p>
+      </div>
+
+      {failure && (
+        <section>
+          <h3 className="section-title mb-2">Neden başarısız oldu</h3>
+          <p className="leading-relaxed text-pretty text-text-secondary">{failure}</p>
+          {typeof d.url === "string" && <p className="mt-2 font-mono text-xs break-all text-text-tertiary">{d.url}</p>}
+        </section>
+      )}
+
+      {matched.length > 0 && (
+        <section>
+          <h3 className="section-title mb-2">Adı geçen varlıklar</h3>
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            {matched.map((m) => (
+              <Link key={m.id} href={`/entities/${m.id}`} className="link">
+                {m.name}
+              </Link>
+            ))}
+          </p>
+        </section>
+      )}
+
+      {headlines.length > 0 && (
+        <section>
+          <h3 className="section-title mb-1">Gelen başlıklar</h3>
+          <ul className="divide-y divide-line">
+            {headlines.map((h, i) => (
+              <li key={i} className="py-2 leading-snug text-pretty text-text-secondary">
+                {h}
+              </li>
+            ))}
+          </ul>
+          {ids.length > 0 && (
+            <Link href={`/observations?ids=${ids.join(",")}`} className="link mt-2 inline-block text-text-secondary">
+              {ids.length === 1 ? "Gözlemi aç" : `${ids.length} gözlemin tümünü aç`}
+            </Link>
+          )}
+        </section>
+      )}
+
+      {changes.length > 0 && (
+        <section>
+          <h3 className="section-title mb-1">Ne değişti</h3>
+          {Boolean(d.module_label ?? d.module) && <p className="text-[0.8125rem] text-text-tertiary">{String(d.module_label ?? d.module)}</p>}
+          <ul className="divide-y divide-line">
+            {changes.map((c) => (
+              <li key={c.code + c.text} className="py-2 font-mono text-xs leading-relaxed break-words">
+                {c.text}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }

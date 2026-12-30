@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2, SearchX } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 
@@ -22,8 +22,7 @@ export function LoadingState({ label = "Yükleniyor…" }: { label?: string }) {
  *
  * `title` verilmezse mesajın şeklinden çıkarılır. Suçu kullanıcıya yüklemez. */
 function explain(message: string, status?: number): { title: string; hint?: string } {
-  const m = message.toLowerCase();
-  if (m.includes("failed to fetch") || m.includes("networkerror") || m.includes("load failed")) {
+  if (status === 0) {
     return {
       title: "Sunucuya ulaşılamadı",
       hint: "Backend çalışmıyor olabilir. start.ps1 ile başlatıp tekrar dene.",
@@ -56,7 +55,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-2 rounded-lg border border-priority-critical/30 bg-priority-critical/5 p-4 text-sm"
+      className="flex max-w-2xl flex-col items-start gap-2 border-l-2 border-priority-critical py-1 pl-4 text-sm"
     >
       <div className="flex items-center gap-2 text-priority-critical-text">
         <AlertTriangle aria-hidden className="h-4 w-4" />
@@ -64,7 +63,7 @@ export function ErrorState({
       </div>
       {guess.hint && <p className="text-pretty text-text-secondary">{guess.hint}</p>}
       {/* Ham mesaj atılmıyor — teşhis için gerekiyor, ama artık ikincil. */}
-      <p className="font-mono text-xs text-text-tertiary">{message}</p>
+      {message && message !== guess.title && <p className="font-mono text-xs break-words text-text-tertiary">{message}</p>}
       {onRetry && (
         <Button size="sm" variant="outline" onClick={onRetry}>
           Tekrar dene
@@ -88,13 +87,10 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-start gap-1.5 rounded-lg border border-border bg-surface p-6 text-sm">
-      <div className="flex items-center gap-2 text-text-secondary">
-        <SearchX aria-hidden className="h-4 w-4" />
-        <span className="font-medium text-balance text-foreground">{title}</span>
-      </div>
-      {description && <p className="text-pretty text-text-tertiary">{description}</p>}
-      {action && <div className="mt-2">{action}</div>}
+    <div className="flex max-w-xl flex-col items-start gap-1.5 py-8 text-sm">
+      <p className="section-title text-balance">{title}</p>
+      {description && <p className="text-pretty text-text-secondary">{description}</p>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }

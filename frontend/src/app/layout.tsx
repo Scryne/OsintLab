@@ -1,33 +1,33 @@
-import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import { ToastProvider } from "@/components/ui/toast";
 
-const inter = Inter({
-  variable: "--font-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const sans = IBM_Plex_Sans({ variable: "--font-plex-sans", subsets: ["latin", "latin-ext"] });
+const condensed = IBM_Plex_Sans_Condensed({
+  variable: "--font-plex-condensed",
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600"],
 });
-
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-mono",
-  subsets: ["latin"],
+const mono = IBM_Plex_Mono({
+  variable: "--font-plex-mono",
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500"],
 });
 
 export const metadata: Metadata = {
   title: "OsintLab",
-  description: "Kişisel istihbarat çalışma istasyonu — OSINT Beyni",
+  description: "Tek analistlik, yerelde çalışan istihbarat masası.",
+  robots: { index: false, follow: false },
 };
+
+export const viewport: Viewport = { themeColor: "#0f1113", colorScheme: "dark" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="tr"
-      className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
+    <html lang="tr" className={`${sans.variable} ${condensed.variable} ${mono.variable} antialiased`}>
+      <body>
         <ToastProvider>
           <AppShell>{children}</AppShell>
         </ToastProvider>

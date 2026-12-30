@@ -5,35 +5,20 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
-/** Geri dönüşü UI'da olmayan aksiyonlar için (entity relation kaldırma, SAME_AS confirm)
- * hafif bir "emin misin?" adımı — native `confirm()` yerine uygulamanın kendi diliyle,
- * modal açmadan.
+/** Geri dönüşü arayüzde olmayan eylemler için iki adımlı düğme.
  *
- * 2026-09-06 erişilebilirlik onarımı, üç değişiklik:
- * 1. **3 saniyelik otomatik geri alma kaldırıldı** (WCAG 2.2.1 Timing Adjustable). Yıkıcı
- *    bir onayı 3 saniyeye sığdırmak, yavaş okuyan veya motor güçlüğü olan bir kullanıcı
- *    için kararı fiilen imkânsız kılıyordu. Yerine Escape ve dışarı tıklama geldi —
- *    ikisi de kullanıcının kendi hızında.
- * 2. **Odak korunuyor.** Armed olunca tetikleyici buton DOM'dan kalkıyor ve odak `body`'ye
- *    düşüyordu; klavye kullanıcısı sayfanın başına dönüyordu. Artık odak onay butonuna
- *    taşınıyor, vazgeçilince tetikleyiciye geri dönüyor.
- * 3. **Değişim duyuruluyor.** Butonun üç butona dönüşmesi ekran okuyucuya hiç
- *    bildirilmiyordu; `role="alert"` bunu sesli kılıyor.
- *
- * `confirmAction` metni zorunlu değil ama önerilir: onay düğmesi eylemi tekrar etmeli
- * ("Bağlantıyı kaldır"), "Evet" demek neyin onaylandığını söylemiyor.
- *
- * `onConfirm` async olabilir; başarısız olursa hata burada toast olarak gösterilir.
- * 2026-10-18'e kadar çağıranların çoğu (olaydan claim/entity çıkarma) hatayı yakalamıyordu:
- * istek reddedildiğinde hiçbir şey olmuyor gibi görünüyordu. */
+ * Süre sınırı yoktur (WCAG 2.2.1); Escape ya da dışarı tıklama vazgeçer. Odak onay düğmesine geçer,
+ * vazgeçilince tetikleyiciye döner; değişim `role="alert"` ile duyurulur. `confirmAction` eylemi
+ * tekrar eder ("Bağlantıyı kaldır"). `onConfirm` reddedilirse hata burada bildirilir. */
 export function ConfirmButton({
   onConfirm,
   children,
-  confirmLabel = "Emin misin?",
-  confirmAction = "Evet",
+  confirmLabel = "Bu işlem geri alınamaz.",
+  confirmAction = "Onayla",
   className,
   size = "sm",
   variant = "outline",
+  disabled,
   "aria-label": ariaLabel,
 }: {
   onConfirm: () => void | Promise<void>;
@@ -44,6 +29,7 @@ export function ConfirmButton({
   className?: string;
   size?: "default" | "sm" | "xs" | "icon" | "icon-sm" | "icon-xs";
   variant?: "outline" | "ghost" | "secondary";
+  disabled?: boolean;
   "aria-label"?: string;
 }) {
   const toast = useToast();
@@ -89,8 +75,8 @@ export function ConfirmButton({
 
   if (armed) {
     return (
-      <div ref={wrapRef} role="alert" className="inline-flex items-center gap-1.5">
-        <span className="text-xs text-text-tertiary">{confirmLabel}</span>
+      <div ref={wrapRef} role="alert" className="inline-flex flex-wrap items-center gap-1.5">
+        <span className="text-[0.8125rem] text-text-secondary">{confirmLabel}</span>
         <Button
           ref={confirmRef}
           size={size}
@@ -119,6 +105,7 @@ export function ConfirmButton({
       variant={variant}
       className={cn(className)}
       aria-label={ariaLabel}
+      disabled={disabled}
       onClick={() => setArmed(true)}
     >
       {children}

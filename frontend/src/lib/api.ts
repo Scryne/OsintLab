@@ -26,11 +26,14 @@ import type {
   HypothesisEvidenceLink,
   InboxItem,
   Investigation,
+  Priority,
   InvestigationWorkspace,
   ClaimMentionGroup,
   MentionBatchResult,
   Monitor,
   Observation,
+  ObservationPage,
+  ObservationStatus,
   ObservationDismissResult,
   ObservationPromoteBatchResult,
   ObservationPromoteResult,
@@ -77,44 +80,75 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Faz 11 (dogfooding F5): API hataları ekrana ham gövdeyle basılıyordu, yani kullanıcı
- * bir allowlist reddinde `{"detail":"Reddedildi: ..."}` görüyordu. FastAPI hatayı hep
- * `detail` altında döndürür; doğrulama hatalarında ise bu bir alan listesidir.
- */
-function errorMessage(body: string, fallback: string): string {
+const FIELD_ERROR: Record<string, (ctx: Record<string, unknown>) => string> = {
+  missing: () => "zorunlu",
+  string_too_short: (c) => (c.min_length === 1 ? "boş bırakılamaz" : `en az ${c.min_length} karakter olmalı`),
+  string_too_long: (c) => `en çok ${c.max_length} karakter olabilir`,
+  greater_than_equal: (c) => `en az ${c.ge} olmalı`,
+  less_than_equal: (c) => `en çok ${c.le} olabilir`,
+  greater_than: (c) => `${c.gt} değerinden büyük olmalı`,
+  less_than: (c) => `${c.lt} değerinden küçük olmalı`,
+  too_short: (c) => `en az ${c.min_length} öğe seçilmeli`,
+  too_long: (c) => `en çok ${c.max_length} öğe seçilebilir`,
+  int_parsing: () => "tam sayı olmalı",
+  float_parsing: () => "sayı olmalı",
+  datetime_from_date_parsing: () => "geçerli bir tarih değil",
+  datetime_parsing: () => "geçerli bir tarih değil",
+  date_from_datetime_parsing: () => "geçerli bir tarih değil",
+  url_parsing: () => "geçerli bir adres değil",
+  enum: () => "izin verilen değerlerden biri olmalı",
+  literal_error: () => "izin verilen değerlerden biri olmalı",
+};
+
+const FIELD_LABEL: Record<string, string> = {
+  name: "Ad", title: "Başlık", text: "Metin", raw_content: "Metin", entity_type: "Tür", event_type: "Tür",
+  source_type: "Kaynak türü", evidence_type: "Kanıt türü", source_id: "Kaynak", url: "Adres", source_url: "Adres",
+  hostname: "Sunucu adı", reliability: "Güvenilirlik", occurred_at: "Tarih", observed_at: "Gözlem tarihi",
+  collected_at: "Toplanma tarihi", location: "Yer", research_question: "Araştırma sorusu", value: "Değer",
+  interval_minutes: "Tarama aralığı", item_limit: "Öğe sınırı", since_days: "Gün sınırı", lat: "Enlem", lon: "Boylam",
+  day: "Gün", reason: "Gerekçe", note: "Not", page_from: "İlk sayfa", page_to: "Son sayfa", relation_type: "İlişki türü",
+};
+
+/** FastAPI'nin hata gövdesini ekrana yazılacak Türkçe cümleye çevirir. */
+function errorMessage(body: string, status: number): string {
+  const fallback = `Sunucu ${status} koduyla yanıt verdi.`;
   if (!body) return fallback;
   try {
     const parsed = JSON.parse(body);
     const detail = parsed?.detail;
     if (typeof detail === "string") return detail;
     if (Array.isArray(detail)) {
-      const parts = detail
-        .map((d) => {
-          const field = Array.isArray(d?.loc) ? d.loc.filter((x: unknown) => x !== "body").join(".") : "";
-          const msg = typeof d?.msg === "string" ? d.msg : "";
-          return field && msg ? `${field}: ${msg}` : msg || field;
-        })
-        .filter(Boolean);
+      const parts = detail.map((d) => {
+        const key = Array.isArray(d?.loc) ? String(d.loc.filter((x: unknown) => typeof x === "string").at(-1) ?? "") : "";
+        // Doğrulayıcının kendi mesajı (Türkçe yazılmış ValueError) "Value error, " önekiyle gelir.
+        const own = d?.type === "value_error" && typeof d.msg === "string" ? d.msg.replace(/^Value error, /, "") : null;
+        const text = own ?? FIELD_ERROR[d?.type]?.(d?.ctx ?? {}) ?? "geçersiz değer";
+        return key && !["body", "query", "path"].includes(key) ? `${FIELD_LABEL[key] ?? key}: ${text}` : text;
+      });
       if (parts.length) return parts.join("; ");
     }
     if (typeof parsed?.message === "string") return parsed.message;
   } catch {
-    // JSON değilse ham metni göstermek, hiçbir şey göstermemekten iyi.
+    // JSON değil: ara katmanın HTML ya da düz metin hatası. Kısa olanı göster.
+    if (body.length < 200 && !body.trimStart().startsWith("<")) return body;
   }
-  return body;
+  return fallback;
+}
+
+/** Ağ hatasını `status: 0` olarak ayırır; tarayıcının İngilizce "Failed to fetch" metni ekrana çıkmaz. */
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { cache: "no-store", ...init });
+  } catch {
+    throw new ApiError(0, `Backend'e ulaşılamadı (${API_BASE.replace(/^https?:\/\//, "")}).`);
+  }
+  if (!res.ok) throw new ApiError(res.status, errorMessage(await res.text(), res.status));
+  return res;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new ApiError(res.status, errorMessage(body, res.statusText));
-  }
+  const res = await send(path, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
@@ -376,8 +410,7 @@ export const api = {
       // FormData gönderirken Content-Type'ı ELLE koymuyoruz: tarayıcının multipart
       // boundary'yi kendisi eklemesi gerekiyor. request() her zaman application/json
       // koyduğu için burada fetch doğrudan kullanılıyor.
-      const res = await fetch(`${API_BASE}/evidence/upload`, { method: "POST", body: form });
-      if (!res.ok) throw new ApiError(res.status, errorMessage(await res.text(), res.statusText));
+      const res = await send("/evidence/upload", { method: "POST", body: form });
       return (await res.json()) as Evidence;
     },
     get: (id: string) => get<Evidence>(`/evidence/${id}`),
@@ -460,14 +493,31 @@ export const api = {
       const suffix = qs.toString() ? `?${qs.toString()}` : "";
       return get<Observation[]>(`/observations${suffix}`);
     },
+    // Gözlemler sayfası: sunucuda aranır ve sayfalanır, her gözlem tek bir durumdadır.
+    search: (opts: { status: ObservationStatus; q?: string; ids?: string; limit?: number; offset?: number }) => {
+      const qs = new URLSearchParams({ status: opts.status });
+      if (opts.q) qs.set("q", opts.q);
+      if (opts.ids) qs.set("ids", opts.ids);
+      if (opts.limit) qs.set("limit", String(opts.limit));
+      if (opts.offset) qs.set("offset", String(opts.offset));
+      return get<ObservationPage>(`/observations/search?${qs}`);
+    },
     // Faz 16 — değerlendirmeyi bekleyen gözlemler, sinyale göre sıralı + kuyruk sağlığı.
-    queue: (opts?: { limit?: number; offset?: number; host?: string; maxScore?: number; minScore?: number }) => {
+    queue: (opts?: {
+      limit?: number;
+      offset?: number;
+      host?: string;
+      maxScore?: number;
+      minScore?: number;
+      view?: "all" | "stories" | "shortlist";
+    }) => {
       const qs = new URLSearchParams();
       if (opts?.limit !== undefined) qs.set("limit", String(opts.limit));
       if (opts?.offset !== undefined) qs.set("offset", String(opts.offset));
       if (opts?.host) qs.set("host", opts.host);
       if (opts?.maxScore !== undefined) qs.set("max_score", String(opts.maxScore));
       if (opts?.minScore !== undefined) qs.set("min_score", String(opts.minScore));
+      if (opts?.view) qs.set("view", opts.view);
       const suffix = qs.toString() ? `?${qs.toString()}` : "";
       return get<ObservationQueue>(`/observations/queue${suffix}`);
     },
@@ -575,6 +625,7 @@ export const api = {
       const suffix = qs.toString() ? `?${qs.toString()}` : "";
       return get<InboxItem[]>(`/inbox${suffix}`);
     },
+    count: () => get<{ new: number; top_priority: Priority | null }>("/inbox/count"),
     updateStatus: (id: string, status: string) => patch<InboxItem>(`/inbox/${id}`, { status }),
     getSettings: () => get<{ min_priority: string }>("/inbox/settings"),
     updateSettings: (min_priority: string) => put<{ min_priority: string }>("/inbox/settings", { min_priority }),

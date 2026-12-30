@@ -1,881 +1,574 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Bell, BellOff, Calendar, GitBranchPlus, Plus, X } from "lucide-react";
+import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
-import { useApi } from "@/lib/use-api";
-import type { RelationCandidate, SameAsCandidate } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ErrorState, EmptyState } from "@/components/ui/state";
-import { SkeletonDetail } from "@/components/ui/skeleton";
-import { ConfidenceBadge, ConfidenceRail } from "@/components/provenance/confidence";
-import { ProvenanceBlock } from "@/components/provenance/provenance-label";
-import { WhyMattersDisclosure } from "@/components/provenance/why-matters-disclosure";
-import { ConfidenceExplainDisclosure } from "@/components/provenance/confidence-explain";
-import type { KnowledgeState } from "@/lib/types";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { SearchablePicker } from "@/components/forms/searchable-picker";
-import { EntityIntel } from "@/components/pivot/entity-intel";
-import { NewClaimDialog } from "@/components/forms/claim-form";
-import { ClaimLinkDialog } from "@/components/forms/claim-link-dialog";
-import { ClaimContradictDialog } from "@/components/forms/claim-contradict-dialog";
-import { ClaimSupersedeDialog } from "@/components/forms/claim-supersede-dialog";
-import { SameAsManualDialog } from "@/components/forms/same-as-manual-dialog";
-import { EntityAliasesDialog } from "@/components/forms/entity-aliases-dialog";
-import { EvidenceLinkDialog } from "@/components/forms/evidence-link-dialog";
-import { useToast } from "@/components/ui/toast";
-import { ConfirmButton } from "@/components/ui/confirm-button";
+import { errText, firstLine, fmtDate, fmtInt, fmtPercent, fmtScore } from "@/lib/format";
 import { entityTypeLabel, statusLabel } from "@/lib/labels";
+import { useApi } from "@/lib/use-api";
+import type { EntityRecall, EntityRelation, KnowledgeState, RelationCandidate } from "@/lib/types";
+import { Columns, FactList, Page, PageHeader, Section } from "@/components/desk/page";
+import { useWatch, WatchButton } from "@/components/desk/watch-button";
+import { NewClaimDialog } from "@/components/forms/claim-form";
+import { ClaimContradictDialog, ClaimLinkDialog, ClaimSupersedeDialog } from "@/components/forms/claim-relations";
+import { EntityAliasesDialog } from "@/components/forms/entity-aliases-dialog";
+import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
+import { EntityPicker } from "@/components/forms/pickers";
+import { SameAsManualDialog } from "@/components/forms/same-as-manual-dialog";
+import { TypeCombo } from "@/components/forms/type-combo";
+import { EntityIntel } from "@/components/pivot/entity-intel";
+import { ClaimRecord } from "@/components/provenance/claim-record";
+import { ConfidenceBadge, ConfidenceDistribution, ConfidenceFilter } from "@/components/provenance/confidence";
+import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
+import { Disclosure } from "@/components/ui/disclosure";
+import { SkeletonDetail, SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state";
+import { TabCount, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/toast";
+
+export const RELATION_TYPES = ["geliştirdi", "sahibi", "ortağı", "rakibi", "parçası", "hedef aldı", "dava açtı", "yatırım yaptı", "satın aldı", "çalışıyor", "bulunduğu yer", "ilişkili"];
 
 export function EntityDetail({ entityId }: { entityId: string }) {
-  const toast = useToast();
-  const { data: entity, error: entityError, loading: entityLoading, reload: reloadEntity } = useApi(
-    () => api.entities.get(entityId),
-    [entityId]
-  );
-  const { data: recall, error: recallError, loading: recallLoading, reload: reloadRecall } = useApi(
-    () => api.entities.recall(entityId),
-    [entityId]
-  );
+  const en = useApi(() => api.entities.get(entityId), [entityId]);
+  const rc = useApi(() => api.entities.recall(entityId), [entityId]);
+  const relations = useApi(() => api.entities.listRelations(entityId), [entityId]);
+  const relationCandidates = useApi(() => api.entities.relationCandidates(entityId), [entityId]);
+  const watch = useWatch("Entity", entityId);
+  const [tab, setTab] = useState("claims");
 
-  const [monitor, setMonitor] = useState<{ id: string } | null | undefined>(undefined);
-  useEffect(() => {
-    let cancelled = false;
-    api.monitors
-      .list(true)
-      .then((monitors) => {
-        if (cancelled) return;
-        setMonitor(monitors.find((m) => m.target_type === "Entity" && m.target_id === entityId) ?? null);
-      })
-      .catch(() => {
-        // Liste okunamazsa düğme sonsuza dek kilitli kalmasın: "izlenmiyor" varsay.
-        if (!cancelled) setMonitor(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [entityId]);
-
-  async function toggleMonitor() {
-    try {
-      if (monitor) {
-        await api.monitors.delete(monitor.id);
-        setMonitor(null);
-        toast("İzleme kapatıldı", "default");
-      } else {
-        const created = await api.monitors.create({ target_type: "Entity", target_id: entityId });
-        setMonitor(created);
-        toast("İzlemeye alındı", "success");
-      }
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "İşlem başarısız", "error");
-    }
+  const error = (!en.data && en.error) || (!rc.data && rc.error);
+  if (error) {
+    return (
+      <Page>
+        <ErrorState
+          error={error}
+          onRetry={() => {
+            en.reload();
+            rc.reload();
+          }}
+        />
+      </Page>
+    );
   }
-
-  const { data: relations, reload: reloadRelations } = useApi(() => api.entities.listRelations(entityId), [entityId]);
-  // Faz 19: graf üç faz boyunca kenarsız kaldı çünkü "kiminle ilişkili olabilir" sorusunun
-  // cevabı hiçbir yerde durmuyordu — ilişki kurmak 5 entity'yi gözle taramak demekti.
-  const { data: relationCandidates, reload: reloadRelationCandidates } = useApi(
-    () => api.entities.relationCandidates(entityId),
-    [entityId]
-  );
-  const { data: sameAsCandidates, reload: reloadSameAs } = useApi(
-    () => api.entities.sameAsCandidates(entityId),
-    [entityId]
-  );
-
-  const [confidenceFilter, setConfidenceFilter] = useState<KnowledgeState | null>(null);
-
-  const timelineItems = useMemo(() => {
-    // F31/F33: Timeline da Claim'ler sekmesiyle aynı şeyi göstermeli (`via_entity_name` dahil),
-    // yoksa aynı claim bir sekmede "nereden geldiği" belli, diğerinde belirsiz oluyor.
-    const claims = (recall?.related_claims ?? []).map((c) => ({
-      id: c.id,
-      kind: "claim" as const,
-      title: c.text,
-      timestamp: c.created_at,
-      approximate: false,
-      knowledge_state: c.knowledge_state as KnowledgeState | null,
-      confidence: c.confidence as number | undefined,
-      via_entity_name: c.via_entity_name,
-      superseded: Boolean(c.superseded_by_claim_id),
-    }));
-    // Faz 18: olay çizgideki yerini OLDUĞU tarihe göre alır, kaydedildiği tarihe göre
-    // değil; `occurred_at` girilmemişse kayıt tarihine düşülür. Olayın kendi durumu da
-    // artık claim'lerinden türetiliyor, o yüzden rozet gösterilebiliyor — ve bu, confidence
-    // filtresinin olayları da süzebilmesi demek.
-    const events = (recall?.related_events ?? []).map((e) => ({
-      id: e.id,
-      kind: "event" as const,
-      title: e.title,
-      timestamp: e.occurred_at ?? e.created_at,
-      approximate: !e.occurred_at,
-      knowledge_state: e.knowledge_state as KnowledgeState | null,
-      confidence: e.confidence,
-      via_entity_name: e.via_entity_name,
-      superseded: false,
-    }));
-    return [...claims, ...events]
-      .filter((item) => !confidenceFilter || item.knowledge_state === confidenceFilter)
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-  }, [recall, confidenceFilter]);
-
-  if (entityLoading || recallLoading) return <SkeletonDetail />;
-  if (entityError) return <ErrorState error={entityError} />;
-  if (recallError) return <ErrorState error={recallError} />;
-  if (!entity || !recall) return null;
+  if (!en.data || !rc.data) return <SkeletonDetail />;
+  const entity = en.data;
+  const recall = rc.data;
+  const claims = recall.related_claims;
+  const live = claims.filter((c) => !c.superseded_by_claim_id);
+  const ids = claims.map((c) => c.id);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      {/* Faz 11 (F33): aksiyon sayısı 4'ten 6'ya çıkınca (Çelişki kur, Alias'lar) tek satırlık
-          yerleşim başlığı daralttı — "Chaotic Eclipse" iki satıra kırılıp tür rozeti araya
-          sıkıştı. Aksiyonlar artık kendi satırına sarabiliyor; başlık tam genişliği alıyor.
-          2026-11-13: 7 aksiyonla `lg:flex-row` + `shrink-0` yine aynı sorunu yaptı (1440'ta "MV Vela
-          Nord" iki satıra kırıldı). Başlık her genişlikte üstte, aksiyonlar altında. */}
-      <header className="flex flex-col gap-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-[2rem] font-semibold tracking-tight text-balance text-foreground">{entity.name}</h1>
-            <Badge variant="secondary">{entityTypeLabel(entity.entity_type)}</Badge>
-          </div>
-          {entity.aliases.length > 0 && (
-            <p className="mt-1 text-sm text-text-secondary">Diğer adlar: {entity.aliases.join(", ")}</p>
-          )}
-          {/* Faz 11 (F31): onaylanmış SAME_AS artık okunuyor. Kayıtlar SİLİNMEZ (Q7 /
-              History Is Immutable), aynı oldukları işaretlenir — bu yüzden "birleştirildi"
-              değil "aynı kayıt" deniyor ve diğer kayda gidilebiliyor. */}
-          {recall.same_as.length > 0 && (
-            <p className="mt-1 text-sm text-text-secondary">
-              Aynı kayıt:{" "}
-              {recall.same_as.map((o, i) => (
-                <span key={o.id}>
-                  {i > 0 && ", "}
-                  <Link href={`/entities/${o.id}`} className="underline decoration-dotted underline-offset-2 hover:text-foreground">
-                    {o.name}
-                  </Link>
-                </span>
-              ))}
-            </p>
-          )}
-          <p className="mt-1 font-mono text-xs text-text-tertiary">
-            {new Date(entity.created_at).toLocaleString("tr-TR")} tarihinde eklendi
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <NewClaimDialog
-            aboutEntityId={entityId}
-            relatedClaims={recall.related_claims}
-            onCreated={reloadRecall}
-          />
-          <ClaimLinkDialog entityId={entityId} onLinked={reloadRecall} />
-          <ClaimContradictDialog
-            entityClaimIds={recall.related_claims.map((c) => c.id)}
-            onLinked={reloadRecall}
-          />
-          <ClaimSupersedeDialog
-            entityClaimIds={recall.related_claims.map((c) => c.id)}
-            onLinked={reloadRecall}
-          />
-          <EntityAliasesDialog
-            entity={entity}
-            onSaved={() => {
-              reloadEntity();
-              reloadSameAs();
-            }}
-          />
-          <NewRelationDialog entityId={entityId} onCreated={reloadRelations} />
-          <Button variant={monitor ? "secondary" : "outline"} size="sm" onClick={toggleMonitor} disabled={monitor === undefined}>
-            {monitor ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
-            {monitor ? "İzleniyor" : "İzlemeye al"}
-          </Button>
-        </div>
-      </header>
-
-      <Tabs defaultValue="timeline">
-        <div className="overflow-x-auto">
-          <TabsList className="w-max">
-            <TabsTrigger value="timeline">Zaman çizelgesi</TabsTrigger>
-            <TabsTrigger value="claims">İddialar ({recall.related_claims.length})</TabsTrigger>
-            {/* Faz 21: "hakkında" ile "adı geçen" AYRI sekmeler. Tek listede birleştirmek
-                "bu entity hakkında 8 iddia var" yanılgısı üretirdi — değme, iddianın o
-                entity hakkında olduğu anlamına gelmez. */}
-            <TabsTrigger value="mentions">Adı geçenler ({recall.mentioned_in.length})</TabsTrigger>
-            <TabsTrigger value="events">Olaylar ({recall.related_events.length})</TabsTrigger>
-            <TabsTrigger value="investigations">Soruşturmalar ({recall.related_investigations.length})</TabsTrigger>
-            <TabsTrigger value="relations">
-            İlişkiler ({relations?.length ?? 0})
-            {(relationCandidates?.length ?? 0) > 0 && ` · ${relationCandidates?.length} aday`}
-          </TabsTrigger>
-            <TabsTrigger value="same-as">Olası Eşleşmeler ({sameAsCandidates?.length ?? 0})</TabsTrigger>
-            <TabsTrigger value="intel">Altyapı ve zenginleştirme</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <TabsContent value="timeline" className="mt-4">
-          <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
-            <div className="shrink-0 border-b border-border pb-3 sm:w-40 sm:border-b-0 sm:border-r sm:pr-4 sm:pb-0">
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-text-tertiary">
-                Güven yelpazesi
-              </p>
-              <ConfidenceRail active={confidenceFilter} onSelect={setConfidenceFilter} />
-            </div>
-            <div className="min-w-0 flex-1">
-              {timelineItems.length === 0 ? (
-                <EmptyState
-                  title="Zaman çizelgesi boş"
-                  description="Bu varlığa bir iddia ya da olay bağlandığında zaman çizelgesi burada oluşur."
-                />
-              ) : (
-                <ol className="flex flex-col gap-3">
-                  {timelineItems.map((item) => (
-                    <li key={`${item.kind}-${item.id}`} className="flex gap-3 rounded-lg border border-border bg-surface p-3">
-                      <Calendar aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-text-tertiary" />
-                      <div className="flex min-w-0 flex-col gap-1">
-                        <p className="text-sm text-foreground">{item.title}</p>
-                        {item.superseded && (
-                          <p className="text-xs text-priority-high-text">
-                            Yerini daha yenisi aldı — arşiv kaydı.
-                          </p>
-                        )}
-                        {item.via_entity_name && (
-                          <p className="text-xs text-text-tertiary">
-                            Aynı olduğu onaylanan{" "}
-                            <span className="font-medium text-text-secondary">{item.via_entity_name}</span>{" "}
-                            kaydından geliyor
-                          </p>
-                        )}
-                        {/* flex-wrap: tarih + rozet + bağlantı dar sütuna sığmayınca satır
-                            sayfayı yatayda taşırıyordu (768 px'te +30 px). */}
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="font-mono text-[11px] text-text-tertiary">
-                            {new Date(item.timestamp).toLocaleString("tr-TR")}
-                            {/* Olayın tarihi girilmediyse çizgideki yeri kayıt anıdır —
-                                bunu söylemezsek yanlış bir kesinlik iddia etmiş oluruz. */}
-                            {item.approximate && " · kayıt tarihi"}
-                          </span>
-                          {item.knowledge_state && (
-                            <ConfidenceBadge state={item.knowledge_state} confidence={item.confidence} />
-                          )}
-                          {item.kind === "event" && (
-                            <Link href={`/events/${item.id}`} className="text-[11px] text-text-secondary underline decoration-white/20 underline-offset-2 hover:text-foreground hover:decoration-white/50">
-                              olaya git →
-                            </Link>
-                          )}
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="claims" className="mt-4">
-          {recall.related_claims.length === 0 ? (
-            <EmptyState
-              title="Bu varlık hakkında iddia yok"
-              description="Bir iddia kaydettiğinde ya da mevcut bir iddiayı bu varlığa bağladığında burada görünür."
-              action={
-                <NewClaimDialog
-                  aboutEntityId={entityId}
-                  relatedClaims={recall.related_claims}
-                  onCreated={reloadRecall}
-                />
-              }
+    <Page>
+      <PageHeader
+        back={{ href: "/entities", label: "Varlıklar" }}
+        record={entity.name}
+        title={entity.name}
+        lead={[entityTypeLabel(entity.entity_type), entity.aliases.length > 0 && `diğer adları ${entity.aliases.join(", ")}`].filter(Boolean).join(", ")}
+        actions={
+          <>
+            <EntityAliasesDialog
+              entity={entity}
+              onSaved={() => {
+                en.reload();
+                rc.reload();
+              }}
             />
-          ) : (
-            <div className="flex flex-col gap-3">
-              {recall.related_claims.map((claim) => {
-                return (
-                  <ProvenanceBlock key={claim.id} type="SOURCE_FACT">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="text-pretty text-foreground">{claim.text}</p>
-                      <ConfidenceBadge state={claim.knowledge_state} confidence={claim.confidence} className="shrink-0" />
-                    </div>
-                    {/* F34: yerini almış claim gizlenmiyor (History Is Immutable) ama
-                        güncel olandan ayırt edilebilir olmalı. */}
-                    {claim.superseded_by_claim_id && (
-                      <p className="mt-1 text-xs text-priority-high-text">
-                        Bu bilginin yerini daha yenisi aldı — arşiv kaydı, güncel bilgi değil.
-                      </p>
-                    )}
-                    {claim.via_entity_name && (
-                      <p className="mt-1 text-xs text-text-tertiary">
-                        Aynı olduğu onaylanan{" "}
-                        <span className="font-medium text-text-secondary">{claim.via_entity_name}</span>{" "}
-                        kaydından geliyor
-                      </p>
-                    )}
-                    {claim.source_name && (
-                      <p className="mt-1 text-xs text-text-tertiary">
-                        Kaynak: {claim.source_name}
-                        {claim.source_url && (
-                          <>
-                            {" · "}
-                            <a href={claim.source_url} target="_blank" rel="noreferrer" className="text-text-secondary underline decoration-white/20 underline-offset-2 hover:text-foreground hover:decoration-white/50">
-                              {claim.source_url}
-                            </a>
-                          </>
-                        )}
-                      </p>
-                    )}
-                    <div className="flex flex-wrap items-start gap-3">
-                      <WhyMattersDisclosure claimId={claim.id} />
-                      <ConfidenceExplainDisclosure claimId={claim.id} />
-                      <EvidenceLinkDialog claimId={claim.id} onLinked={reloadRecall} />
-                    </div>
-                  </ProvenanceBlock>
-                );
-              })}
-            </div>
-          )}
-        </TabsContent>
+            <WatchButton watch={watch} targetType="Entity" targetId={entityId} />
+          </>
+        }
+      />
 
-        <TabsContent value="mentions" className="mt-4">
-          {recall.mentioned_in.length === 0 ? (
-            <EmptyState
-              title="Bu kaydın adı başka bir iddiada geçmiyor"
-              description="İddia metinlerinde adı geçtiğinde 'Bağ Adayları' ekranından bağlayabilirsin."
-            />
-          ) : (
-            <div className="flex flex-col gap-3">
-              <p className="text-xs leading-relaxed text-text-secondary">
-                Bu iddialar bu kayıt <span className="text-foreground">hakkında değil</span>, ona
-                değiyor — adı metinde geçiyor. Öznesi olduğu iddialar &quot;İddialar&quot; sekmesinde.
-              </p>
-              {recall.mentioned_in.map((m) => (
-                <div key={m.id} className="rounded-lg border border-border bg-surface p-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="text-sm text-pretty text-foreground">{m.text.split("\n")[0]}</p>
-                    <ConfidenceBadge state={m.knowledge_state} confidence={m.confidence} className="shrink-0" />
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-text-tertiary">
-                    {m.subject_entity_id ? (
-                      <span>
-                        öznesi:{" "}
-                        <Link href={`/entities/${m.subject_entity_id}`} className="text-text-secondary hover:text-foreground hover:underline">
-                          {m.subject_entity_name}
-                        </Link>
-                      </span>
-                    ) : m.about_event_id ? (
-                      <span>
-                        olay:{" "}
-                        <Link href={`/events/${m.about_event_id}`} className="text-text-secondary hover:text-foreground hover:underline">
-                          {m.about_event_title}
-                        </Link>
-                      </span>
-                    ) : null}
-                    {/* Eşleşme alias üzerinden gelmiş olabilir (Faz 20) — hangisi olduğunu
-                        söylemek denetlenebilirliğin şartı. */}
-                    {m.matched_on && <span className="font-mono">eşleşme: “{m.matched_on}”</span>}
-                    {m.via_entity_name && (
-                      <span>
-                        aynı olduğu onaylanan{" "}
-                        <span className="text-text-secondary">{m.via_entity_name}</span> kaydından
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </TabsContent>
+      {live.length > 0 && (
+        <section aria-label="İddiaların güven dağılımı">
+          <ConfidenceDistribution claims={live} height={56} />
+        </section>
+      )}
 
-        <TabsContent value="events" className="mt-4">
-          {recall.related_events.length === 0 ? (
-            <EmptyState
-                title="Bu varlık bir olaya karışmamış"
-                description="Bir iddia bu varlığı bir olaya bağladığında olay burada listelenir." />
-          ) : (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {recall.related_events.map((event) => (
-                <Link
-                  key={event.id}
-                  href={`/events/${event.id}`}
-                  className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface p-3 transition-colors hover:bg-surface-raised"
-                >
-                  <p className="text-sm font-medium text-pretty text-foreground">{event.title}</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="secondary">{event.event_type}</Badge>
-                    <ConfidenceBadge state={event.knowledge_state} confidence={event.confidence} />
-                  </div>
-                  <p className="font-mono text-[11px] text-text-tertiary">
-                    {new Date(event.occurred_at ?? event.created_at).toLocaleString("tr-TR")}
-                    {!event.occurred_at && " · kayıt tarihi"}
-                  </p>
-                </Link>
-              ))}
-            </div>
-          )}
-        </TabsContent>
+      <Columns
+        main={
+          <Tabs value={tab} onValueChange={(v) => v && setTab(v)}>
+            <TabsList aria-label="Varlık kaydı">
+              <TabsTrigger value="claims">
+                İddialar <TabCount value={claims.length} />
+              </TabsTrigger>
+              <TabsTrigger value="timeline">Zaman çizelgesi</TabsTrigger>
+              {/* "Hakkında" ile "adı geçen" ayrı: tek listede birleşirse iddia sayısı yanlış okunur. */}
+              <TabsTrigger value="mentions">
+                Adının geçtiği <TabCount value={recall.mentioned_in.length} />
+              </TabsTrigger>
+              <TabsTrigger value="relations">
+                İlişkiler <TabCount value={relations.data?.length} />
+              </TabsTrigger>
+              <TabsTrigger value="intel">Altyapı ve zenginleştirme</TabsTrigger>
+            </TabsList>
 
-        <TabsContent value="investigations" className="mt-4">
-          {recall.related_investigations.length === 0 ? (
-            <EmptyState
-                title="Bu varlık bir soruşturmaya dahil değil"
-                description="Bir soruşturmanın kapsamına eklendiğinde o soruşturma burada görünür." />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {recall.related_investigations.map((inv) => (
-                <Link
-                  key={inv.id}
-                  href={`/investigations/${inv.id}`}
-                  className="flex items-center justify-between rounded-lg border border-border bg-surface p-3 transition-colors hover:bg-surface-raised"
-                >
-                  <span className="text-sm text-foreground">{inv.title}</span>
-                  <Badge variant="outline">{statusLabel("investigation", inv.status)}</Badge>
-                </Link>
-              ))}
-            </div>
-          )}
-        </TabsContent>
+            <TabsContent value="claims" className="mt-5">
+              <div className="flex flex-wrap items-center gap-2 border-b border-line pb-4">
+                <NewClaimDialog aboutEntityId={entityId} relatedClaims={claims} onCreated={rc.reload} />
+                <ClaimLinkDialog entityId={entityId} onLinked={rc.reload} />
+                <ClaimContradictDialog entityClaimIds={ids} onLinked={rc.reload} />
+                <ClaimSupersedeDialog entityClaimIds={ids} onLinked={rc.reload} />
+              </div>
+              {claims.length === 0 && <EmptyState title="Bu varlık hakkında iddia yok" description="Yeni bir iddia ekle ya da var olan birini bu varlığa bağla." />}
+              <ul className="divide-y divide-line">
+                {claims.map((c) => (
+                  <ClaimRecord key={c.id} claim={c} onChanged={rc.reload} />
+                ))}
+              </ul>
+            </TabsContent>
 
-        <TabsContent value="relations" className="mt-4 flex flex-col gap-6">
-          {!relations || relations.length === 0 ? (
-            <EmptyState
-              title="Henüz kayıtlı bir ilişki yok"
-              description="Aşağıdaki adaylardan birini kur, ya da yukarıdaki 'İlişki ekle' düğmesiyle elle ekle." />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {relations.map((r) => (
-                <div
-                  key={`${r.direction}-${r.entity_id}-${r.relation_type}`}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3"
-                >
-                  <div className="flex min-w-0 items-center gap-2 text-sm">
-                    <span className="text-text-tertiary">{r.direction === "OUTGOING" ? "→" : "←"}</span>
-                    <Badge variant="secondary">{r.relation_type}</Badge>
-                    <Link href={`/entities/${r.entity_id}`} className="truncate text-foreground hover:underline">
-                      {r.name}
+            <TabsContent value="timeline" className="mt-5">
+              <Timeline recall={recall} />
+            </TabsContent>
+
+            <TabsContent value="mentions" className="mt-5">
+              <Mentions items={recall.mentioned_in} />
+            </TabsContent>
+
+            <TabsContent value="relations" className="mt-5">
+              <Relations
+                entityId={entityId}
+                name={entity.name}
+                relations={relations}
+                candidates={relationCandidates}
+                onChanged={() => {
+                  relations.reload();
+                  relationCandidates.reload();
+                }}
+              />
+            </TabsContent>
+
+            <TabsContent value="intel" className="mt-5">
+              <EntityIntel entityId={entityId} name={entity.name} />
+            </TabsContent>
+          </Tabs>
+        }
+        side={
+          <>
+            <Section title="Olaylar" count={recall.related_events.length}>
+              {recall.related_events.length === 0 && <p className="text-text-tertiary">Kayıtlı bir olaya karışmamış.</p>}
+              <ul className="-mt-2 divide-y divide-line">
+                {recall.related_events.map((e) => (
+                  <li key={e.id} className="py-2.5">
+                    <Link href={`/events/${e.id}`} className="leading-snug font-medium text-pretty hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                      {e.title}
                     </Link>
-                  </div>
-                  <ConfirmButton
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label="İlişkiyi kaldır"
-                    confirmLabel="Bu ilişki graftan kalkacak"
-                    confirmAction="İlişkiyi kaldır"
-                    onConfirm={async () => {
-                      const [fromId, toId] =
-                        r.direction === "OUTGOING" ? [entityId, r.entity_id] : [r.entity_id, entityId];
-                      try {
-                        await api.entities.deleteRelation(fromId, toId, r.relation_type);
-                        toast("İlişki kaldırıldı", "success");
-                        reloadRelations();
-                      } catch (err) {
-                        toast(err instanceof Error ? err.message : "İlişki kaldırılamadı", "error");
-                      }
-                    }}
-                  >
-                    <X aria-hidden className="h-3.5 w-3.5" />
-                  </ConfirmButton>
-                </div>
-              ))}
-            </div>
-          )}
+                    <span className="mt-1 flex flex-wrap gap-x-3 text-[0.8125rem] text-text-tertiary">
+                      {e.occurred_at ? fmtDate(e.occurred_at) : `kayıt ${fmtDate(e.created_at)}`}
+                      <ConfidenceBadge state={e.knowledge_state} confidence={e.confidence} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+            <Section title="Soruşturmalar" count={recall.related_investigations.length}>
+              {recall.related_investigations.length === 0 && <p className="text-text-tertiary">Hiçbir soruşturmanın kapsamında değil.</p>}
+              <ul className="-mt-2 divide-y divide-line">
+                {recall.related_investigations.map((i) => (
+                  <li key={i.id} className="py-2.5">
+                    <Link href={`/investigations/${i.id}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                      {i.title}
+                    </Link>
+                    <span className="block text-[0.8125rem] text-text-tertiary">{statusLabel("investigation", i.status)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+            <SameAs entityId={entityId} confirmed={recall.same_as} onChanged={rc.reload} />
+            <Section title="Kayıt">
+              <FactList items={[{ label: "Tür", value: entityTypeLabel(entity.entity_type) }, { label: "Eklenme", value: fmtDate(entity.created_at) }]} />
+            </Section>
+          </>
+        }
+      />
+    </Page>
+  );
+}
 
-          <RelationCandidates
-            entityId={entityId}
-            candidates={relationCandidates ?? []}
-            onCreated={() => {
-              reloadRelations();
-              reloadRelationCandidates();
-            }}
-          />
-        </TabsContent>
+/** İddialar ve olaylar tek çizgide. Olay, kaydedildiği güne değil olduğu güne yerleşir. */
+function Timeline({ recall }: { recall: EntityRecall }) {
+  const [filter, setFilter] = useState<KnowledgeState | null>(null);
+  const all = useMemo(() => {
+    const claims = recall.related_claims.map((c) => ({
+      id: c.id,
+      href: `/claims/view?id=${encodeURIComponent(c.id)}`,
+      title: firstLine(c.text),
+      at: c.created_at,
+      kind: "İddia",
+      state: c.knowledge_state,
+      confidence: c.confidence,
+      notes: [c.source_name, c.superseded_by_claim_id && "yerini daha yeni bir iddia aldı", c.via_entity_name && `aynı varlık olan ${c.via_entity_name} kaydından`],
+    }));
+    const events = recall.related_events.map((e) => ({
+      id: e.id,
+      href: `/events/${e.id}`,
+      title: e.title,
+      at: e.occurred_at ?? e.created_at,
+      kind: "Olay",
+      state: e.knowledge_state,
+      confidence: e.confidence,
+      notes: [e.event_type, !e.occurred_at && "olduğu gün girilmedi, kayıt tarihiyle duruyor", e.via_entity_name && `aynı varlık olan ${e.via_entity_name} kaydından`],
+    }));
+    return [...claims, ...events].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  }, [recall]);
+  const counts = useMemo(() => {
+    const m: Partial<Record<KnowledgeState, number>> = {};
+    for (const i of all) m[i.state] = (m[i.state] ?? 0) + 1;
+    return m;
+  }, [all]);
+  const months = useMemo(() => {
+    const m = new Map<string, typeof all>();
+    for (const i of all) {
+      if (filter && i.state !== filter) continue;
+      const key = new Date(i.at).toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
+      m.set(key, [...(m.get(key) ?? []), i]);
+    }
+    return [...m];
+  }, [all, filter]);
 
-        <TabsContent value="intel" className="mt-4">
-          <EntityIntel entityId={entityId} name={entity.name} />
-        </TabsContent>
-
-        <TabsContent value="same-as" className="mt-4">
-          <SameAsTab entityId={entityId} candidates={sameAsCandidates ?? []} onChanged={reloadSameAs} />
-        </TabsContent>
-      </Tabs>
+  if (all.length === 0) return <EmptyState title="Zaman çizelgesi boş" description="Bu varlığa bir iddia ya da olay bağlandığında tarih sırasıyla burada görünür." />;
+  return (
+    <div>
+      <ConfidenceFilter active={filter} counts={counts} onSelect={setFilter} />
+      {months.map(([month, items]) => (
+        <section key={month} className="mt-6 grid gap-x-6 sm:grid-cols-[8rem_minmax(0,1fr)]">
+          <h3 className="font-display text-text-secondary sm:sticky sm:top-4 sm:self-start sm:pt-3">{month}</h3>
+          <ol className="divide-y divide-line border-t border-line">
+            {items.map((i) => (
+              <li key={i.kind + i.id} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 py-3">
+                <span className="text-right text-text-tertiary tabular-nums">{new Date(i.at).getDate()}</span>
+                <span className="min-w-0">
+                  <Link href={i.href} className="leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                    {i.title}
+                  </Link>
+                  <span className="mt-1 flex flex-wrap items-center gap-x-3 text-[0.8125rem] text-text-tertiary">
+                    <span className="text-text-secondary">{i.kind}</span>
+                    <ConfidenceBadge state={i.state} confidence={i.confidence} />
+                    {i.notes.filter(Boolean).map((n) => (
+                      <span key={String(n)}>{n}</span>
+                    ))}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
     </div>
   );
 }
 
-function NewRelationDialog({ entityId, onCreated }: { entityId: string; onCreated: () => void }) {
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const { data: entities } = useApi(() => (open ? api.entities.list() : Promise.resolve([])), [open]);
-  const [targetId, setTargetId] = useState<string | null>(null);
-  const [relationType, setRelationType] = useState("");
-  const [confidence, setConfidence] = useState("0.5");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const items = (entities ?? [])
-    .filter((e) => e.id !== entityId)
-    .map((e) => ({ id: e.id, label: e.name, sublabel: entityTypeLabel(e.entity_type) }));
-
-  async function submit() {
-    if (!targetId || !relationType.trim()) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await api.entities.createRelation(entityId, {
-        to_entity_id: targetId,
-        relation_type: relationType.trim(),
-        confidence: Number(confidence),
-      });
-      toast("İlişki eklendi", "success");
-      setTargetId(null);
-      setRelationType("");
-      setOpen(false);
-      onCreated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Bilinmeyen hata");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <Button variant="outline" size="sm">
-            <GitBranchPlus aria-hidden className="h-4 w-4" />
-            İlişki ekle
+function Mentions({ items }: { items: EntityRecall["mentioned_in"] }) {
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        title="Adı başka bir iddiada geçmiyor"
+        description="Metinlerde adı bulunduğunda Bağ Adayları sayfasından bağlayabilirsin."
+        action={
+          <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/claims/mentions" />}>
+            Bağ adayları
           </Button>
         }
       />
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Varlık ilişkisi ekle</DialogTitle>
-          <DialogDescription>İki varlık arasında bir ilişki kurar. İlişkinin türünü sen verirsin — sistem tahmin etmez.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="entity-detail-hedef-entity-1">Hedef varlık</Label>
-            <SearchablePicker id="entity-detail-hedef-entity-1" items={items} value={targetId} onChange={setTargetId} placeholder="Varlık ara…" />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="relation-type">İlişki türü</Label>
-            <Input
-              id="relation-type"
-              value={relationType}
-              onChange={(e) => setRelationType(e.target.value)}
-              placeholder="ör. çalışıyor, sahibi, ortak"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="relation-confidence">Güven (0–1)</Label>
-            <Input
-              id="relation-confidence"
-              type="number"
-              min={0}
-              max={1}
-              step={0.05}
-              value={confidence}
-              onChange={(e) => setConfidence(e.target.value)}
-            />
-          </div>
-          {error && <p className="text-sm text-priority-critical-text">{error}</p>}
-        </div>
-        <DialogFooter>
-          <Button onClick={submit} disabled={submitting || !targetId || !relationType.trim()}>
-            {submitting ? "Ekleniyor…" : "Ekle"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    );
+  }
+  return (
+    <>
+      <p className="max-w-2xl leading-relaxed text-text-secondary">Bu iddialar bu varlık hakkında değil; adı metinlerinde geçiyor.</p>
+      <ul className="mt-2 divide-y divide-line">
+        {items.map((m) => (
+          <li key={m.id} className="py-3">
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
+              <Link href={`/claims/view?id=${encodeURIComponent(m.id)}`} className="min-w-0 flex-1 basis-72 leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                {firstLine(m.text)}
+              </Link>
+              <ConfidenceBadge state={m.knowledge_state} confidence={m.confidence} />
+            </div>
+            <p className="mt-1 flex flex-wrap gap-x-4 text-[0.8125rem] text-text-tertiary">
+              {m.subject_entity_id ? (
+                <span>
+                  Hakkında:{" "}
+                  <Link href={`/entities/${m.subject_entity_id}`} className="text-text-secondary hover:text-foreground hover:underline">
+                    {m.subject_entity_name}
+                  </Link>
+                </span>
+              ) : m.about_event_id ? (
+                <span>
+                  Olay:{" "}
+                  <Link href={`/events/${m.about_event_id}`} className="text-text-secondary hover:text-foreground hover:underline">
+                    {m.about_event_title}
+                  </Link>
+                </span>
+              ) : null}
+              {m.matched_on && <span>metinde “{m.matched_on}”</span>}
+              {m.via_entity_name && <span>aynı varlık olan {m.via_entity_name} kaydından</span>}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
-function SameAsTab({
-  entityId,
-  candidates,
-  onChanged,
-}: {
-  entityId: string;
-  candidates: SameAsCandidate[];
-  onChanged: () => void;
-}) {
+type Api<T> = ReturnType<typeof useApi<T>>;
+
+function Relations({ entityId, name, relations, candidates, onChanged }: { entityId: string; name: string; relations: Api<EntityRelation[]>; candidates: Api<RelationCandidate[]>; onChanged: () => void }) {
   const toast = useToast();
-  const { data: pending, reload: reloadPending } = useApi(() => api.entities.pendingSameAs(), [entityId]);
-  const [busyId, setBusyId] = useState<string | null>(null);
-
-  const pendingForThisEntity = (pending ?? []).filter(
-    (p) => p.entity_a_id === entityId || p.entity_b_id === entityId
-  );
-
-  async function suggest(candidateId: string) {
-    setBusyId(candidateId);
-    try {
-      await api.entities.suggestSameAs(entityId, candidateId);
-      toast("Öneri kuyruğa eklendi", "success");
-      onChanged();
-      reloadPending();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Öneri eklenemedi", "error");
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function resolve(fromId: string, toId: string, action: "confirm" | "reject") {
-    setBusyId(fromId + toId);
-    try {
-      if (action === "confirm") await api.entities.confirmSameAs(fromId, toId);
-      else await api.entities.rejectSameAs(fromId, toId);
-      toast(action === "confirm" ? "Eşleşme onaylandı" : "Eşleşme reddedildi", action === "confirm" ? "success" : "default");
-      reloadPending();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "İşlem başarısız", "error");
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  const suggestedIds = new Set(
-    pendingForThisEntity.flatMap((p) => [p.entity_a_id, p.entity_b_id])
-  );
-
   return (
-    <div className="flex flex-col gap-6">
-      {pendingForThisEntity.length > 0 && (
-        <div>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-text-tertiary">Onay bekleyen</h3>
-          <div className="flex flex-col gap-2">
-            {pendingForThisEntity.map((p) => {
-              const otherName = p.entity_a_id === entityId ? p.entity_b_name : p.entity_a_name;
+    <div className="flex flex-col gap-10">
+      <div>
+        <FormDialog
+          trigger={<Button size="sm">İlişki ekle</Button>}
+          title={`${name} ile ilişki`}
+          description="İlişkinin ne olduğunu sen yazarsın; yönü bu varlıktan ötekine doğrudur."
+        >
+          <NewRelation entityId={entityId} onCreated={onChanged} />
+        </FormDialog>
+        {relations.error && <ErrorState error={relations.error} onRetry={relations.reload} />}
+        {relations.loading && !relations.data && <SkeletonRows count={3} />}
+        {relations.data?.length === 0 && <EmptyState title="Kayıtlı ilişki yok" description="Aşağıdaki adaylardan birini kur ya da elle ekle." />}
+        {!!relations.data?.length && (
+          <ul className="mt-4 divide-y divide-line border-t border-line">
+            {relations.data.map((r) => {
+              const out = r.direction === "OUTGOING";
+              const other = (
+                <Link href={`/entities/${r.entity_id}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                  {r.name}
+                </Link>
+              );
+              const self = <span className="text-text-secondary">{name}</span>;
               return (
-                <div
-                  key={`${p.entity_a_id}-${p.entity_b_id}`}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3"
-                >
-                  <div className="text-sm">
-                    <span className="text-foreground">{otherName}</span>{" "}
-                    <span className="font-mono text-xs tabular-nums text-text-tertiary">%{Math.round(p.confidence * 100)}</span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
+                <li key={`${r.direction}-${r.entity_id}-${r.relation_type}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
+                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+                    {out ? self : other}
+                    <span className="text-text-tertiary">{r.relation_type}</span>
+                    {out ? other : self}
+                  </span>
+                  <span className="flex items-center gap-3">
+                    <span className="text-[0.8125rem] text-text-tertiary tabular-nums">güven {fmtScore(r.confidence)}</span>
                     <ConfirmButton
-                      size="sm"
-                      variant="secondary"
-                      confirmLabel="Aynı kayıt sayılacak, kayıtlar birleşmeyecek"
-                      confirmAction="Aynı olduğunu onayla"
-                      onConfirm={() => resolve(p.entity_a_id, p.entity_b_id, "confirm")}
+                      size="xs"
+                      variant="ghost"
+                      aria-label={`${r.name} ile “${r.relation_type}” ilişkisini kaldır`}
+                      confirmLabel="Bu bağ graftan silinecek."
+                      confirmAction="İlişkiyi kaldır"
+                      onConfirm={async () => {
+                        const [from, to] = out ? [entityId, r.entity_id] : [r.entity_id, entityId];
+                        await api.entities.deleteRelation(from, to, r.relation_type);
+                        toast("İlişki kaldırıldı.", "success");
+                        onChanged();
+                      }}
                     >
-                      Aynı
+                      Kaldır
                     </ConfirmButton>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      disabled={busyId === p.entity_a_id + p.entity_b_id}
-                      onClick={() => resolve(p.entity_a_id, p.entity_b_id, "reject")}
-                    >
-                      Farklı
-                    </Button>
-                  </div>
-                </div>
+                  </span>
+                </li>
               );
             })}
-          </div>
-        </div>
-      )}
-
-      <div>
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-text-tertiary">Olası eşleşme adayları</h3>
-          {/* Faz 11 (F29): otomatik tespit isim benzerliğine bakıyor; birbirine benzemeyen
-              takma adlar taşıyan aynı aktör için hiçbir aday üretmiyor ve kullanıcının
-              çıkış yolu yoktu. */}
-          <SameAsManualDialog entityId={entityId} onSuggested={() => { onChanged(); reloadPending(); }} />
-        </div>
-        {candidates.length === 0 ? (
-          <EmptyState
-            title="Aday bulunamadı"
-            description="Adaylar ad/diğer ad benzerliğine göre otomatik hesaplanır. Aynı aktörün isimleri birbirine benzemiyorsa (tehdit gruplarında sık) aday çıkmaz — 'Elle eşleştir' ile kendin bildirebilirsin."
-          />
-        ) : (
-          <div className="flex flex-col gap-2">
-            {candidates.map((c) => (
-              <div key={c.entity_id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3">
-                <div className="text-sm">
-                  <Link href={`/entities/${c.entity_id}`} className="text-foreground hover:underline">
-                    {c.name}
-                  </Link>{" "}
-                  <span className="font-mono text-xs tabular-nums text-text-tertiary">%{Math.round(c.score * 100)} benzerlik</span>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busyId === c.entity_id || suggestedIds.has(c.entity_id)}
-                  onClick={() => suggest(c.entity_id)}
-                >
-                  <Plus aria-hidden className="h-3.5 w-3.5" />
-                  {suggestedIds.has(c.entity_id) ? "Önerildi" : "Öner"}
-                </Button>
-              </div>
-            ))}
-          </div>
+          </ul>
         )}
       </div>
+      {candidates.error && <ErrorState error={candidates.error} onRetry={candidates.reload} />}
+      {!!candidates.data?.length && (
+        <Section title="İlişki adayları" count={candidates.data.length} hint="Aynı metinde ya da olayda geçiyorlar. Bu tek başına bir ilişki değildir; varsa ne olduğunu sen yaz.">
+          <ul className="-mt-3 divide-y divide-line">
+            {candidates.data.map((c) => (
+              <RelationCandidateRow key={c.entity_id} entityId={entityId} name={name} candidate={c} onCreated={onChanged} />
+            ))}
+          </ul>
+        </Section>
+      )}
     </div>
   );
 }
 
-/** Faz 19 — ilişki adayları.
- *
- * Ölçüm (2026-09-05): 5 entity, aralarında 0 ilişki. `ENTITY_RELATION` Faz 10'da yazılabilir
- * hale gelmişti ve gerçek kullanımda hiç yazılmadı — Faz 16/17/18'in aynı deseni: mekanizma
- * var, onu tetikleyecek iş akışı yok. Eksik olan şuydu: "bu entity kiminle ilişkili olabilir"
- * sorusunun cevabı hiçbir yerde durmuyordu.
- *
- * Kart bilerek iki ayrı kanıt gösteriyor ve tek bir skora indirgemiyor: ortak olay
- * kullanıcının kendi kurduğu bir bağ (güçlü), metinde birlikte anılma ise aynı haberde iki
- * adın geçmesi olabilir (zayıf). İlişkinin TÜRÜNÜ sistem önermiyor — "OpenAI Astra'yı
- * geliştirdi" ile "Astra OpenAI'ın ürünü" arasındaki fark anlamsal bir karar.
- */
-function RelationCandidates({
-  entityId,
-  candidates,
-  onCreated,
-}: {
-  entityId: string;
-  candidates: RelationCandidate[];
-  onCreated: () => void;
-}) {
-  if (candidates.length === 0) return null;
-  return (
-    <section>
-      <h3 className="mb-1 text-sm font-medium uppercase tracking-wide text-text-tertiary">
-        İlişki adayları ({candidates.length})
-      </h3>
-      <p className="mb-3 max-w-2xl text-xs leading-relaxed text-text-secondary">
-        Bu kayıtlar bu varlıkla aynı iddia metninde ya da aynı olayda geçiyor. Sistem
-        yalnızca &quot;bu ikisi birbiriyle ilgili olabilir&quot; der; ilişkinin ne olduğunu sen
-        yazarsın. Aynı olduğu onaylanmış kayıtlar ve zaten ilişkisi kurulmuş olanlar burada
-        görünmez.
-      </p>
-      <div className="flex flex-col gap-2">
-        {candidates.map((candidate) => (
-          <RelationCandidateCard
-            key={candidate.entity_id}
-            entityId={entityId}
-            candidate={candidate}
-            onCreated={onCreated}
-          />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function RelationCandidateCard({
-  entityId,
-  candidate,
-  onCreated,
-}: {
-  entityId: string;
-  candidate: RelationCandidate;
-  onCreated: () => void;
-}) {
+function RelationCandidateRow({ entityId, name, candidate: c, onCreated }: { entityId: string; name: string; candidate: RelationCandidate; onCreated: () => void }) {
   const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [relationType, setRelationType] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const inputId = `relation-candidate-${candidate.entity_id}`;
+  const [type, setType] = useState("");
+  const [busy, setBusy] = useState(false);
+  const inputId = `iliski-${c.entity_id}`;
 
-  async function submit() {
-    if (!relationType.trim()) return;
-    setSubmitting(true);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!type.trim() || busy) return;
+    setBusy(true);
     try {
-      await api.entities.createRelation(entityId, {
-        to_entity_id: candidate.entity_id,
-        relation_type: relationType.trim(),
-      });
-      toast(`İlişki kuruldu: ${relationType.trim()} → ${candidate.name}`, "success");
-      setRelationType("");
-      setOpen(false);
+      await api.entities.createRelation(entityId, { to_entity_id: c.entity_id, relation_type: type.trim() });
+      toast(`İlişki kuruldu: ${name} ${type.trim()} ${c.name}.`, "success");
       onCreated();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "İlişki kurulamadı", "error");
+      toast(errText(err, "İlişki kurulamadı."), "error");
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Link href={`/entities/${candidate.entity_id}`} className="text-sm font-medium text-foreground hover:underline">
-            {candidate.name}
+    <li className="py-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <div className="min-w-0 flex-1 basis-60">
+          <Link href={`/entities/${c.entity_id}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
+            {c.name}
           </Link>
-          <Badge variant="secondary">{entityTypeLabel(candidate.entity_type)}</Badge>
+          <p className="text-[0.8125rem] text-text-tertiary">
+            {[entityTypeLabel(c.entity_type), c.shared_event_count > 0 && `${c.shared_event_count} ortak olay`, c.co_mention_count > 0 && `${c.co_mention_count} iddiada birlikte`].filter(Boolean).join(", ")}
+          </p>
         </div>
-        <Button size="sm" variant="outline" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          {open ? "Vazgeç" : "İlişki kur"}
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
-        {candidate.shared_event_count > 0 && (
-          <Badge variant="outline">{candidate.shared_event_count} ortak olay</Badge>
-        )}
-        {candidate.co_mention_count > 0 && (
-          <Badge variant="outline">{candidate.co_mention_count} iddiada birlikte</Badge>
-        )}
-      </div>
-
-      {candidate.shared_events.length > 0 && (
-        <ul className="flex flex-col gap-0.5">
-          {candidate.shared_events.map((ev) => (
-            <li key={ev.id}>
-              <Link href={`/events/${ev.id}`} className="text-xs text-text-secondary underline decoration-white/20 underline-offset-2 hover:text-foreground hover:decoration-white/50">
-                {ev.title}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {/* Kanıt SOURCE_FACT değil, sistemin eşleşmesi: "neden bu aday" sorusunun cevabı
-          bir skor değil, metindeki fiili eşleşme olmalı (Auditability). */}
-      {candidate.evidence.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {candidate.evidence.map((ev) => (
-            <li key={ev.claim_id} className="text-xs leading-relaxed text-pretty text-text-tertiary">
-              <span className="font-mono text-[10px] text-text-secondary">{ev.matched_on}</span> — {ev.excerpt}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {open && (
-        <div className="flex flex-wrap items-end gap-2 border-t border-border pt-2">
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <Label htmlFor={inputId}>Bu ilişki ne? (türü sen yazarsın)</Label>
-            <Input
-              id={inputId}
-              value={relationType}
-              onChange={(e) => setRelationType(e.target.value)}
-              placeholder="ör. geliştirdi, sahibi, ortak, hedef aldı"
-            />
+        <form onSubmit={submit} className="flex items-center gap-2">
+          <label htmlFor={inputId} className="sr-only">
+            {name} ile {c.name} arasındaki ilişki
+          </label>
+          <div className="w-44">
+            <TypeCombo id={inputId} value={type} onChange={setType} suggestions={RELATION_TYPES} placeholder="İlişkiyi yaz" />
           </div>
-          <Button onClick={submit} disabled={submitting || !relationType.trim()}>
-            {submitting ? "Kuruluyor…" : "Kaydet"}
+          <Button type="submit" size="sm" variant="outline" disabled={busy || !type.trim()}>
+            Kur
           </Button>
-        </div>
+        </form>
+      </div>
+      {(c.evidence.length > 0 || c.shared_events.length > 0) && (
+        <Disclosure label="Neden aday?" className="mt-1.5">
+          <ul className="flex flex-col gap-1.5 text-[0.8125rem] leading-relaxed text-text-secondary">
+            {c.shared_events.map((e) => (
+              <li key={e.id}>
+                Ortak olay:{" "}
+                <Link href={`/events/${e.id}`} className="link">
+                  {e.title}
+                </Link>
+              </li>
+            ))}
+            {c.evidence.map((e) => (
+              <li key={e.claim_id}>
+                <Link href={`/claims/view?id=${encodeURIComponent(e.claim_id)}`} className="hover:text-foreground hover:underline">
+                  “{e.matched_on}”: {e.excerpt}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
       )}
-    </div>
+    </li>
+  );
+}
+
+function NewRelation({ entityId, onCreated }: { entityId: string; onCreated: () => void }) {
+  const toast = useToast();
+  const [targetId, setTargetId] = useState<string | null>(null);
+  const [type, setType] = useState("");
+  const [confidence, setConfidence] = useState(0.5);
+  return (
+    <DialogForm
+      submitLabel="İlişkiyi ekle"
+      busyLabel="Ekleniyor…"
+      ready={!!targetId && !!type.trim()}
+      onSubmit={async () => {
+        await api.entities.createRelation(entityId, { to_entity_id: targetId as string, relation_type: type.trim(), confidence });
+        toast("İlişki eklendi.", "success");
+        onCreated();
+      }}
+    >
+      <Field id="iliski-turu" label="İlişki">
+        <TypeCombo id="iliski-turu" value={type} onChange={setType} suggestions={RELATION_TYPES} placeholder="Örnek: geliştirdi" />
+      </Field>
+      <Field id="iliski-hedef" label="Kiminle?">
+        <EntityPicker id="iliski-hedef" value={targetId} onChange={setTargetId} exclude={[entityId]} />
+      </Field>
+      <Field id="iliski-guven" label="Ne kadar eminsin?">
+        <div className="flex items-center gap-4">
+          <input id="iliski-guven" type="range" min={0} max={1} step={0.05} value={confidence} onChange={(e) => setConfidence(Number(e.target.value))} className="h-6 flex-1 accent-foreground" />
+          <output htmlFor="iliski-guven" className="w-10 text-right font-display text-lg font-medium tabular-nums">
+            {fmtScore(confidence)}
+          </output>
+        </div>
+      </Field>
+    </DialogForm>
+  );
+}
+
+function SameAs({ entityId, confirmed, onChanged }: { entityId: string; confirmed: EntityRecall["same_as"]; onChanged: () => void }) {
+  const toast = useToast();
+  const candidates = useApi(() => api.entities.sameAsCandidates(entityId), [entityId]);
+  const pending = useApi(() => api.entities.pendingSameAs(), [entityId]);
+  const [busy, setBusy] = useState(false);
+  const mine = (pending.data ?? []).filter((p) => p.entity_a_id === entityId || p.entity_b_id === entityId);
+  const suggested = new Set(mine.flatMap((p) => [p.entity_a_id, p.entity_b_id]));
+  const open = (candidates.data ?? []).filter((c) => !suggested.has(c.entity_id));
+
+  async function act(work: () => Promise<unknown>, done: string) {
+    setBusy(true);
+    try {
+      await work();
+      toast(done, "success");
+      candidates.reload();
+      pending.reload();
+      onChanged();
+    } catch (err) {
+      toast(errText(err, "Karar kaydedilemedi."), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const error = candidates.error ?? pending.error;
+  return (
+    <Section title="Aynı varlık olabilir" count={mine.length + open.length || null} aside={<SameAsManualDialog entityId={entityId} onSuggested={pending.reload} />}>
+      {error && <ErrorState error={error} onRetry={() => (candidates.reload(), pending.reload())} />}
+      {confirmed.length > 0 && (
+        <p className="mb-2">
+          Aynı varlık sayılan kayıtlar:{" "}
+          {confirmed.map((o, i) => (
+            <span key={o.id}>
+              {i > 0 && ", "}
+              <Link href={`/entities/${o.id}`} className="link">
+                {o.name}
+              </Link>
+            </span>
+          ))}
+        </p>
+      )}
+      {!error && candidates.data && mine.length + open.length === 0 && confirmed.length === 0 && <p className="text-text-tertiary">Adı buna benzeyen başka bir varlık yok.</p>}
+      <ul className="-mt-2 divide-y divide-line">
+        {mine.map((p) => {
+          const [otherId, other] = p.entity_a_id === entityId ? [p.entity_b_id, p.entity_b_name] : [p.entity_a_id, p.entity_a_name];
+          return (
+            <li key={otherId} className="py-2.5">
+              <Link href={`/entities/${otherId}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                {other}
+              </Link>
+              <span className="block text-[0.8125rem] text-text-tertiary">onayını bekliyor, ad benzerliği {fmtPercent(p.confidence)}</span>
+              <span className="mt-2 flex flex-wrap gap-2">
+                <ConfirmButton
+                  size="xs"
+                  variant="secondary"
+                  confirmLabel="İki kayıt aynı varlık sayılacak."
+                  confirmAction="Aynı olduğunu onayla"
+                  onConfirm={() => act(() => api.entities.confirmSameAs(p.entity_a_id, p.entity_b_id), "İki kayıt aynı varlık olarak bağlandı.")}
+                >
+                  Aynı varlık
+                </ConfirmButton>
+                <Button size="xs" variant="outline" disabled={busy} onClick={() => act(() => api.entities.rejectSameAs(p.entity_a_id, p.entity_b_id), "Kayıtlar farklı varlık sayıldı.")}>
+                  Farklı
+                </Button>
+              </span>
+            </li>
+          );
+        })}
+        {open.map((c) => (
+          <li key={c.entity_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+            <span className="min-w-0">
+              <Link href={`/entities/${c.entity_id}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                {c.name}
+              </Link>
+              <span className="block text-[0.8125rem] text-text-tertiary">ad benzerliği {fmtPercent(c.score)}</span>
+            </span>
+            <Button size="xs" variant="outline" disabled={busy} onClick={() => act(() => api.entities.suggestSameAs(entityId, c.entity_id), "Öneri eklendi, onayını bekliyor.")}>
+              Aynı olabilir
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {(mine.length > 0 || open.length > 0) && <p className="mt-2 text-[0.8125rem] text-text-tertiary">{fmtInt(mine.length)} öneri onay bekliyor. Kayıtlar hiçbir durumda birleştirilmez.</p>}
+    </Section>
   );
 }

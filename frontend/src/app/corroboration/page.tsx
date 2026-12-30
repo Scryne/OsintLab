@@ -1,31 +1,31 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, Eye, GitMerge, Layers, Link2, ShieldAlert, Zap } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { api } from "@/lib/api";
-import { useApi } from "@/lib/use-api";
-import type {
-  CandidateClaim,
-  CandidateKind,
-  ClaimLinkBatchResult,
-  CorroborationCandidate,
-  ObservationCorroborationCandidate,
-} from "@/lib/types";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { ErrorState, EmptyState } from "@/components/ui/state";
-import { SkeletonRows } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ConfidenceBadge } from "@/components/provenance/confidence";
-import { useToast } from "@/components/ui/toast";
-import { ConfirmButton } from "@/components/ui/confirm-button";
+import { errText, firstLine, fmtDate, fmtInt, fmtScore, restLines } from "@/lib/format";
 import { statusLabel } from "@/lib/labels";
+import { useApi } from "@/lib/use-api";
+import type { CandidateClaim, CandidateKind, ClaimLinkBatchResult, CorroborationCandidate, ObservationCorroborationCandidate } from "@/lib/types";
+import { PageHeader, RawText } from "@/components/desk/page";
+import { DetailPane, ListRow, SelectionBar, Workbench, useListKeys, useSelection } from "@/components/desk/workbench";
+import { ConfidenceBadge, ConfidenceRuler, SUPPORTED_THRESHOLD } from "@/components/provenance/confidence";
+import { ProvenanceBlock } from "@/components/provenance/provenance-label";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmButton } from "@/components/ui/confirm-button";
+import { Kbd } from "@/components/ui/kbd";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state";
+import { TabCount, Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/toast";
 
-/** `SUPPORTED` eşiği — `confidence.py`'nin `SUPPORTED_THRESHOLD`'u. */
-const SUPPORTED_THRESHOLD = 0.45;
+type Tab = "pairs" | "observations" | "warnings";
 
-type Tab = "corroboration" | "observations" | "warnings";
+type Row =
+  | { type: "pair"; key: string; data: CorroborationCandidate }
+  | { type: "observation"; key: string; data: ObservationCorroborationCandidate };
 
 const KIND_LABEL: Record<CandidateKind, string> = {
   CORROBORATION: "Bağımsız doğrulama",
@@ -34,659 +34,444 @@ const KIND_LABEL: Record<CandidateKind, string> = {
   SAME_SOURCE_DUPLICATE: "Aynı kaynaktan yineleme",
 };
 
-/** Faz 17 — Corroboration Çalışma Ekranı.
- *
- * Faz 16 kuyruğu eritti ve şunu bıraktı: 44 claim'in 43'ü `REPORTED`, confidence 0.28–0.30'da
- * yığılmış. Sebep bir bug değil — tek kaynaklı bir claim `0.40 × güvenilirlik` alıyor, yani
- * `SUPPORTED` eşiği (0.45) tek kaynakla YAPISAL OLARAK erişilemez. Confidence'ın kalan %60'ı
- * (bağımsızlık + kanıt + doğrulama) 44 claim'de sıfır kez açıldı: mekanizma vardı, onu
- * tetikleyecek iş akışı yoktu.
- *
- * Bu ekran o akış. Faz 16'nın dersi birebir uygulanıyor: sorun "insan karar veriyor" değil,
- * kararın pahalı olması — bir claim'i doğrulayan diğerini bulmak 44 kaydı gözle taramak
- * demekti. */
+/** Uçlar en güçlü adayları önce verir; sınıra gelindiyse başlık bunu söyler. */
+const LIMIT = 300;
+
+const pairKey = (c: CorroborationCandidate) => [c.claim_a.id, c.claim_b.id].sort().join("|");
+
+const EMPTY: Record<Tab, { title: string; description: string }> = {
+  pairs: { title: "Doğrulama adayı yok", description: "Aynı olayı anlatan ve bağımsız kaynaktan gelen iki iddia bulunamadı. Yeni içerik terfi ettikçe burası dolar." },
+  observations: { title: "Gözlemlerden aday çıkmadı", description: "Doğrulayanı olmayan iddialar, bekleyen ham gözlemler arasında aranır. Şu an aynı olayı bağımsız olarak veren bir gözlem yok." },
+  warnings: { title: "Uyarı yok", description: "Türetilmiş kaynak ya da yinelenen kayıt bulunmadı." },
+};
+
+/** Doğrulama: tek kaynaklı iddia 0,45 eşiğini kendi başına geçemez (kaynak en çok 0,40 verir).
+ * Bu ekran ikinci, bağımsız kaynağı bulur ve bağı kurmanın puanı nereye taşıyacağını gösterir. */
 export default function CorroborationPage() {
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>("corroboration");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [tab, setTab] = useState<Tab>("pairs");
+  const [currentKey, setCurrentKey] = useState<string | null>(null);
+  const [opened, setOpened] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ClaimLinkBatchResult | null>(null);
 
-  const { data: candidates, error, loading, reload } = useApi(
-    () => api.claims.corroborationCandidates({ limit: 300 }),
-    []
-  );
-  const { data: claims, reload: reloadClaims } = useApi(() => api.claims.list(), []);
-  // Faz 28 — ters yönlü arama. Ayrı bir uç: claim ↔ claim araması ikinci claim'in ZATEN var
-  // olmasını gerektiriyor, oysa doğrulayan çoğu zaman hâlâ ham gözlem olarak duruyor.
-  const {
-    data: obsCandidates,
-    error: obsError,
-    loading: obsLoading,
-    reload: reloadObs,
-  } = useApi(() => api.claims.observationCandidates({ limit: 300 }), []);
+  const pairs = useApi(() => api.claims.corroborationCandidates({ limit: LIMIT }), []);
+  // İddia ↔ gözlem araması ayrı bir uç: doğrulayan çoğu zaman hâlâ ham gözlem olarak durur.
+  const observations = useApi(() => api.claims.observationCandidates({ limit: LIMIT }), []);
+  const claims = useApi(() => api.claims.list(), []);
 
-  const corroboration = useMemo(
-    () => (candidates ?? []).filter((c) => c.kind === "CORROBORATION"),
-    [candidates]
-  );
-  const warnings = useMemo(
-    () => (candidates ?? []).filter((c) => c.kind !== "CORROBORATION"),
-    [candidates]
-  );
+  const linkable = useMemo(() => (pairs.data ?? []).filter((c) => c.kind === "CORROBORATION"), [pairs.data]);
+  const warnings = useMemo(() => (pairs.data ?? []).filter((c) => c.kind !== "CORROBORATION"), [pairs.data]);
+  const fromObservations = useMemo(() => (observations.data ?? []).filter((c) => c.kind === "CORROBORATION"), [observations.data]);
 
-  const obsCorroboration = useMemo(
-    () => (obsCandidates ?? []).filter((c) => c.kind === "CORROBORATION"),
-    [obsCandidates]
+  const rows: Row[] = useMemo(
+    () =>
+      tab === "observations"
+        ? fromObservations.map((data) => ({ type: "observation", key: `${data.claim_id}|${data.observation_id}`, data }))
+        : (tab === "pairs" ? linkable : warnings).map((data) => ({ type: "pair", key: pairKey(data), data })),
+    [tab, linkable, warnings, fromObservations]
   );
-  const shown = tab === "corroboration" ? corroboration : warnings;
+  const source = tab === "observations" ? observations : pairs;
+  const selection = useSelection(tab === "pairs" ? rows.map((r) => r.key) : []);
+  const found = rows.findIndex((r) => r.key === currentKey);
+  const index = found >= 0 ? found : 0;
+  const current = rows[index] ?? null;
 
-  // Seçim türevi: görünür olmayan bir çift seçili SAYILMAZ (Faz 16'da kuyrukta alınan karar).
-  const visibleKeys = useMemo(() => new Set(corroboration.map(pairKey)), [corroboration]);
-  const activeSelection = useMemo(
-    () => selected.filter((k) => visibleKeys.has(k)),
-    [selected, visibleKeys]
-  );
-
-  function toggle(key: string, on: boolean) {
-    setSelected((prev) => (on ? [...new Set([...prev, key])] : prev.filter((k) => k !== key)));
+  function reloadAll() {
+    pairs.reload();
+    observations.reload();
+    claims.reload();
   }
-
-  /** Faz 17 — uyarı kategorisinin eksik yarısı.
-   *
-   * Ekran yinelemeyi tespit ediyordu ama ne yapılacağını söylemiyordu; Faz 11/16'nın tekrar
-   * eden dersi: bir sorunu görünür kılıp aksiyonunu vermemek işin yarısı. Yineleme SİLİNMEZ
-   * (History Is Immutable) — eskisinin `valid_to`'su yenisinin `valid_from`'unda kapanır,
-   * yani kayıt grafta durmaya devam eder ama artık iki kez sayılmaz. */
-  async function closeDuplicate(candidate: CorroborationCandidate) {
-    const [older, newer] = [candidate.claim_a, candidate.claim_b].sort(
-      (x, y) => new Date(x.valid_from).getTime() - new Date(y.valid_from).getTime()
-    );
+  async function run(work: () => Promise<void>, fallback: string) {
+    if (busy) return;
     setBusy(true);
     try {
-      await api.claims.addSupersede(newer.id, older.id);
-      toast("Yineleme kapatıldı — eski kayıt silinmedi, geçerliliği sonlandı", "success");
-      reload();
-      reloadClaims();
+      await work();
+      reloadAll();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Kapatma başarısız", "error");
+      toast(errText(err, fallback), "error");
     } finally {
       setBusy(false);
     }
   }
 
-  /** Faz 28 — gözlemi promote edip doğrulayan olarak bağlar.
-   *
-   * Bu, çift yönlü bir kenar çekmekten farklı ve daha ağır bir iş: grafta YENİ BİR CLAIM
-   * doğuyor ve claim silinemez (History Is Immutable). Bu yüzden tek tıkla değil, onaylı
-   * bir düğmeyle yapılıyor ve öneri alanları (kaynak + hedef) kullanıcıya gösteriliyor. */
-  async function promoteAsCorroborator(candidate: ObservationCorroborationCandidate) {
-    if (!candidate.suggested_source_id) {
-      toast("Bu gözlemin kaynağı çözülemedi — önce Kaynaklar'dan ekle", "error");
-      return;
-    }
-    setBusy(true);
-    try {
-      await api.observations.promote(candidate.observation_id, {
-        source_id: candidate.suggested_source_id,
-        about_entity_id: candidate.claim_about_entity_id,
-        about_event_id: candidate.claim_about_event_id,
-        corroborates: [candidate.claim_id],
-      });
-      toast("Gözlem terfi ettirildi ve doğrulayan olarak bağlandı", "success");
-      reload();
-      reloadObs();
-      reloadClaims();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Terfi başarısız", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function link(pairs: CorroborationCandidate[], kind: "CORROBORATES" | "CONTRADICTS") {
-    if (!pairs.length) return;
-    setBusy(true);
-    try {
-      const res = await api.claims.linkBatch(
-        pairs.map((p) => ({ claim_a_id: p.claim_a.id, claim_b_id: p.claim_b.id, link: kind }))
-      );
+  const link = (list: CorroborationCandidate[], kind: "CORROBORATES" | "CONTRADICTS") =>
+    run(async () => {
+      const res = await api.claims.linkBatch(list.map((p) => ({ claim_a_id: p.claim_a.id, claim_b_id: p.claim_b.id, link: kind })));
       setResult(res);
-      setSelected([]);
-      toast(
-        `${res.linked} bağ kuruldu` + (res.skipped ? ` · ${res.skipped} reddedildi` : ""),
-        res.linked > 0 ? "success" : "default"
-      );
-      reload();
-      reloadClaims();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Bağlama başarısız", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
+      selection.clear();
+      toast(`${fmtInt(res.linked)} bağ kuruldu.${res.skipped ? ` ${res.skipped} çift reddedildi.` : ""}`, res.linked ? "success" : "default");
+    }, "Bağ kurulamadı.");
+
+  /** Yineleme silinmez: eskisinin geçerliliği yenisinin başladığı anda sonlanır, kayıt durur. */
+  const closeDuplicate = (c: CorroborationCandidate) =>
+    run(async () => {
+      const [older, newer] = [c.claim_a, c.claim_b].sort((x, y) => new Date(x.valid_from).getTime() - new Date(y.valid_from).getTime());
+      await api.claims.addSupersede(newer.id, older.id);
+      toast("Yineleme kapatıldı. Eski iddia silinmedi, geçerliliği sonlandı.", "success");
+    }, "Yineleme kapatılamadı.");
+
+  const promote = (c: ObservationCorroborationCandidate) =>
+    run(async () => {
+      if (!c.suggested_source_id) return;
+      await api.observations.promote(c.observation_id, {
+        source_id: c.suggested_source_id,
+        about_entity_id: c.claim_about_entity_id,
+        about_event_id: c.claim_about_event_id,
+        corroborates: [c.claim_id],
+      });
+      toast("Gözlem terfi etti ve iddiayı doğrulayan olarak bağlandı.", "success");
+    }, "Terfi tamamlanamadı.");
+
+  useListKeys({
+    count: rows.length,
+    index,
+    setIndex: (i) => setCurrentKey(rows[i].key),
+    keys: {
+      x: () => tab === "pairs" && current && selection.toggle(current.key),
+      d: () => {
+        if (tab !== "pairs") return;
+        const chosen = selection.some ? linkable.filter((c) => selection.has(pairKey(c))) : current?.type === "pair" ? [current.data] : [];
+        if (chosen.length) link(chosen, "CORROBORATES");
+      },
+    },
+  });
+
+  const live = (claims.data ?? []).filter((c) => !c.valid_to);
+  const contradicted = live.filter((c) => c.knowledge_state === "CONTRADICTED").length;
+  const supported = live.filter((c) => c.confidence >= SUPPORTED_THRESHOLD && c.knowledge_state !== "CONTRADICTED").length;
+  // Bir iddia birden çok çiftte geçebilir; başlık çifti değil iddiayı sayar.
+  const total = new Set([...linkable.flatMap((c) => [c.claim_a.id, c.claim_b.id]), ...fromObservations.map((c) => c.claim_id)]).size;
+  const capped = pairs.data?.length === LIMIT || observations.data?.length === LIMIT;
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <header>
-        <h1 className="font-display text-[2rem] font-semibold tracking-tight text-balance text-foreground">
-          Doğrulama
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-text-secondary">
-          Aynı olayı anlatan iddialar önerilir; bağımsız iki kaynak birbirini doğruladığında güven skoru yükselir. Tek kaynaklı bir iddia eşiği tek başına geçemez — güven skorunun %40&apos;ı kaynaktan gelir, kalan %60 ancak burada açılır.
-        </p>
-      </header>
-
-      {claims && <Scoreboard claims={claims} candidateCount={corroboration.length} />}
-
-      <Tabs value={tab} onValueChange={(v) => v && setTab(v as Tab)}>
-        {/* Sayaçlar dolunca üç sekme dar ekrana sığmıyor: sekme şeridi kendi içinde kayar,
-            sayfa yatay taşmaz (kaynak detayındaki desenin aynısı). */}
-        <div className="overflow-x-auto">
-          <TabsList className="w-max">
-            <TabsTrigger value="corroboration">
-              Doğrulama adayları{corroboration.length > 0 ? ` · ${corroboration.length}` : ""}
-            </TabsTrigger>
-            <TabsTrigger value="observations">
-              Gözlemden doğrulama{obsCorroboration.length > 0 ? ` · ${obsCorroboration.length}` : ""}
-            </TabsTrigger>
-            <TabsTrigger value="warnings">
-              Uyarılar{warnings.length > 0 ? ` · ${warnings.length}` : ""}
-            </TabsTrigger>
-          </TabsList>
-        </div>
-      </Tabs>
-
-      {tab === "corroboration" && corroboration.length > 0 && (
-        <div
-          className={
-            activeSelection.length
-              ? "glass-panel sticky top-3 z-20 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3"
-              : "flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3"
-          }
-        >
-          <Checkbox
-            checked={activeSelection.length === corroboration.length && corroboration.length > 0}
-            indeterminate={activeSelection.length > 0 && activeSelection.length < corroboration.length}
-            onCheckedChange={(on) => setSelected(on ? corroboration.map(pairKey) : [])}
-            aria-label="Tüm doğrulama adaylarını seç"
-          />
-          <span className="text-sm text-text-secondary">
-            {activeSelection.length ? (
+    <Workbench
+      listLabel="Doğrulama adayları"
+      detailTitle={current ? "Aday ayrıntısı" : "Aday"}
+      open={opened && !!current}
+      onClose={() => setOpened(false)}
+      header={
+        <PageHeader
+          title={!pairs.data || !observations.data ? "Doğrulama" : total ? `${capped ? "En az " : ""}${fmtInt(total)} iddia ikinci bir kaynakla güçlenebilir` : "Doğrulanabilecek yeni bir çift yok"}
+          lead={
+            claims.data && (
               <>
-                <strong className="tabular-nums text-foreground">{activeSelection.length}</strong> çift
-                seçili
+                Geçerli {fmtInt(live.length)} iddianın {fmtInt(supported)} tanesi 0,45 eşiğini geçti, {fmtInt(contradicted)} tanesi çelişkili, kalanı tek kaynakta. Kaynak tek
+                başına en çok 0,40 verir; gerisi bağımsız doğrulama ve kanıtla açılır.
               </>
-            ) : (
-              <>
-                <span className="tabular-nums text-foreground">{corroboration.length}</span> aday çift
-              </>
-            )}
-          </span>
-          <div className="ml-auto">
-            <Button
-              size="sm"
-              disabled={!activeSelection.length || busy}
-              onClick={() =>
-                link(
-                  corroboration.filter((c) => activeSelection.includes(pairKey(c))),
-                  "CORROBORATES"
-                )
-              }
-            >
-              <Zap aria-hidden className="h-4 w-4" />
-              Doğrular olarak bağla
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {result && <LinkResult result={result} onDismiss={() => setResult(null)} />}
-
-      {/* Gözlem sekmesinin kendi yükleme/hata durumu var — üstteki claim çifti
-          durumları orada gösterilirse "Uyarı yok" gibi alakasız bir boş durum beliriyordu. */}
-      {tab !== "observations" && loading && <SkeletonRows />}
-      {tab !== "observations" && error && <ErrorState error={error} onRetry={reload} />}
-      {tab !== "observations" && !loading && !error && shown.length === 0 && (
-        <EmptyState
-          title={tab === "corroboration" ? "Doğrulama adayı yok" : "Uyarı yok"}
-          description={
-            tab === "corroboration"
-              ? "Aynı olayı anlatan, bağımsız kaynaklardan gelen bir iddia çifti bulunamadı. Yeni içerik toplandıkça burası dolar."
-              : "Türetilmiş kaynak ya da yinelenen kayıt tespit edilmedi."
+            )
           }
         />
-      )}
-
-      {tab === "observations" && (
-        <div className="flex flex-col gap-3">
-          {obsLoading && <SkeletonRows />}
-          {obsError && <ErrorState error={obsError} onRetry={reloadObs} />}
-          {!obsLoading && !obsError && obsCorroboration.length === 0 && (
-            <EmptyState
-              title="Gözlemlerden doğrulama adayı yok"
-              description="Doğrulayanı olmayan iddiaları, sistemde bekleyen ham gözlemler arasında arıyoruz. Aday çıkmaması kaynakların aynı olayı bağımsız olarak raporlamadığı anlamına gelir — yeni içerik toplandıkça burası dolar."
-            />
+      }
+      toolbar={
+        <>
+          <Tabs value={tab} onValueChange={(v) => v && setTab(v as Tab)}>
+            <TabsList className="px-4 md:pl-8" aria-label="Aday türü">
+              <TabsTrigger value="pairs">
+                İddia çiftleri <TabCount value={linkable.length} />
+              </TabsTrigger>
+              <TabsTrigger value="observations">
+                Bekleyen gözlemler <TabCount value={fromObservations.length} />
+              </TabsTrigger>
+              <TabsTrigger value="warnings">
+                Bağımsız olmayanlar <TabCount value={warnings.length} />
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          {tab === "pairs" && linkable.length > 0 && (
+            <SelectionBar className="border-b-0">
+              <Checkbox checked={selection.all} indeterminate={selection.some && !selection.all} onCheckedChange={selection.setAll} aria-label="Bütün çiftleri seç" />
+              <span className="text-[0.8125rem] text-text-secondary tabular-nums">
+                {selection.some ? `${selection.selected.length} çift seçili` : `${fmtInt(linkable.length)} çift`}
+              </span>
+              {selection.some && (
+                <Button size="sm" className="ml-auto" disabled={busy} onClick={() => link(linkable.filter((c) => selection.has(pairKey(c))), "CORROBORATES")}>
+                  Seçilenleri doğrular olarak bağla <Kbd>D</Kbd>
+                </Button>
+              )}
+            </SelectionBar>
           )}
-          {obsCorroboration.map((candidate) => (
-            <ObservationPairCard
-              key={`${candidate.claim_id}|${candidate.observation_id}`}
-              candidate={candidate}
-              onPromote={() => promoteAsCorroborator(candidate)}
-              busy={busy}
-            />
-          ))}
-        </div>
-      )}
-
-      <div className="flex flex-col gap-3">
-        {tab !== "observations" && shown.map((candidate) => (
-          <PairCard
-            key={pairKey(candidate)}
-            candidate={candidate}
-            selected={activeSelection.includes(pairKey(candidate))}
-            onToggle={(on) => toggle(pairKey(candidate), on)}
-            onLink={(kind) => link([candidate], kind)}
-            onCloseDuplicate={() => closeDuplicate(candidate)}
+        </>
+      }
+      list={
+        <>
+          {result && <LinkResult result={result} onDismiss={() => setResult(null)} />}
+          {source.loading && !source.data && <SkeletonRows count={8} className="px-4 md:pl-8" />}
+          {source.error && (
+            <div className="p-4 md:pl-8">
+              <ErrorState error={source.error} onRetry={source.reload} />
+            </div>
+          )}
+          {source.data && rows.length === 0 && (
+            <div className="px-4 md:pl-8">
+              <EmptyState {...EMPTY[tab]} />
+            </div>
+          )}
+          <ol>
+            {rows.map((row, i) => (
+              <ListRow
+                key={row.key}
+                id={`aday-${i}`}
+                active={i === index}
+                label={row.type === "pair" ? firstLine(row.data.claim_a.text) : firstLine(row.data.claim_text)}
+                onOpen={() => {
+                  setCurrentKey(row.key);
+                  setOpened(true);
+                }}
+                lead={
+                  tab === "pairs" ? (
+                    <Checkbox checked={selection.has(row.key)} onCheckedChange={(on) => selection.toggle(row.key, on)} aria-label={`Çifti seç: ${firstLine(row.type === "pair" ? row.data.claim_a.text : "", 60)}`} />
+                  ) : undefined
+                }
+              >
+                <RowBody row={row} />
+              </ListRow>
+            ))}
+          </ol>
+        </>
+      }
+      detail={
+        !current ? (
+          <p className="px-8 py-10 text-text-secondary">{source.loading ? "Yükleniyor…" : "Gösterilecek aday yok."}</p>
+        ) : current.type === "pair" ? (
+          <PairDetail
+            key={current.key}
+            candidate={current.data}
             busy={busy}
+            onLink={(kind) => link([current.data], kind)}
+            onCloseDuplicate={() => closeDuplicate(current.data)}
           />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** Faz 28 — claim ↔ gözlem adayı kartı.
- *
- * `PairCard`tan ayrı bir bileşen, çünkü taraflardan biri claim DEĞİL: karşı tarafın
- * confidence'ı, durumu, kaynağı yok — henüz bir iddia değil, ham veri. Aynı karta zorlamak
- * gözlemin yarısı boş bir claim gibi görünmesine yol açardı. */
-function ObservationPairCard({
-  candidate,
-  onPromote,
-  busy,
-}: {
-  candidate: ObservationCorroborationCandidate;
-  onPromote: () => void;
-  busy: boolean;
-}) {
-  return (
-    <article className="rounded-xl border border-border bg-surface p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="secondary" className="gap-1">
-          <Eye aria-hidden className="h-3 w-3" />
-          Gözlemden doğrulama
-        </Badge>
-        <span className="font-mono text-xs tabular-nums text-text-tertiary">
-          ortaklık {candidate.rare_overlap.toFixed(3)}
-        </span>
-        {candidate.observation_dismissed && (
-          <Badge variant="outline" className="border-priority-high/40 text-priority-high-text">
-            daha önce elenmişti
-          </Badge>
-        )}
-      </div>
-
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-wide text-text-tertiary">
-            Doğrulanacak iddia
-          </p>
-          <p className="mt-1 text-sm leading-snug text-pretty text-foreground">
-            {candidate.claim_text.split("\n")[0]}
-          </p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-text-tertiary">
-            {candidate.claim_knowledge_state && (
-              <ConfidenceBadge
-                state={candidate.claim_knowledge_state}
-                confidence={candidate.claim_confidence ?? undefined}
-              />
-            )}
-            {candidate.claim_source_name}
-          </div>
-        </div>
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-wide text-text-tertiary">
-            Doğrulayabilecek ham gözlem
-          </p>
-          <p className="mt-1 text-sm leading-snug text-pretty text-foreground">
-            {candidate.observation_text.split("\n")[0]}
-          </p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-text-tertiary">
-            {candidate.suggested_source_name ?? candidate.observation_host ?? "kaynak çözülemedi"}
-            <span>{candidate.days_apart.toFixed(1)} gün arayla</span>
-          </div>
-        </div>
-      </div>
-
-      <ul className="mt-3 flex flex-col gap-1">
-        {candidate.reasons.map((r) => (
-          <li key={r} className="text-xs leading-relaxed text-text-secondary">
-            {r}
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        {candidate.projected_confidence != null && candidate.claim_confidence != null && (
-          <span className="flex items-center gap-1.5 text-xs tabular-nums text-text-secondary">
-            {candidate.claim_confidence.toFixed(2)}
-            <ArrowRight aria-hidden className="h-3 w-3" />
-            <strong className="text-confidence-supported-text">
-              {candidate.projected_confidence.toFixed(2)}
-            </strong>
-          </span>
-        )}
-        <div className="ml-auto">
-          {/* Promote geri alınamaz (claim silinmez, History Is Immutable) — bu yüzden
-              onaylı düğme, tek tık değil. */}
-          {candidate.suggested_source_id ? (
-            <ConfirmButton
-              size="sm"
-              onConfirm={busy ? () => {} : onPromote}
-              confirmLabel="Terfi ettirilsin ve bağlansın mı?"
-              confirmAction="Terfi ettir ve bağla"
-            >
-              <Zap aria-hidden className="h-4 w-4" />
-              Terfi ettir ve doğrulayan olarak bağla
-            </ConfirmButton>
-          ) : (
-            <span className="text-xs text-priority-high-text">
-              Bu gözlemin kaynağı çözülemedi — önce Kaynaklar&apos;dan ekle
-            </span>
-          )}
-        </div>
-      </div>
-    </article>
-  );
-}
-
-
-function pairKey(c: CorroborationCandidate): string {
-  return [c.claim_a.id, c.claim_b.id].sort().join("|");
-}
-
-/** Fazın karnesi: kaç claim eşiği geçti. Faz 16'nın kuyruk sağlığı şeridinin karşılığı —
- * ilerlemenin görünmediği bir iş akışı kullanılmaz. */
-function Scoreboard({
-  claims,
-  candidateCount,
-}: {
-  claims: { confidence: number; knowledge_state: string; valid_to: string | null }[];
-  candidateCount: number;
-}) {
-  const live = claims.filter((c) => !c.valid_to);
-  const supported = live.filter((c) => c.confidence >= SUPPORTED_THRESHOLD).length;
-  const reported = live.filter(
-    (c) => c.confidence < SUPPORTED_THRESHOLD && c.knowledge_state !== "CONTRADICTED"
-  ).length;
-  const contradicted = live.filter((c) => c.knowledge_state === "CONTRADICTED").length;
-
-  return (
-    <div className="glass-panel grid grid-cols-2 gap-px overflow-hidden rounded-xl sm:grid-cols-4">
-      <Stat label="Eşiği geçen" value={supported} tone="ok" />
-      <Stat label="Tek kaynakta kalan" value={reported} tone="muted" />
-      <Stat label="Çelişkili" value={contradicted} tone="warn" />
-      <Stat label="Bekleyen aday" value={candidateCount} tone="accent" />
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone: "ok" | "muted" | "warn" | "accent";
-}) {
-  const toneClass =
-    tone === "ok"
-      ? "text-confidence-supported-text"
-      : tone === "warn"
-        ? "text-confidence-contradicted-text"
-        : tone === "accent"
-          ? "text-[var(--brand-accent)]"
-          : "text-text-secondary";
-  return (
-    <div className="flex flex-col gap-0.5 bg-surface px-4 py-3">
-      <span className="text-[11px] uppercase tracking-wide text-text-tertiary">{label}</span>
-      <span className={`font-display text-2xl font-semibold tabular-nums ${toneClass}`}>{value}</span>
-    </div>
-  );
-}
-
-function PairCard({
-  candidate,
-  selected,
-  onToggle,
-  onLink,
-  onCloseDuplicate,
-  busy,
-}: {
-  candidate: CorroborationCandidate;
-  selected: boolean;
-  onToggle: (on: boolean) => void;
-  onLink: (kind: "CORROBORATES" | "CONTRADICTS") => void;
-  onCloseDuplicate: () => void;
-  busy: boolean;
-}) {
-  const linkable = candidate.kind === "CORROBORATION";
-  return (
-    <div
-      className={`flex flex-col gap-3 rounded-lg border bg-surface p-4 ${
-        selected ? "border-[var(--brand-accent)]/50 bg-white/[0.07]" : "border-border"
-      }`}
-    >
-      <div className="flex items-start gap-3">
-        {linkable && (
-          <div className="pt-0.5">
-            <Checkbox checked={selected} onCheckedChange={onToggle} aria-label="Bu çifti seç" />
-          </div>
-        )}
-        <KindBadge kind={candidate.kind} />
-        <span className="ml-auto shrink-0 font-mono text-[11px] text-text-tertiary">
-          sinyal {candidate.rare_overlap.toFixed(2)} · {candidate.days_apart.toFixed(1)} gün
-        </span>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <ClaimSide claim={candidate.claim_a} projected={linkable ? candidate.projected_a : null} />
-        <ClaimSide claim={candidate.claim_b} projected={linkable ? candidate.projected_b : null} />
-      </div>
-
-      <ul className="flex flex-col gap-1">
-        {candidate.reasons.map((reason) => (
-          <li key={reason} className="flex items-start gap-2 text-xs leading-relaxed text-text-secondary">
-            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-white/25" />
-            {reason}
-          </li>
-        ))}
-      </ul>
-
-      <div className="flex flex-wrap items-center gap-2">
-        {linkable ? (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => onLink("CORROBORATES")}>
-            <Link2 aria-hidden className="h-4 w-4" />
-            Doğrular
-          </Button>
         ) : (
-          <p className="flex items-start gap-1.5 text-xs leading-relaxed text-priority-medium-text">
-            <ShieldAlert aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            Doğrulama bağı kurulamaz — bağımsız kaynak değiller. API bunu yalnızca uyarmıyor,
-            reddediyor.
-          </p>
-        )}
-        {/* Çelişki her tür için açık: aynı kaynak kendi kendisiyle de çelişebilir ve bu
-            değerli bir sinyaldir — bağımsızlık kısıtı yalnızca DOĞRULAMA için geçerli. */}
-        <ConfirmButton
-          onConfirm={() => onLink("CONTRADICTS")}
-          confirmLabel="İki iddia da çelişkili işaretlenecek"
-          confirmAction="Çelişki kur"
-        >
-          <GitMerge aria-hidden className="h-4 w-4" />
-          Çelişir
-        </ConfirmButton>
-        {/* Yineleme yalnızca doğrulanamaz değil, ONARILABİLİR de olmalı: aynı haberin iki
-            kaydı graf'ta iki ayrı iddia olarak duruyor. Kapatmak silmek değil — eskisinin
-            geçerliliği yenisinin başladığı anda sonlanıyor (History Is Immutable). */}
-        {(candidate.kind === "SAME_SOURCE_DUPLICATE" || candidate.kind === "SHARED_ROOT") && (
-          <ConfirmButton
-            onConfirm={onCloseDuplicate}
-            confirmLabel="Eskisinin geçerliliği kapanacak, kayıt silinmeyecek"
-            confirmAction="Yinelemeyi kapat"
-          >
-            <Layers aria-hidden className="h-4 w-4" />
-            Yinelemeyi kapat
-          </ConfirmButton>
-        )}
-      </div>
-    </div>
+          <ObservationDetail key={current.key} candidate={current.data} busy={busy} onPromote={() => promote(current.data)} />
+        )
+      }
+    />
+  );
+}
+
+/** Puanın bugünkü ve bağdan sonraki hâli. */
+function Shift({ from, to }: { from: number | null; to: number | null }) {
+  if (from == null || to == null) return null;
+  const crosses = from < SUPPORTED_THRESHOLD && to >= SUPPORTED_THRESHOLD;
+  return (
+    <span className="font-display whitespace-nowrap tabular-nums">
+      <span className="text-text-tertiary">{fmtScore(from)} → </span>
+      <span className={crosses ? "font-semibold text-confidence-supported-text" : "text-foreground"}>{fmtScore(to)}</span>
+    </span>
+  );
+}
+
+function RowBody({ row }: { row: Row }) {
+  const [first, second, meta, from, to] =
+    row.type === "pair"
+      ? [
+          row.data.claim_a.text,
+          row.data.claim_b.text,
+          row.data.kind === "CORROBORATION" ? `${row.data.claim_a.source_name} ve ${row.data.claim_b.source_name}` : `${KIND_LABEL[row.data.kind]}: ${row.data.claim_a.source_name}`,
+          row.data.claim_a.confidence,
+          row.data.projected_a,
+        ]
+      : [row.data.claim_text, row.data.observation_text, `${row.data.claim_source_name ?? "Kaynak yok"} ve ${row.data.suggested_source_name ?? row.data.observation_host ?? "çözülemeyen kaynak"}`, row.data.claim_confidence, row.data.projected_confidence];
+  return (
+    <span className="flex items-start gap-4">
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-1 leading-snug break-words">{firstLine(first)}</span>
+        <span className="mt-0.5 line-clamp-1 leading-snug break-words text-text-secondary">{firstLine(second)}</span>
+        <span className="mt-1 block truncate text-[0.8125rem] text-text-tertiary">{meta}</span>
+      </span>
+      <Shift from={from} to={to} />
+    </span>
+  );
+}
+
+function Reasons({ reasons, overlap }: { reasons: string[]; overlap: number }) {
+  return (
+    <section>
+      <h3 className="section-title mb-3">Neden aynı olay olabilir?</h3>
+      <ProvenanceBlock type="SYSTEM_INFERENCE">
+        <ul className="flex flex-col gap-1.5 text-text-secondary">
+          {reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+        <p className="mt-2 text-[0.8125rem] text-text-tertiary">
+          Ortak ayırt edici terim oranı {fmtScore(overlap)}.
+        </p>
+      </ProvenanceBlock>
+    </section>
   );
 }
 
 function ClaimSide({ claim, projected }: { claim: CandidateClaim; projected: number | null }) {
-  const crosses = projected !== null && claim.confidence < SUPPORTED_THRESHOLD && projected >= SUPPORTED_THRESHOLD;
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-black/20 p-3">
-      <p className="text-sm text-pretty text-foreground">{firstLine(claim.text)}</p>
-      <p className="font-mono text-[11px] text-text-tertiary">
-        {claim.source_name} · {new Date(claim.valid_from).toLocaleDateString("tr-TR")}
+    <div className="flex min-w-0 flex-col">
+      <Link href={`/claims/view?id=${encodeURIComponent(claim.id)}`} className="leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+        {firstLine(claim.text)}
+      </Link>
+      <p className="mt-1.5 text-[0.8125rem] text-text-tertiary">
+        {claim.source_name}, {fmtDate(claim.valid_from)}
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <ConfidenceBadge state={claim.knowledge_state} confidence={claim.confidence} />
-        {projected !== null && (
-          <span
-            className={`inline-flex items-center gap-1 font-mono text-[11px] tabular-nums ${
-              crosses ? "text-confidence-supported-text" : "text-text-tertiary"
-            }`}
-          >
-            <ArrowRight aria-hidden className="h-3 w-3" />
-            {projected.toFixed(2)}
-            {crosses && ` · ${statusLabel("knowledge", "SUPPORTED")}`}
-          </span>
-        )}
-      </div>
+      <ConfidenceRuler labels={false} state={claim.knowledge_state} confidence={claim.confidence} projected={projected} className="mt-auto" />
+      <p className="mt-3 flex flex-wrap items-center gap-x-3 text-[0.8125rem]">
+        <ConfidenceBadge state={claim.knowledge_state} />
+        <Shift from={claim.confidence} to={projected} />
+      </p>
     </div>
   );
 }
 
-function KindBadge({ kind }: { kind: CandidateKind }) {
-  if (kind === "CORROBORATION") {
-    return (
-      <Badge variant="secondary" className="gap-1">
-        <Link2 aria-hidden className="h-3 w-3" />
-        {KIND_LABEL[kind]}
-      </Badge>
-    );
-  }
+function PairDetail({
+  candidate,
+  busy,
+  onLink,
+  onCloseDuplicate,
+}: {
+  candidate: CorroborationCandidate;
+  busy: boolean;
+  onLink: (kind: "CORROBORATES" | "CONTRADICTS") => void;
+  onCloseDuplicate: () => void;
+}) {
+  const linkable = candidate.kind === "CORROBORATION";
+  const duplicate = candidate.kind === "SAME_SOURCE_DUPLICATE" || candidate.kind === "SHARED_ROOT";
   return (
-    <Badge variant="outline" className="gap-1 border-priority-medium/40 text-priority-medium-text">
-      <AlertTriangle aria-hidden className="h-3 w-3" />
-      {KIND_LABEL[kind]}
-    </Badge>
+    <DetailPane
+      actions={
+        <>
+          {linkable && (
+            <Button disabled={busy} onClick={() => onLink("CORROBORATES")}>
+              Birbirini doğruluyor <Kbd>D</Kbd>
+            </Button>
+          )}
+          {duplicate && (
+            <ConfirmButton size="default" variant="secondary" onConfirm={onCloseDuplicate} confirmLabel="Eski iddianın geçerliliği sonlanacak, kayıt duracak." confirmAction="Yinelemeyi kapat">
+              Yinelemeyi kapat
+            </ConfirmButton>
+          )}
+          {/* Bağımsızlık yalnız doğrulamanın koşulu: bir kaynak kendisiyle de çelişebilir. */}
+          <ConfirmButton size="default" onConfirm={() => onLink("CONTRADICTS")} confirmLabel="İki iddia da çelişkili olacak." confirmAction="Çelişki kur">
+            Çelişiyorlar
+          </ConfirmButton>
+        </>
+      }
+    >
+      <h2 className="font-display text-xl font-medium max-lg:pr-10">
+        {linkable ? "Bu iki iddia aynı şeyi mi söylüyor?" : KIND_LABEL[candidate.kind]}
+      </h2>
+      {!linkable && (
+        <p className="-mt-4 max-w-prose leading-relaxed text-text-secondary">
+          Bu çift birbirini doğrulayamaz: kaynaklar bağımsız değil, ikisi tek kaynak sayılır.
+          {duplicate && " Aynı haberin iki kaydıysa yinelemeyi kapatabilirsin."}
+        </p>
+      )}
+      <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
+        <ClaimSide claim={candidate.claim_a} projected={linkable ? candidate.projected_a : null} />
+        <ClaimSide claim={candidate.claim_b} projected={linkable ? candidate.projected_b : null} />
+      </div>
+      <Reasons reasons={candidate.reasons} overlap={candidate.rare_overlap} />
+    </DetailPane>
   );
 }
 
-/** Toplu bağlamanın claim BAŞINA net etkisi.
- *
- * Backend her ÇİFT için ayrı bir sonuç döndürüyor ve bir claim aynı turda birden çok çifte
- * girebiliyor (A–B ve A–C seçilmişse A iki sonuçta da var). Liste bunu düzleştirip her
- * sonucu ayrı satır yapınca iki sorun çıkıyordu: React'ta yinelenen `key` (aynı claim iki
- * kez, aynı anahtarla) ve daha kötüsü, aynı claim'in iki farklı ara değerle iki satırda
- * görünmesi — 0.30→0.42 ve 0.30→0.55 gibi, ikisi de "doğru" ama hiçbiri o claim'in gerçek
- * son hâli değil.
- *
- * Doğru okuma net değişim: ilk sonuçtaki `before` (bağlar kurulmadan önceki hâl) ile son
- * sonuçtaki `after` (hepsi kurulduktan sonraki hâl). Sonuçlar gönderim sırasını koruduğu
- * için sıra bu bilgiyi zaten taşıyor. */
-function netChanges(linked: ClaimLinkBatchResult["results"]) {
-  const byClaim = new Map<
-    string,
-    { claimId: string; before: number; after: number; state: string; pairCount: number }
-  >();
-  for (const r of linked) {
-    for (const claimId of Object.keys(r.confidence_after)) {
-      const before = r.confidence_before[claimId] ?? 0;
-      const after = r.confidence_after[claimId] ?? 0;
-      const state = r.state_after[claimId];
-      const existing = byClaim.get(claimId);
-      if (existing) {
-        existing.after = after;
-        existing.state = state;
-        existing.pairCount += 1;
-      } else {
-        byClaim.set(claimId, { claimId, before, after, state, pairCount: 1 });
+function ObservationDetail({ candidate, busy, onPromote }: { candidate: ObservationCorroborationCandidate; busy: boolean; onPromote: () => void }) {
+  const body = restLines(candidate.observation_text);
+  return (
+    <DetailPane
+      actions={
+        candidate.suggested_source_id ? (
+          <ConfirmButton
+            size="default"
+            onConfirm={() => (busy ? undefined : onPromote())}
+            confirmLabel="Yeni bir iddia oluşacak; iddia silinemez."
+            confirmAction="Terfi ettir ve bağla"
+          >
+            Terfi ettir ve doğrulayan olarak bağla
+          </ConfirmButton>
+        ) : (
+          <p className="text-text-secondary">
+            Bu gözlemin kaynağı kayıtlı değil. Önce{" "}
+            <Link href="/sources" className="link">
+              Kaynaklar
+            </Link>{" "}
+            sayfasından {candidate.observation_host ?? "kaynağı"} ekle.
+          </p>
+        )
       }
+    >
+      <h2 className="font-display text-xl font-medium max-lg:pr-10">Bekleyen bir gözlem bu iddiayı doğrulayabilir</h2>
+      <section>
+        <h3 className="field-label mb-1.5">İddia</h3>
+        <Link href={`/claims/view?id=${encodeURIComponent(candidate.claim_id)}`} className="leading-snug text-pretty hover:underline hover:decoration-line-strong hover:underline-offset-3">
+          {firstLine(candidate.claim_text)}
+        </Link>
+        <p className="mt-1 text-[0.8125rem] text-text-tertiary">{candidate.claim_source_name}</p>
+        {candidate.claim_knowledge_state && candidate.claim_confidence != null && (
+          <ConfidenceRuler state={candidate.claim_knowledge_state} confidence={candidate.claim_confidence} projected={candidate.projected_confidence} />
+        )}
+        <p className="mt-1">
+          <Shift from={candidate.claim_confidence} to={candidate.projected_confidence} />
+        </p>
+      </section>
+      <section>
+        <h3 className="field-label mb-1.5">Gözlem</h3>
+        <p className="leading-snug text-pretty">{firstLine(candidate.observation_text)}</p>
+        <p className="mt-1 flex flex-wrap gap-x-3 text-[0.8125rem] text-text-tertiary">
+          {candidate.suggested_source_name ?? candidate.observation_host ?? "Kaynağı çözülemedi"}
+          {candidate.observation_url && (
+            <a href={candidate.observation_url} target="_blank" rel="noreferrer noopener" className="link inline-flex items-center gap-1">
+              Sayfayı aç
+              <ExternalLink aria-hidden className="size-3" />
+            </a>
+          )}
+          {candidate.observation_dismissed && <span className="text-priority-medium-text">Daha önce elenmişti</span>}
+        </p>
+        {body && <RawText className="mt-3 max-h-64 overflow-y-auto">{body}</RawText>}
+      </section>
+      <Reasons reasons={candidate.reasons} overlap={candidate.rare_overlap} />
+    </DetailPane>
+  );
+}
+
+/** Bir iddia aynı turda birden çok çifte girebilir; doğru okuma ilk `before` ile son `after`tır. */
+function netChanges(linked: ClaimLinkBatchResult["results"]) {
+  const byClaim = new Map<string, { id: string; before: number; after: number; state: string }>();
+  for (const r of linked) {
+    for (const id of Object.keys(r.confidence_after)) {
+      const seen = byClaim.get(id);
+      byClaim.set(id, { id, before: seen?.before ?? r.confidence_before[id] ?? 0, after: r.confidence_after[id] ?? 0, state: r.state_after[id] });
     }
   }
   return [...byClaim.values()];
 }
 
-function LinkResult({
-  result,
-  onDismiss,
-}: {
-  result: ClaimLinkBatchResult;
-  onDismiss: () => void;
-}) {
-  const linked = result.results.filter((r) => r.status === "LINKED");
-  const skipped = result.results.filter((r) => r.status === "SKIPPED");
+function LinkResult({ result, onDismiss }: { result: ClaimLinkBatchResult; onDismiss: () => void }) {
+  const changes = netChanges(result.results.filter((r) => r.status === "LINKED"));
+  const refused = result.results.filter((r) => r.status === "SKIPPED");
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-foreground">
-          {result.linked} bağ kuruldu
-          {result.skipped > 0 && ` · ${result.skipped} reddedildi`}
-        </p>
-        <Button size="sm" variant="ghost" onClick={onDismiss}>
+    <div role="status" className="border-b border-line bg-surface px-4 py-4 md:pl-8">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="section-title">
+          {fmtInt(result.linked)} bağ kuruldu{result.skipped > 0 && `, ${result.skipped} çift reddedildi`}
+        </h3>
+        <button type="button" onClick={onDismiss} className="link text-[0.8125rem] text-text-secondary">
           Kapat
-        </Button>
+        </button>
       </div>
-
-      {linked.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {netChanges(linked).map((change) => (
-            <li
-              key={change.claimId}
-              className="flex items-center gap-2 font-mono text-[11px] tabular-nums text-text-secondary"
-            >
-              <span className="text-text-tertiary">{change.claimId.slice(0, 8)}</span>
-              {change.before.toFixed(2)}
-              <ArrowRight aria-hidden className="h-3 w-3" />
-              <span className={change.after > change.before ? "text-confidence-supported-text" : ""}>
-                {change.after.toFixed(2)}
-              </span>
-              <span className="text-text-tertiary">{statusLabel("knowledge", change.state)}</span>
-              {change.pairCount > 1 && (
-                <span className="text-text-tertiary">· {change.pairCount} bağdan</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {skipped.length > 0 && (
-        <ul className="flex flex-col gap-1.5">
-          {skipped.map((r, i) => (
-            <li
-              key={`${r.claim_a_id}-${r.claim_b_id}-${i}`}
-              className="text-xs leading-relaxed text-text-tertiary"
-            >
-              {r.message}
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="mt-2 flex flex-col gap-1">
+        {changes.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center gap-x-3 text-[0.8125rem]">
+            <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="font-mono text-xs text-text-secondary hover:text-foreground">
+              {c.id.slice(0, 8)}
+            </Link>
+            <Shift from={c.before} to={c.after} />
+            <span className="text-text-secondary">{statusLabel("knowledge", c.state)}</span>
+          </li>
+        ))}
+        {refused.map((r) => (
+          <li key={`${r.claim_a_id}-${r.claim_b_id}`} className="text-[0.8125rem] leading-relaxed text-text-secondary">
+            {r.message}
+          </li>
+        ))}
+      </ul>
     </div>
   );
-}
-
-function firstLine(text: string): string {
-  for (const line of text.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed) return trimmed.length > 120 ? `${trimmed.slice(0, 120)}…` : trimmed;
-  }
-  return "(boş iddia)";
 }

@@ -283,3 +283,31 @@ export interface ChronoWindow {
   sun: SunPosition;
   shadow: SunShadow;
 }
+
+/** Seçiciler arası bağların okunur adı. Yön anlamı değiştirir: `resolves_to` giden kenarda
+ * "çözüldüğü IP", gelen kenarda "bu IP'ye çözülen alan adı"dır; `edge` grafın üstünde yazar. */
+const RELATIONS: Record<string, { out: string; in: string; edge: string }> = {
+  resolves_to: { out: "Çözüldüğü IP'ler", in: "Bu IP'ye çözülen alan adları", edge: "çözülür" },
+  alias_of: { out: "CNAME hedefi", in: "Buna CNAME veren adlar", edge: "CNAME" },
+  mail_via: { out: "E-posta sunucuları (MX)", in: "Bunu MX olarak kullanan alan adları", edge: "e-posta sunucusu" },
+  nameserver: { out: "Ad sunucuları", in: "Bu ad sunucusunu kullanan alan adları", edge: "ad sunucusu" },
+  spf_include: { out: "SPF ile yetkilendirdikleri", in: "Bunu SPF kaydına ekleyen alan adları", edge: "SPF yetkisi" },
+  spf_allows: { out: "SPF kaydının izin verdiği IP'ler", in: "SPF kaydında bu IP'ye izin verenler", edge: "SPF izni" },
+  ptr: { out: "Ters DNS adı", in: "Ters DNS'i bu ada çıkan IP'ler", edge: "ters DNS" },
+  subdomain_of: { out: "Üst alan adı", in: "Alt alan adları", edge: "alt alan adı" },
+  hostname: { out: "Ana makine adları (Shodan)", in: "Bu adı taşıyan IP'ler", edge: "makine adı" },
+  exposes: { out: "Bilinen açıklar (Shodan)", in: "Bu açığı taşıyan IP'ler", edge: "açık taşıyor" },
+  announced_by: { out: "Duyuran ASN", in: "Bu ASN'nin duyurduğu IP'ler", edge: "duyuran ağ" },
+  scanned_on: { out: "urlscan'de görüldüğü IP'ler", in: "urlscan'de bu IP'de görülenler", edge: "urlscan" },
+  links_to: { out: "Bağlantı verdiği sunucular", in: "Buna bağlantı veren siteler", edge: "bağlantı veriyor" },
+  belongs_to: { out: "Ait olduğu varlık", in: "Bu varlığa ait seçiciler", edge: "ait" },
+};
+
+export const relationLabel = (relation: string, side: "out" | "in" | "edge" = "edge") => RELATIONS[relation]?.[side] ?? relation;
+
+/** Seçicinin nereden geldiği. */
+export const ORIGIN_LABELS: Record<Selector["origin"], string> = {
+  extracted: "metinden çıkarıldı",
+  manual: "elle eklendi",
+  enrichment: "dış kaynaktan geldi",
+};

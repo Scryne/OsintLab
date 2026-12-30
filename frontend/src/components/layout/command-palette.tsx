@@ -7,23 +7,39 @@ import { api } from "@/lib/api";
 import { selectorHref, type SearchResult } from "@/lib/types-pivot";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
+import { Kbd } from "@/components/ui/kbd";
+import { errText, matches } from "@/lib/format";
+import { STATIONS } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+
+const scrollToActive = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
 
 type Row = { key: string; href: string; title: string; subtitle?: string | null; group: string; action?: () => Promise<void> };
 
-/** Faz 33 — komut paleti (Ctrl+K / ⌘K, ya da "/").
+/** Palet başka bir yerden (menüdeki arama düğmesi) bu olayla açılır. */
+const OPEN_EVENT = "osintlab:palet";
+export const openPalette = () => window.dispatchEvent(new Event(OPEN_EVENT));
+
+const PAGE_ROWS: Row[] = STATIONS.flatMap((s) =>
+  s.pages.map((p) => ({ key: `page:${p.href}`, href: p.href, title: p.label, subtitle: null, group: "Sayfalar" }))
+);
+
+/** Komut paleti (Ctrl+K, ⌘K ya da /).
  *
- * Profesyonel bir araştırmada en sık yapılan şey bir değeri bir yerden kopyalayıp "bunu biliyor
- * muyum" diye sormak. Palet bunu her sayfadan tek tuşa indirir: yapıştırılan değer bir seçiciyse
- * türü tanınır ve ilk satır "Pivotla" olur; değilse entity, olay, investigation, kaynak, seçici ve
- * claim metinlerinde aranır. Klavye ile tamamen kullanılabilir (↑ ↓ Enter, Esc). */
+ * Yapıştırılan değer bir seçiciyse türü tanınır ve ilk satır çapraz sorgudur; değilse kayıtlarda ve
+ * sayfa adlarında aranır. ↑ ↓ gezer, Enter açar, Esc kapatır. */
 export function CommandPalette() {
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const [result, setResult] = useState<SearchResult | null>(null);
+  const [answer, setAnswer] = useState<{ q: string; data: SearchResult } | null>(null);
+  const result = answer?.data ?? null;
+  // Yazılan değişti ama yanıtı gelmedi: eski listeyle hiçbir yere gidilmez.
+  const fresh = !q.trim() || answer?.q === q.trim();
+  const enterQueued = useRef(false);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -39,14 +55,19 @@ export function CommandPalette() {
         setOpen(true);
       }
     }
+    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_EVENT, onOpen);
+    };
   }, []);
 
   useEffect(() => {
     const value = q.trim();
     if (!open || !value) {
-      const t = setTimeout(() => setResult(null), 0);
+      const t = setTimeout(() => setAnswer(null), 0);
       return () => clearTimeout(t);
     }
     let alive = true;
@@ -56,11 +77,17 @@ export function CommandPalette() {
         .search(value)
         .then((r) => {
           if (alive) {
-            setResult(r);
+            setAnswer({ q: value, data: r });
+            setFailed(null);
             setActive(0);
           }
         })
-        .catch(() => alive && setResult(null))
+        .catch((err) => {
+          if (!alive) return;
+          setAnswer(null);
+          enterQueued.current = false;
+          setFailed(errText(err, "Arama tamamlanamadı."));
+        })
         .finally(() => alive && setLoading(false));
     }, 180);
     return () => {
@@ -77,7 +104,7 @@ export function CommandPalette() {
         key: `pivot:${det.id}`,
         href: selectorHref(det.id),
         title: det.value,
-        subtitle: `${det.label} — ${det.exists ? "grafta var, aç" : "yeni seçici olarak ekle ve aç"}`,
+        subtitle: `${det.label}, ${det.exists ? "kayıtta var" : "kayıtta yok, ekleyip açar"}`,
         group: "Çapraz sorgula",
         action: det.exists
           ? undefined
@@ -91,6 +118,8 @@ export function CommandPalette() {
         out.push({ key: `${g.key}:${item.id}`, href: item.href, title: item.title, subtitle: item.subtitle, group: g.label });
       }
     }
+    // Sayfa adları sunucuya sorulmaz; arama boşken gezinti listesi olarak dururlar.
+    out.push(...PAGE_ROWS.filter((r) => matches(q, r.title)));
     return out;
   }, [result, q]);
 
@@ -103,11 +132,19 @@ export function CommandPalette() {
         setQ("");
         router.push(row.href);
       } catch (err) {
-        toast(err instanceof Error ? err.message : "Açılamadı", "error");
+        toast(errText(err, "Kayıt açılamadı."), "error");
       }
     },
     [router, toast]
   );
+
+  // Yanıttan önce basılan Enter, yanıt gelince ilk satırı açar.
+  useEffect(() => {
+    if (!fresh || !enterQueued.current) return;
+    enterQueued.current = false;
+    const t = setTimeout(() => go(rows[0]), 0);
+    return () => clearTimeout(t);
+  }, [fresh, rows, go]);
 
   function onInputKey(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "ArrowDown") {
@@ -118,61 +155,73 @@ export function CommandPalette() {
       setActive((a) => Math.max(0, a - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      go(rows[active]);
+      if (fresh) go(rows[active]);
+      else enterQueued.current = true;
     }
   }
 
   let lastGroup = "";
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent showCloseButton={false} className="top-[15%] translate-y-0 gap-0 p-0 sm:max-w-xl" initialFocus={inputRef}>
+      <DialogContent showCloseButton={false} className="top-[12%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl" initialFocus={inputRef}>
         <DialogTitle className="sr-only">Ara ya da çapraz sorgula</DialogTitle>
-        <div className="flex items-center gap-2 border-b border-border px-3">
+        <div className="flex items-center gap-2 border-b border-line px-4">
           {loading ? <Loader2 aria-hidden className="h-4 w-4 animate-spin text-text-tertiary" /> : <Search aria-hidden className="h-4 w-4 text-text-tertiary" />}
           <input
             ref={inputRef}
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setActive(0);
+              enterQueued.current = false;
+            }}
+            role="combobox"
+            aria-expanded={rows.length > 0}
+            aria-autocomplete="list"
             onKeyDown={onInputKey}
-            placeholder="Ara ya da bir değer yapıştır: alan adı, IP, hash, CVE, kurum adı…"
+            placeholder="Kayıt ara ya da alan adı, IP, CVE yapıştır"
             aria-label="Ara ya da çapraz sorgula"
             aria-controls="palette-results"
             aria-activedescendant={rows[active] ? `palette-${active}` : undefined}
-            className="h-12 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-text-tertiary"
+            className="h-12 w-full bg-transparent text-base text-foreground outline-none placeholder:text-text-tertiary"
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-text-tertiary">Esc</kbd>
+          <Kbd>Esc</Kbd>
         </div>
         <ul id="palette-results" role="listbox" className="max-h-[55vh] overflow-y-auto p-1.5">
-          {!q.trim() && (
-            <li className="px-3 py-6 text-center text-xs text-text-tertiary">
-              Ctrl+K ya da / ile her sayfadan açılır. Zararsızlaştırılmış (defang) değerler (hxxp, [.]) de tanınır.
+          {failed && q.trim() && (
+            <li role="presentation" className="px-2.5 py-3 text-priority-critical-text">
+              {failed}
             </li>
           )}
-          {q.trim() && !loading && rows.length === 0 && result && (
-            <li className="px-3 py-6 text-center text-xs text-text-tertiary">Sonuç yok — değer bir seçici olarak da tanınmadı.</li>
+          {q.trim() && !loading && !failed && rows.length === 0 && result && (
+            <li role="presentation" className="px-2.5 py-6 text-text-secondary">
+              “{q.trim()}” için kayıt yok, seçici olarak da tanınmadı.
+            </li>
           )}
           {rows.map((row, i) => {
             const header = row.group !== lastGroup ? row.group : null;
             lastGroup = row.group;
             return (
               <li key={row.key} role="presentation">
-                {header && <div className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-text-tertiary">{header}</div>}
+                {header && <div className="field-label px-2.5 pt-3 pb-1.5">{header}</div>}
                 <button
                   id={`palette-${i}`}
                   type="button"
+                  tabIndex={-1}
+                  ref={i === active ? scrollToActive : undefined}
                   role="option"
                   aria-selected={i === active}
                   onMouseMove={() => setActive(i)}
                   onClick={() => go(row)}
                   className={cn(
                     "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left",
-                    i === active ? "bg-white/[0.08]" : "hover:bg-white/[0.04]"
+                    i === active && "bg-line"
                   )}
                 >
                   {row.group === "Çapraz sorgula" ? (
-                    <Crosshair aria-hidden className="h-4 w-4 shrink-0 text-brand-accent-text" />
+                    <Crosshair aria-hidden className="h-4 w-4 shrink-0 text-foreground" />
                   ) : (
                     <ArrowRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-text-tertiary" />
                   )}
@@ -180,7 +229,7 @@ export function CommandPalette() {
                     <span className={cn("block truncate text-sm text-foreground", (row.group === "Çapraz sorgula" || row.group === "Seçiciler") && "font-mono text-xs")}>
                       {row.title}
                     </span>
-                    {row.subtitle && <span className="block truncate text-[11px] text-text-tertiary">{row.subtitle}</span>}
+                    {row.subtitle && <span className="block truncate text-xs text-text-tertiary">{row.subtitle}</span>}
                   </span>
                   {i === active && <CornerDownLeft aria-hidden className="h-3.5 w-3.5 shrink-0 text-text-tertiary" />}
                 </button>
@@ -193,17 +242,3 @@ export function CommandPalette() {
   );
 }
 
-/** Nav'daki görünür tetikleyici — kısayolu bilmeyen için. */
-export function CommandPaletteHint() {
-  return (
-    <button
-      type="button"
-      onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))}
-      className="mb-3 flex w-full items-center gap-2 rounded-md border border-border bg-white/[0.03] px-2.5 py-1.5 text-xs text-text-tertiary hover:border-white/20 hover:text-text-secondary"
-    >
-      <Search aria-hidden className="h-3.5 w-3.5" />
-      Ara / çapraz sorgula
-      <kbd className="ml-auto rounded border border-border px-1 font-mono text-[10px]">Ctrl K</kbd>
-    </button>
-  );
-}

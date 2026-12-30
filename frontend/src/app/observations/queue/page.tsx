@@ -1,546 +1,423 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Archive,
-  ArrowUpRight,
-  Clock,
-  FileText,
-  Filter,
-  ScanEye,
-  Sparkles,
-  Undo2,
-} from "lucide-react";
+import { useMemo, useState } from "react";
+import { ExternalLink, FileText } from "lucide-react";
 import { api } from "@/lib/api";
+import { errText, firstLine, fmtDateTime, fmtInt, fmtRelative, fmtScore, hostOf, matches, restLines } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
-import type { ObservationQueue, QueueItem, SignalReason } from "@/lib/types";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { ErrorState, EmptyState } from "@/components/ui/state";
-import { SkeletonRows } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { ObservationQueue, QueueItem, QueueStats } from "@/lib/types";
+import { PageHeader, RawText } from "@/components/desk/page";
+import { SignalAccount, SignalMeter } from "@/components/desk/signal";
+import { DetailPane, ListRow, SelectionBar, Workbench, useListKeys, useSelection } from "@/components/desk/workbench";
 import { InjectionWarning } from "@/components/provenance/injection-warning";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Disclosure } from "@/components/ui/disclosure";
+import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state";
+import { TabCount, Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
-import { QuickPromoteDialog } from "./quick-promote";
 import { BulkPromoteDialog } from "./bulk-promote";
+import { QuickPromote } from "./quick-promote";
 
-type Band = "all" | "high" | "noise";
+type View = "shortlist" | "high" | "all" | "noise";
 
-/** Backend'in `HIGH_SIGNAL_THRESHOLD`'u. İlk istekte henüz yanıt elimizde olmadığı için
- * bilinen değerle başlıyoruz; yanıt gelince `high_signal_threshold` esas alınıyor, böylece
- * eşik iki yerde iki ayrı sayıya ayrışmıyor. Bantlar tam burada bölünüyor: `min_score`
- * kapsayıcı, `max_score` dışlayıcı. */
-const DEFAULT_HIGH_BAND = 0.4;
-
-/** Faz 16 — Terfi Kuyruğu.
- *
- * Ölçüm (2026-09-05): 224 gözlemin 223'ü promote edilmemişti. Sebep "insan karar veriyor"
- * değil, kararın PAHALI olması: Faz 10'un promote diyaloğu tek gözlem üzerinden tam form
- * doldurtuyor, çünkü o zaman gözlemler elle ve teker teker giriliyordu. Faz 12 toplamayı
- * otomatikleştirince o yol fiilen kapandı.
- *
- * Bu sayfa kararı insandan almıyor; kararı ucuzlatıyor — sinyale göre sıralanmış tek ekran,
- * toplu eleme, ve önerilerle doldurulmuş kısa yol. */
+/** `triage.HIGH_SIGNAL_THRESHOLD`; yanıt gelince `high_signal_threshold` esas alınır. */
+const DEFAULT_THRESHOLD = 0.4;
 const PAGE_SIZE = 100;
+
+const EMPTY: Record<View, string> = {
+  shortlist: "Bugünün kısa listesi boş. Eşiğin üstünde bekleyen haber kalmadı; istersen tümüne bak.",
+  high: "Eşiğin üstünde bekleyen gözlem yok.",
+  all: "Bekleyen gözlem yok. Biriken her kayıt ya iddiaya dönüştü ya da elendi.",
+  noise: "Eşiğin altında bekleyen gözlem yok.",
+};
 
 export default function QueuePage() {
   const toast = useToast();
-  const [band, setBand] = useState<Band>("all");
-  const [host, setHost] = useState<string>("all");
+  const [view, setView] = useState<View>("shortlist");
+  const [grouped, setGrouped] = useState(true);
+  const [host, setHost] = useState("all");
   const [query, setQuery] = useState("");
-  const [rawSelected, setRawSelected] = useState<string[]>([]);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  // Son elemenin geri alınabilmesi için. Toplu bir işlemin geri dönüşü yoksa kullanıcı onu
-  // kullanmaz — kuyruğu eritmenin önündeki asıl engel "yanlış seçersem ne olur" tereddüdü.
   const [lastDismissed, setLastDismissed] = useState<string[]>([]);
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [opened, setOpened] = useState(false);
 
   const { data, error, loading, reload } = useApi<ObservationQueue>(
     () =>
       api.observations.queue({
         limit: 1000,
+        view: view === "shortlist" ? "shortlist" : grouped ? "stories" : "all",
         host: host === "all" ? undefined : host,
-        minScore: band === "high" ? DEFAULT_HIGH_BAND : undefined,
-        maxScore: band === "noise" ? DEFAULT_HIGH_BAND : undefined,
+        minScore: view === "high" ? DEFAULT_THRESHOLD : undefined,
+        maxScore: view === "noise" ? DEFAULT_THRESHOLD : undefined,
       }),
-    [band, host]
+    [view, host, grouped]
   );
+  const threshold = data?.high_signal_threshold ?? DEFAULT_THRESHOLD;
 
-  const threshold = data?.high_signal_threshold ?? DEFAULT_HIGH_BAND;
+  const matching = useMemo(() => (data?.items ?? []).filter((i) => matches(query, i.raw_content, i.source_url)), [data, query]);
 
-  const matching = useMemo(() => {
-    if (!data) return [];
-    const q = query.trim().toLowerCase();
-    if (!q) return data.items;
-    return data.items.filter(
-      (i) => i.raw_content.toLowerCase().includes(q) || (i.source_url ?? "").toLowerCase().includes(q)
-    );
-  }, [data, query]);
-
-  // Kuyruk 1.000 kayda kadar geliyor; hepsini bir kerede çizmek sayfayı 100 bin piksele ve
-  // saniyelerce donmaya çıkarıyordu. Satırlar dilim dilim çizilir; "görünen" = çizilen dilimdir,
-  // yani "tümünü seç" ekranda olmayan bir satırı asla kapsamaz. Filtre değişince başa dönülür.
+  // Satırlar dilim dilim çizilir; "görünen" çizilen dilimdir, seçim ondan taşmaz.
+  const filterKey = `${view}|${host}|${query}|${grouped}`;
   const [shownCount, setShownCount] = useState(PAGE_SIZE);
-  const [shownFor, setShownFor] = useState(`${band}|${host}|${query}`);
-  if (shownFor !== `${band}|${host}|${query}`) {
-    setShownFor(`${band}|${host}|${query}`);
+  const [shownFor, setShownFor] = useState(filterKey);
+  if (shownFor !== filterKey) {
+    setShownFor(filterKey);
     setShownCount(PAGE_SIZE);
   }
   const items = useMemo(() => matching.slice(0, shownCount), [matching, shownCount]);
-  const hiddenCount = matching.length - items.length;
+  const hidden = matching.length - items.length;
 
-  // Görünürlükten çıkan bir satır seçili SAYILMAZ: kullanıcı filtreyi değiştirdikten sonra
-  // "Ele" dediğinde ekranda görmediği kayıtların elenmesi, geri alınabilir olsa bile bir
-  // sürpriz olurdu. Seçim bir effect'le budanmıyor, TÜREVİ alınıyor — effect olsaydı bir
-  // render boyunca "seçili ama görünmeyen" bir ara durum oluşurdu.
-  const visibleIds = useMemo(() => new Set(items.map((i) => i.id)), [items]);
-  const selected = useMemo(() => rawSelected.filter((id) => visibleIds.has(id)), [rawSelected, visibleIds]);
+  const selection = useSelection(items.map((i) => i.id));
+  const selectedItems = items.filter((i) => selection.has(i.id));
+  // Haber satırı temsil ettiği bütün kayıtlar için karar taşır.
+  const membersOf = (list: QueueItem[]) => [...new Set(list.flatMap((i) => (view !== "shortlist" && !grouped ? [i.id] : i.story_ids.length ? i.story_ids : [i.id])))];
+  const selectedCount = membersOf(selectedItems).length;
 
-  // Toplu promote satırların KENDİSİNE ihtiyaç duyuyor (öneriler ve eşleşen entity'ler
-  // orada), sadece id'lere değil.
-  const selectedItems = useMemo(() => items.filter((i) => selected.includes(i.id)), [items, selected]);
-  const allVisibleSelected = items.length > 0 && items.every((i) => selected.includes(i.id));
-  const someSelected = selected.length > 0;
+  const found = items.findIndex((i) => i.id === currentId);
+  const index = found >= 0 ? found : 0;
+  const current = items[index] ?? null;
 
-  function toggle(id: string, on: boolean) {
-    setRawSelected((prev) => (on ? [...new Set([...prev, id])] : prev.filter((v) => v !== id)));
+  function select(i: number) {
+    if (items[i]) setCurrentId(items[i].id);
+  }
+  /** Karar verilince seçim bir sonraki kayda geçer. */
+  function advance(removed: Set<string>) {
+    const next = items.slice(index + 1).find((i) => !removed.has(i.id)) ?? items.slice(0, index).reverse().find((i) => !removed.has(i.id));
+    setCurrentId(next?.id ?? null);
+    if (!next) setOpened(false);
   }
 
-  async function dismissSelected() {
-    if (!selected.length) return;
-    setBusy(true);
+  async function undo(ids: string[]) {
     try {
-      const res = await api.observations.dismiss(selected, reason.trim() || null);
-      setLastDismissed(selected);
-      setRawSelected([]);
-      toast(
-        res.skipped.length
-          ? `${res.dismissed} gözlem elendi · ${res.skipped.length} atlandı (zaten iddia üretmiş)`
-          : `${res.dismissed} gözlem elendi — silinmedi, "değerlendirildi" olarak işaretlendi`,
-        "success"
-      );
-      reload();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Eleme başarısız", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function undoDismiss() {
-    if (!lastDismissed.length) return;
-    setBusy(true);
-    try {
-      const res = await api.observations.undismiss(lastDismissed);
-      toast(`${res.dismissed} gözlem kuyruğa geri alındı`, "success");
+      const res = await api.observations.undismiss(ids);
+      toast(`${fmtInt(res.dismissed)} gözlem kuyruğa geri alındı.`, "success");
       setLastDismissed([]);
       reload();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Geri alma başarısız", "error");
+      toast(errText(err, "Eleme geri alınamadı."), "error");
+    }
+  }
+
+  async function dismiss(list: QueueItem[]) {
+    if (!list.length || busy) return;
+    const ids = membersOf(list);
+    setBusy(true);
+    try {
+      const res = await api.observations.dismiss(ids, reason.trim() || null);
+      const gone = ids.filter((id) => !res.skipped.includes(id));
+      advance(new Set(list.map((i) => i.id)));
+      setLastDismissed(gone);
+      selection.clear();
+      setReason("");
+      toast(
+        `${fmtInt(res.dismissed)} gözlem elendi.${res.skipped.length ? ` ${res.skipped.length} tanesi zaten iddia ürettiği için kaldı.` : ""}`,
+        "success",
+        gone.length ? { action: { label: "Geri al", onClick: () => undo(gone) } } : undefined
+      );
+      reload();
+    } catch (err) {
+      toast(errText(err, "Eleme tamamlanamadı."), "error");
     } finally {
       setBusy(false);
     }
   }
 
+  useListKeys({
+    count: items.length,
+    index,
+    setIndex: select,
+    keys: {
+      x: () => current && selection.toggle(current.id),
+      e: () => dismiss(selection.some ? selectedItems : current ? [current] : []),
+      t: () => {
+        setOpened(true);
+        setTimeout(() => document.getElementById("terfi-kaynak")?.scrollIntoView({ block: "center" }), 0);
+        setTimeout(() => (document.getElementById("terfi-onay") ?? document.getElementById("terfi-kaynak"))?.focus(), 30);
+      },
+    },
+  });
+
+  const stats = data?.stats;
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-[2rem] font-semibold tracking-tight text-balance text-foreground">
-            Terfi Kuyruğu
-          </h1>
-          <p className="max-w-2xl text-sm text-text-secondary">
-            Otomatik tarama gözlem biriktiriyor; bilgiye dönüşmesi hâlâ senin kararın. Bu ekran
-            kararı senden almıyor — sinyale göre sıralayıp ucuzlatıyor.
-          </p>
-        </div>
-        <Link
-          href="/observations"
-          className="inline-flex items-center gap-1 text-xs text-text-secondary underline decoration-white/20 underline-offset-2 hover:text-foreground hover:decoration-white/50"
-        >
-          Tüm gözlemler
-          <ArrowUpRight aria-hidden className="h-3 w-3" />
-        </Link>
-      </header>
-
-      {data && <QueueHealth queue={data} />}
-
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <Tabs value={band} onValueChange={(v) => v && setBand(v as Band)}>
-            <TabsList>
-              <TabsTrigger value="all">Tümü</TabsTrigger>
-              <TabsTrigger value="high">Yüksek sinyal</TabsTrigger>
-              <TabsTrigger value="noise">Gürültü adayı</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <Select value={host} onValueChange={(v) => v && setHost(v)}>
-            <SelectTrigger className="w-[15rem]" aria-label="Kaynak adresine göre filtrele">
-              {/* Base UI ham değeri gösterir; "all" yerine okunur etiket. */}
-              <SelectValue>{(v: string) => (v === "all" ? "Tüm adresler" : v)}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tüm adresler</SelectItem>
-              {(data?.stats.hosts ?? []).map((h) => (
-                <SelectItem key={h.host} value={h.host}>
-                  {h.host} · {h.count}
-                  {h.high_signal > 0 ? ` (${h.high_signal} sinyalli)` : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Metinde ara…"
-            aria-label="Kuyrukta ara"
-            className="max-w-[16rem]"
-          />
-        </div>
-
-        {/* Toplu aksiyon şeridi — seçim varken yapışkan, çünkü 200 satırlık bir listede
-            seçimi yaptığın yerle butonun olduğu yer aynı ekranda olmuyor. */}
-        <div
-          className={
-            someSelected
-              ? "glass-panel sticky top-3 z-20 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3"
-              : "flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3"
-          }
-        >
-          <Checkbox
-            checked={allVisibleSelected}
-            indeterminate={someSelected && !allVisibleSelected}
-            onCheckedChange={(on) => setRawSelected(on ? items.map((i) => i.id) : [])}
-            aria-label={allVisibleSelected ? "Görünen tüm gözlemlerin seçimini kaldır" : "Görünen tüm gözlemleri seç"}
-          />
-          <span className="text-sm text-text-secondary">
-            {someSelected ? (
-              <>
-                <strong className="tabular-nums text-foreground">{selected.length}</strong> seçili
-                {items.length !== selected.length && ` · ${items.length} görünen`}
-              </>
-            ) : (
-              <>
-                <span className="tabular-nums text-foreground">{items.length}</span> gözlem görünüyor
-                {hiddenCount > 0 && (
-                  <span className="text-text-tertiary">
-                    {" "}· {query.trim() ? matching.length : (data?.matched ?? matching.length)} eşleşen
-                  </span>
-                )}
-              </>
-            )}
-          </span>
-
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {someSelected && (
-              <Input
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="Eleme gerekçesi (isteğe bağlı)"
-                aria-label="Eleme gerekçesi"
-                className="w-[16rem]"
-              />
-            )}
-            <Button size="sm" variant="outline" onClick={dismissSelected} disabled={!someSelected || busy}>
-              <Archive aria-hidden className="h-4 w-4" />
-              Ele
-            </Button>
-            {/* Toplu promote, toplu elemenin yanında duruyor — ikisi de aynı kararın iki
-                yönü ("bu bilgiye dönüşsün" / "dönüşmesin") ve ayrı yerlerde olsalardı
-                kullanıcı biri için seçtiği kümeyi diğeri için yeniden seçerdi. */}
-            <BulkPromoteDialog items={selectedItems} onDone={reload} />
-            {lastDismissed.length > 0 && (
-              <Button size="sm" variant="ghost" onClick={undoDismiss} disabled={busy}>
-                <Undo2 aria-hidden className="h-4 w-4" />
-                Son elemeyi geri al ({lastDismissed.length})
+    <Workbench
+      listLabel="Bekleyen gözlemler"
+      detailTitle={current ? firstLine(current.raw_content, 80) : "Gözlem"}
+      open={opened && !!current}
+      onClose={() => setOpened(false)}
+      header={
+        <PageHeader
+          title={stats ? headline(stats) : "Terfi Kuyruğu"}
+          lead={stats && <QueueHealth stats={stats} threshold={threshold} />}
+          actions={
+            lastDismissed.length > 0 && (
+              <Button variant="outline" size="sm" onClick={() => undo(lastDismissed)}>
+                Son elemeyi geri al ({fmtInt(lastDismissed.length)})
               </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Eleme yıkıcı değil: kayıt silinmiyor, "değerlendirildi" işaretini alıyor. Bunu
-            söylemek şart — yoksa kullanıcı 180 kaydı seçmeye cesaret edemez. */}
-        <p className="flex items-start gap-1.5 text-xs leading-relaxed text-text-tertiary">
-          <Filter aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />
-          {/* Metin tek bir öğe: flex kapsayıcıda çıplak metin parçaları ayrı sütunlara bölünüyordu. */}
-          <span>
-            Elenen gözlem <span className="font-medium text-text-secondary">silinmez</span> —
-            &quot;değerlendirildi, bilgiye dönüştürülmedi&quot; olarak işaretlenir ve Gözlemler
-            sayfasının &quot;Elendi&quot; sekmesinde durmaya devam eder.
-          </span>
-        </p>
-        {data?.stats.aging_enabled && data.stats.aging_low_signal_days !== null && (
-          // Tazelik kuralı görünür olmalı: kuyruktan kendiliğinden çıkan bir kaydın nereye
-          // gittiğini bilmeyen kullanıcı ona kaybolmuş gözüyle bakar.
-          <p className="flex items-start gap-1.5 text-xs leading-relaxed text-text-tertiary">
-            <Clock aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />
-            <span>
-              Değerlendirilmeden {data.stats.aging_low_signal_days} gün (yüksek sinyalde{" "}
-              {data.stats.aging_high_signal_days} gün) bekleyen gözlem otomatik elenir; gerekçesi yazılır ve
-              Gözlemler sayfasından geri alınabilir. Elle girilen, belgeden gelen, izlenen ya da açık bir soruşturmaya değen gözlem yaşlanmaz.
-              {data.stats.aging_last_dismissed > 0 && (
-                <>
-                  {" "}Son turda{" "}
-                  <span className="tabular-nums text-text-secondary">{data.stats.aging_last_dismissed}</span>{" "}
-                  gözlem yaşlandı.
-                </>
-              )}
-            </span>
-          </p>
-        )}
-      </div>
-
-      {loading && <SkeletonRows />}
-      {error && <ErrorState error={error} onRetry={reload} />}
-      {!loading && !error && data && matching.length === 0 && (
-        <EmptyState
-          title={data.stats.pending === 0 ? "Kuyruk boş" : "Bu filtrede gözlem yok"}
-          description={
-            data.stats.pending === 0
-              ? "Bekleyen gözlem kalmadı — biriken her kayıt ya bilgiye dönüştü ya değerlendirilip elendi."
-              : "Filtreyi genişlet."
+            )
           }
         />
-      )}
-
-      {!loading && items.length > 0 && (
-        <ol className="flex flex-col gap-2">
-          {items.map((item) => (
-            <li key={item.id}>
-              <QueueRow
-                item={item}
-                threshold={threshold}
-                selected={selected.includes(item.id)}
-                onToggle={(on) => toggle(item.id, on)}
-                onPromoted={reload}
+      }
+      toolbar={
+        <>
+          <Tabs value={view} onValueChange={(v) => v && setView(v as View)}>
+            <TabsList className="px-4 md:pl-8" aria-label="Kuyruk görünümü">
+              <TabsTrigger value="shortlist">
+                Kısa liste <TabCount value={stats?.shortlist} />
+              </TabsTrigger>
+              <TabsTrigger value="high">
+                Eşik üstü <TabCount value={stats?.high_signal} />
+              </TabsTrigger>
+              <TabsTrigger value="noise">
+                Eşik altı <TabCount value={stats?.noise} />
+              </TabsTrigger>
+              <TabsTrigger value="all">
+                Tümü <TabCount value={stats?.pending} />
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 md:pl-8">
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Metinde ara" aria-label="Kuyrukta ara" className="h-7 min-w-32 flex-1" />
+            <Select value={host} onValueChange={(v) => v && setHost(v)}>
+              <SelectTrigger size="sm" className="w-44" aria-label="Siteye göre süz">
+                <SelectValue>{(v: string) => <span className="truncate">{v === "all" ? "Bütün siteler" : v}</span>}</SelectValue>
+              </SelectTrigger>
+              <SelectContent className="min-w-64">
+                <SelectItem value="all">Bütün siteler</SelectItem>
+                {(stats?.hosts ?? []).map((h) => (
+                  <SelectItem key={h.host} value={h.host}>
+                    <span className="flex-1">{h.host}</span>
+                    <span className="text-text-tertiary tabular-nums">
+                      {h.count}
+                      {h.high_signal > 0 && `, ${h.high_signal} eşik üstü`}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {view !== "shortlist" && (
+              <label className="flex cursor-pointer items-center gap-2 text-[0.8125rem] text-text-secondary">
+                <Checkbox checked={grouped} onCheckedChange={setGrouped} aria-label="Aynı haberi tek satırda topla" />
+                Haberleri topla
+              </label>
+            )}
+          </div>
+          <SelectionBar>
+            <Checkbox
+              checked={selection.all}
+              indeterminate={selection.some && !selection.all}
+              onCheckedChange={selection.setAll}
+              aria-label={selection.all ? "Görünen gözlemlerin seçimini kaldır" : "Görünen bütün gözlemleri seç"}
+            />
+            {selection.some ? (
+              <>
+                <span className="text-[0.8125rem] tabular-nums">{fmtInt(selectedCount)} gözlem seçili</span>
+                <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Eleme gerekçesi (isteğe bağlı)" aria-label="Eleme gerekçesi" className="h-7 min-w-40 flex-1" />
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => dismiss(selectedItems)}>
+                  Ele <Kbd>E</Kbd>
+                </Button>
+                <BulkPromoteDialog items={selectedItems} onDone={reload} />
+              </>
+            ) : (
+              <span className="text-[0.8125rem] text-text-secondary tabular-nums">
+                {data ? `${fmtInt(matching.length)} ${view === "shortlist" || grouped ? "haber" : "gözlem"}` : "Yükleniyor…"}
+                {data && data.matched > data.items.length && ` (ilk ${fmtInt(data.items.length)}, toplam ${fmtInt(data.matched)})`}
+              </span>
+            )}
+          </SelectionBar>
+        </>
+      }
+      list={
+        <>
+          {loading && !data && <SkeletonRows count={10} className="px-4 md:pl-8" />}
+          {error && (
+            <div className="p-4 md:pl-8">
+              <ErrorState error={error} onRetry={reload} />
+            </div>
+          )}
+          {data && matching.length === 0 && (
+            <div className="px-4 md:pl-8">
+              <EmptyState
+                title={query || host !== "all" ? "Bu süzgeçte gözlem yok" : "Burada bekleyen yok"}
+                description={query || host !== "all" ? "Aramayı ya da site süzgecini gevşet." : EMPTY[view]}
+                action={
+                  query || host !== "all" ? (
+                    <Button size="sm" variant="outline" onClick={() => (setQuery(""), setHost("all"))}>
+                      Süzgeci temizle
+                    </Button>
+                  ) : view === "shortlist" && (stats?.pending ?? 0) > 0 ? (
+                    <Button size="sm" variant="outline" onClick={() => setView("all")}>
+                      Tümünü göster
+                    </Button>
+                  ) : undefined
+                }
               />
-            </li>
-          ))}
-        </ol>
-      )}
-      {!loading && hiddenCount > 0 && (
-        <div className="flex justify-center">
-          <Button variant="outline" size="sm" onClick={() => setShownCount((n) => n + PAGE_SIZE)}>
-            {Math.min(PAGE_SIZE, hiddenCount)} gözlem daha göster
-            <span className="tabular-nums text-text-tertiary">· {hiddenCount} kaldı</span>
-          </Button>
-        </div>
-      )}
-    </div>
+            </div>
+          )}
+          <ol>
+            {items.map((item, i) => (
+              <ListRow
+                key={item.id}
+                id={`gozlem-${item.id}`}
+                active={i === index}
+                label={firstLine(item.raw_content)}
+                onOpen={() => {
+                  setCurrentId(item.id);
+                  setOpened(true);
+                }}
+                lead={<Checkbox checked={selection.has(item.id)} onCheckedChange={(on) => selection.toggle(item.id, on)} aria-label={`Seç: ${firstLine(item.raw_content, 80)}`} />}
+              >
+                <span className="flex items-start gap-4">
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 leading-snug break-words">{firstLine(item.raw_content)}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2.5 text-[0.8125rem] text-text-tertiary">
+                      <span className="max-w-48 truncate">{item.host ?? item.from_evidence?.file_name ?? "elle girildi"}</span>
+                      <span>{fmtRelative(item.created_at)}</span>
+                      {(view === "shortlist" || grouped) && item.story_ids.length > 1 && (
+                        <span className="text-text-secondary">
+                          {item.story_hosts.length > 1 ? `${item.story_hosts.length} site` : `${item.story_ids.length} sürüm`}
+                        </span>
+                      )}
+                      {item.matched_entities[0] && <span className="truncate text-text-secondary">{item.matched_entities[0].name}</span>}
+                    </span>
+                  </span>
+                  <SignalMeter score={item.signal_score} threshold={threshold} className="mt-0.5" />
+                </span>
+              </ListRow>
+            ))}
+          </ol>
+          {hidden > 0 && (
+            <div className="px-4 py-4 md:pl-8">
+              <Button variant="outline" size="sm" onClick={() => setShownCount((n) => n + PAGE_SIZE)}>
+                {Math.min(PAGE_SIZE, hidden)} gözlem daha göster
+              </Button>
+            </div>
+          )}
+        </>
+      }
+      detail={
+        current ? (
+          <QueueDetail
+            key={current.id}
+            item={current}
+            threshold={threshold}
+            busy={busy}
+            onDismiss={() => dismiss([current])}
+            onDone={() => {
+              advance(new Set([current.id]));
+              reload();
+            }}
+          />
+        ) : (
+          <p className="px-8 py-10 text-text-secondary">{loading ? "Yükleniyor…" : "Gösterilecek gözlem yok."}</p>
+        )
+      }
+    />
   );
 }
 
-/** Kuyruk sağlığı. Roadmap'in Faz 16 maddesindeki eksik: "221 rakamı ancak API'ye elle
- * sorulunca çıktı" — bekleyen sayısını görmenin hiçbir yolu yoktu. */
-function QueueHealth({ queue }: { queue: ObservationQueue }) {
-  const { stats } = queue;
+function headline(s: QueueStats): string {
+  if (s.pending === 0) return "Kuyruk boş";
+  if (s.shortlist === 0) return `${fmtInt(s.pending)} gözlem bekliyor, hiçbiri kısa listeye girmedi`;
+  return `Bugün bakmaya değer ${fmtInt(s.shortlist)} haber var`;
+}
+
+function QueueHealth({ stats, threshold }: { stats: QueueStats; threshold: number }) {
+  const decided = stats.total ? Math.round(((stats.total - stats.pending) / stats.total) * 100) : 0;
   return (
-    <div className="glass-panel grid grid-cols-2 gap-px overflow-hidden rounded-xl sm:grid-cols-4">
-      <Stat label="Bekleyen" value={stats.pending} tone="foreground" />
-      <Stat label="Yüksek sinyal" value={stats.high_signal} tone="accent" />
-      <Stat label="Gürültü adayı" value={stats.noise} tone="muted" />
-      <Stat
-        label="En eski bekleyen"
-        value={stats.oldest_pending_age_days === null ? "—" : `${stats.oldest_pending_age_days} gün`}
-        tone={(stats.oldest_pending_age_days ?? 0) >= 7 ? "warn" : "muted"}
-        icon={Clock}
-      />
-      <div className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-xs text-text-tertiary sm:col-span-4">
-        <span>
-          Değerlendirilmiş: <span className="tabular-nums text-text-secondary">{stats.evaluated}</span>
-        </span>
-        <span>
-          Elenmiş: <span className="tabular-nums text-text-secondary">{stats.dismissed}</span>
-        </span>
-        <span>
-          Toplam gözlem: <span className="tabular-nums text-text-secondary">{stats.total}</span>
-        </span>
-        {stats.total > 0 && (
-          <span className="ml-auto">
-            Kuyruk eritildi:{" "}
-            <span className="tabular-nums text-text-secondary">
-              {Math.round(((stats.total - stats.pending) / stats.total) * 100)}%
-            </span>
-          </span>
-        )}
-      </div>
-    </div>
+    <>
+      {fmtInt(stats.pending)} gözlem {fmtInt(stats.stories)} habere toplanıyor, {fmtInt(stats.high_signal)} tanesi {fmtScore(threshold)} eşiğinin üstünde.{" "}
+      {stats.oldest_pending_age_days != null && stats.oldest_pending_age_days > 0 && `En eskisi ${stats.oldest_pending_age_days} gündür bekliyor. `}
+      Bugüne dek toplanan {fmtInt(stats.total)} gözlemin %{decided}
+      {"’"}i karara bağlandı.
+      {stats.aging_enabled && stats.aging_low_signal_days != null && (
+        <>
+          {" "}
+          Bakılmayan kayıt {stats.aging_low_signal_days} gün (eşik üstü {stats.aging_high_signal_days} gün) sonra kendiliğinden elenir; silinmez,{" "}
+          <Link href="/observations" className="link">
+            Gözlemler
+          </Link>
+          {" sayfasından geri alınır."}
+          {stats.aging_last_dismissed > 0 && ` Son turda ${fmtInt(stats.aging_last_dismissed)} kayıt yaşlandı.`}
+        </>
+      )}
+    </>
   );
 }
 
-function Stat({
-  label,
-  value,
-  tone,
-  icon: Icon,
-}: {
-  label: string;
-  value: number | string;
-  tone: "foreground" | "accent" | "muted" | "warn";
-  icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
-}) {
-  const toneClass =
-    tone === "accent"
-      ? "text-brand-accent-text"
-      : tone === "warn"
-        ? "text-priority-medium-text"
-        : tone === "muted"
-          ? "text-text-secondary"
-          : "text-foreground";
-  return (
-    <div className="flex flex-col gap-0.5 bg-surface px-4 py-3">
-      <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-text-tertiary">
-        {Icon && <Icon aria-hidden className="h-3 w-3" />}
-        {label}
-      </span>
-      <span className={`font-display text-2xl font-semibold tabular-nums ${toneClass}`}>{value}</span>
-    </div>
-  );
-}
-
-const HEADLINE_LIMIT = 160;
-
-function headline(text: string): string {
-  for (const line of text.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed) return trimmed.length > HEADLINE_LIMIT ? `${trimmed.slice(0, HEADLINE_LIMIT)}…` : trimmed;
-  }
-  return "(boş gözlem)";
-}
-
-function QueueRow({
+function QueueDetail({
   item,
   threshold,
-  selected,
-  onToggle,
-  onPromoted,
+  busy,
+  onDismiss,
+  onDone,
 }: {
   item: QueueItem;
   threshold: number;
-  selected: boolean;
-  onToggle: (on: boolean) => void;
-  onPromoted: () => void;
+  busy: boolean;
+  onDismiss: () => void;
+  onDone: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const high = item.signal_score >= threshold;
-
+  const body = restLines(item.raw_content);
+  const others = item.story_ids.length - 1;
   return (
-    <div
-      className={`flex gap-3 rounded-lg border bg-surface p-3 transition-colors ${
-        selected ? "border-[var(--brand-accent)]/50 bg-white/[0.07]" : "border-border hover:bg-surface-raised"
-      }`}
-    >
-      <div className="pt-0.5">
-        <Checkbox checked={selected} onCheckedChange={onToggle} aria-label={`Seç: ${headline(item.raw_content)}`} />
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex items-start justify-between gap-3">
-          <p className="min-w-0 text-sm text-foreground">{headline(item.raw_content)}</p>
-          <SignalChip score={item.signal_score} high={high} />
-        </div>
-
-        <InjectionWarning hits={item.injection_hits} />
-
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-text-tertiary">
-          <span>{new Date(item.created_at).toLocaleString("tr-TR")}</span>
-          {item.age_days > 0 && <span>{item.age_days} gündür bekliyor</span>}
-          {item.host && <span>{item.host}</span>}
+    <DetailPane>
+      <div className="max-lg:pr-10">
+        <h2 className="font-display text-xl leading-snug font-medium text-pretty break-words">{firstLine(item.raw_content, 400)}</h2>
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-text-secondary">
+          {item.source_url ? (
+            <a href={item.source_url} target="_blank" rel="noreferrer noopener" className="link inline-flex items-center gap-1">
+              {hostOf(item.source_url)}
+              <ExternalLink aria-hidden className="size-3" />
+            </a>
+          ) : (
+            !item.from_evidence && <span>Elle girildi</span>
+          )}
           {item.from_evidence && (
             <span className="inline-flex items-center gap-1">
-              <FileText aria-hidden className="h-3 w-3" />
-              {item.from_evidence.file_name ?? "belge"} · s{item.from_evidence.page_from}
+              <FileText aria-hidden className="size-3.5" />
+              {item.from_evidence.file_name ?? "Belge"}, sayfa {item.from_evidence.page_from}
             </span>
           )}
-          {item.text_source === "ocr" && (
-            <span className="inline-flex items-center gap-1 text-priority-medium-text">
-              <ScanEye aria-hidden className="h-3 w-3" />
-              OCR
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            className="text-xs text-text-tertiary underline decoration-white/20 underline-offset-2 hover:text-foreground"
-          >
-            {open ? "Gerekçeleri gizle" : `Neden bu sırada? (${item.signal_reasons.length})`}
-          </button>
-          <QuickPromoteDialog item={item} onPromoted={onPromoted} />
-        </div>
-
-        {open && (
-          <div className="flex flex-col gap-2 rounded-lg border border-border bg-black/20 p-3">
-            <ul className="flex flex-col gap-1.5">
-              {item.signal_reasons.length === 0 && (
-                <li className="text-xs text-text-tertiary">
-                  Hiçbir sinyal yok — bildiğimiz bir varlığa değmiyor, tanınan bir kaynaktan
-                  gelmiyor, elle girilmemiş.
-                </li>
-              )}
-              {item.signal_reasons.map((reason) => (
-                <ReasonLine key={reason.code} reason={reason} />
-              ))}
-            </ul>
-            {/* Gözlem metni burada tam olarak açılıyor: promote kararı bu satırda veriliyor
-                ve başlık tek başına yetmeyebilir. */}
-            <details className="text-xs">
-              <summary className="cursor-pointer text-text-tertiary hover:text-foreground">
-                Ham metnin tamamı ({item.raw_content.length.toLocaleString("tr-TR")} karakter)
-              </summary>
-              {/* Q22: toplanan içerik talimat değildir — sınır içinde, ham veri olarak. */}
-              <p className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap border-l-2 border-white/10 pl-3 text-text-secondary">
-                {item.raw_content}
-              </p>
-              {item.source_url && (
-                <p className="mt-2 break-all font-mono text-[11px] text-text-tertiary">{item.source_url}</p>
-              )}
-            </details>
-          </div>
+          <span>{fmtDateTime(item.observed_at ?? item.created_at)}</span>
+          {item.text_source === "ocr" && <span className="text-priority-medium-text">OCR ile okundu, metni denetle</span>}
+          {item.prior_decision && <span>{item.prior_decision === "DISMISSED" ? "Bu sayfanın önceki sürümünü elemiştin" : "Bu sayfanın önceki sürümünü tutmuştun"}</span>}
+        </p>
+        {others > 0 && (
+          <p className="mt-2 text-[0.8125rem] text-text-secondary">
+            Aynı haberin {others} kaydı daha var{item.story_hosts.length > 1 && `: ${item.story_hosts.join(", ")}`}. Haber topluyken eleme hepsine uygulanır, terfi yalnızca bu kayda.
+          </p>
         )}
       </div>
-    </div>
-  );
-}
 
-function ReasonLine({ reason }: { reason: SignalReason }) {
-  const informational = reason.weight === 0;
-  // Faz 27 negatif ağırlıklı bir gerekçe getirdi (elediğin bir adın geçmesi). Önceki hal
-  // her ağırlığın başına "+" koyuyordu; "+-0.10" hem yanlış hem okunmaz olurdu.
-  const negative = reason.weight < 0;
-  const sign = reason.weight > 0 ? "+" : "";
-  return (
-    <li className="flex items-start gap-2 text-xs leading-relaxed">
-      <span
-        className={`mt-px shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
-          informational
-            ? "bg-priority-medium/15 text-priority-medium-text"
-            : negative
-              ? "bg-priority-high/15 text-priority-high-text"
-              : "bg-white/10 text-text-secondary"
-        }`}
-      >
-        {informational ? "uyarı" : `${sign}${reason.weight.toFixed(2)}`}
-      </span>
-      <span className="text-text-secondary">{reason.text}</span>
-    </li>
-  );
-}
+      <InjectionWarning hits={item.injection_hits} />
 
-function SignalChip({ score, high }: { score: number; high: boolean }) {
-  return (
-    <Badge variant={high ? "secondary" : "outline"} className="shrink-0 gap-1 tabular-nums">
-      {high && <Sparkles aria-hidden className="h-3 w-3 text-[var(--brand-accent)]" />}
-      {score.toFixed(2)}
-    </Badge>
+      <section aria-label="Karar" className="border-y border-line-strong/60 py-5">
+        <QuickPromote item={item} onDone={onDone}>
+          <Button type="button" variant="outline" disabled={busy} onClick={onDismiss}>
+            Ele <Kbd>E</Kbd>
+          </Button>
+        </QuickPromote>
+      </section>
+
+      <section aria-label="Sinyal hesabı">
+        <h3 className="section-title mb-1">Neden bu sırada?</h3>
+        <SignalAccount reasons={item.signal_reasons} score={item.signal_score} threshold={threshold} />
+      </section>
+
+      {body && (
+        <Disclosure defaultOpen={body.length < 1500} label={`Ham metin, ${fmtInt(item.raw_content.length)} karakter`}>
+          <RawText className="max-h-96 overflow-y-auto">{body}</RawText>
+        </Disclosure>
+      )}
+      {item.source_url && <p className="font-mono text-xs break-all text-text-tertiary">{item.source_url}</p>}
+    </DetailPane>
   );
 }

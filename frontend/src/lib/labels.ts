@@ -82,7 +82,7 @@ export const STATUS_LABELS = {
     CONTRADICTION: "Çelişki",
     CONFIDENCE_CHANGED: "Güven değişti",
     NEW_OBSERVATION: "Yeni gözlem",
-    SCAN_FAILED: "Tarama başarısız",
+    SCAN_FAILED: "Tarama durumu",
     SELECTOR_ALERT: "Seçici uyarısı",
     SELECTOR_CHANGE: "Seçici değişikliği",
   },
@@ -106,3 +106,13 @@ export function statusLabel(group: keyof typeof STATUS_LABELS, value: string | n
   if (!value) return "";
   return (STATUS_LABELS[group] as Record<string, string>)[value] ?? value;
 }
+
+export const ARCHIVE_STATUS_LABELS: Record<string, string> = {
+  ARSIVLENDI: "Arşivlendi, doğrulanmadı",
+  DOGRULANDI: "Canlı sayfayla doğrulandı",
+  DEGISMIS: "Sayfa değişmiş",
+  ERISILEMEDI: "Sayfaya erişilemedi",
+};
+
+export const archiveStatusLabel = (value: string | null | undefined) =>
+  value ? (ARCHIVE_STATUS_LABELS[value] ?? value) : "";

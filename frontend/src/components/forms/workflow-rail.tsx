@@ -1,68 +1,41 @@
-"use client";
-
-import { Check } from "lucide-react";
 import type { WorkflowStep } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** Proje-Fikri.md madde 30'un zinciri, olduğu gibi:
- * Research Question → Scope → Entities → Sources → Observations → Claims → Evidence →
- * Hypotheses → Analysis → Findings → Conclusion.
- *
- * "Entities" ayrı bir adım olarak gösterilmiyor çünkü Scope'un kendisi entity/event
- * seçmekten ibaret — ikisini ayrı kutu yapmak, aynı işi iki kez yapılacakmış gibi
- * gösterirdi.
- *
- * Şerit bir ilerleme ÇUBUĞU değil, bir kontrol listesi: adımlar sırayla dolmak zorunda
- * değil (gerçek araştırma böyle ilerlemiyor — hipotez bazen kanıttan önce yazılıyor).
- * Amaç "neresi boş kalmış" sorusunu tek bakışta cevaplamak. */
-const STEPS: { key: WorkflowStep; label: string }[] = [
-  { key: "research_question", label: "Soru" },
-  { key: "scope", label: "Kapsam" },
-  { key: "sources", label: "Kaynaklar" },
-  { key: "observations", label: "Gözlemler" },
-  { key: "claims", label: "İddialar" },
-  { key: "evidence", label: "Kanıtlar" },
-  { key: "hypotheses", label: "Hipotezler" },
-  { key: "analysis", label: "Analiz" },
-  { key: "findings", label: "Bulgular" },
-  { key: "conclusion", label: "Sonuç" },
+const STEPS: { key: WorkflowStep; label: string; href: string }[] = [
+  { key: "research_question", label: "Soru", href: "#icerik" },
+  { key: "scope", label: "Kapsam", href: "#kapsam" },
+  { key: "sources", label: "Kaynaklar", href: "#kaynaklar" },
+  { key: "observations", label: "Gözlemler", href: "#gozlemler" },
+  { key: "claims", label: "İddialar", href: "#iddialar" },
+  { key: "evidence", label: "Kanıtlar", href: "#kanitlar" },
+  { key: "hypotheses", label: "Hipotezler", href: "#hipotezler" },
+  { key: "analysis", label: "Analiz", href: "#analiz" },
+  { key: "findings", label: "Bulgular", href: "#bulgular" },
+  { key: "conclusion", label: "Sonuç", href: "#sonuc" },
 ];
 
+/** Soruşturmanın adımları. İlerleme çubuğu değil kontrol listesi: adımlar sırayla dolmak zorunda
+ * değildir, şerit "neresi boş" sorusunu cevaplar ve o bölüme götürür. */
 export function WorkflowRail({ steps }: { steps: Record<WorkflowStep, boolean> }) {
-  const done = STEPS.filter((s) => steps[s.key]).length;
-
   return (
-    <section className="rounded-lg border border-border bg-surface p-4">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-text-tertiary">
-          Araştırma Akışı
-        </h2>
-        <span className="font-mono text-xs text-text-tertiary tabular-nums">
-          {done}/{STEPS.length}
-        </span>
-      </div>
-      <ol className="flex flex-wrap items-center gap-x-1 gap-y-2">
-        {STEPS.map((step, i) => (
-          <li key={step.key} className="flex items-center gap-1">
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors",
-                steps[step.key]
-                  ? "border-white/20 bg-white/10 text-foreground"
-                  : "border-border bg-transparent text-text-tertiary"
-              )}
-            >
-              {steps[step.key] && <Check aria-hidden className="h-3 w-3" />}
-              {step.label}
-            </span>
-            {i < STEPS.length - 1 && (
-              <span aria-hidden className="text-text-tertiary/50">
-                ›
-              </span>
-            )}
-          </li>
-        ))}
+    <nav aria-label="Soruşturma adımları" className="overflow-x-auto">
+      <ol className="flex min-w-max">
+        {STEPS.map((s, i) => {
+          const done = steps[s.key];
+          return (
+            <li key={s.key} className="relative flex-1">
+              {i > 0 && <span aria-hidden className="absolute top-[0.8125rem] right-1/2 left-[-50%] h-px bg-line" />}
+              <a href={s.href} className="group flex min-w-22 flex-col items-center gap-1.5 px-2 pt-2 pb-1 text-[0.8125rem]">
+                <span aria-hidden className={cn("relative size-2.5 border", done ? "border-foreground bg-foreground" : "border-line-strong bg-background")} />
+                <span className={cn("font-display group-hover:underline group-hover:underline-offset-3", done ? "text-foreground" : "text-text-tertiary")}>
+                  {s.label}
+                  <span className="sr-only">{done ? ", dolu" : ", boş"}</span>
+                </span>
+              </a>
+            </li>
+          );
+        })}
       </ol>
-    </section>
+    </nav>
   );
 }

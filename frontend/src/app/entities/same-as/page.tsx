@@ -1,100 +1,86 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
+import { useState } from "react";
 import { api } from "@/lib/api";
+import { errText, fmtInt, fmtRelative, fmtScore } from "@/lib/format";
+import { entityTypeLabel } from "@/lib/labels";
 import { useApi } from "@/lib/use-api";
+import { Page, PageHeader } from "@/components/desk/page";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { LoadingState, ErrorState, EmptyState } from "@/components/ui/state";
-import { useToast } from "@/components/ui/toast";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { WireframeBurst } from "@/components/ui/wireframe-burst";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state";
+import { useToast } from "@/components/ui/toast";
 
 export default function SameAsQueuePage() {
   const toast = useToast();
-  const { data: pending, error, loading, reload } = useApi(() => api.entities.pendingSameAs(), []);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const { data, error, loading, reload } = useApi(() => api.entities.pendingSameAs(), []);
+  const [busy, setBusy] = useState<string | null>(null);
 
-  async function resolve(fromId: string, toId: string, action: "confirm" | "reject") {
-    const key = fromId + toId;
-    setBusyKey(key);
+  async function resolve(a: string, b: string, action: "confirm" | "reject") {
+    setBusy(a + b);
     try {
-      if (action === "confirm") await api.entities.confirmSameAs(fromId, toId);
-      else await api.entities.rejectSameAs(fromId, toId);
-      toast(action === "confirm" ? "Eşleşme onaylandı" : "Eşleşme reddedildi", action === "confirm" ? "success" : "default");
+      if (action === "confirm") await api.entities.confirmSameAs(a, b);
+      else await api.entities.rejectSameAs(a, b);
+      toast(action === "confirm" ? "İki kayıt aynı varlık olarak bağlandı." : "Kayıtlar farklı varlık sayıldı.", "success");
       reload();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "İşlem başarısız", "error");
+      toast(errText(err, "Karar kaydedilemedi."), "error");
     } finally {
-      setBusyKey(null);
+      setBusy(null);
     }
   }
 
   return (
-    <div className="relative isolate mx-auto flex max-w-3xl flex-col gap-6 overflow-hidden">
-      <WireframeBurst spin className="pointer-events-none absolute -right-14 -top-16 -z-10 h-52 w-52 text-white/5" />
-      <div>
-        <h1 className="font-display text-[2rem] font-semibold tracking-tight text-balance text-foreground">Olası Eşleşmeler</h1>
-        <p className="text-sm text-text-secondary">
-          Aynı gerçek dünya varlığına ait olabilecek varlık çiftleri — sistem hiçbirini kendi başına birleştirmez, onay senin.
-        </p>
-      </div>
-
-      {loading && <LoadingState />}
+    <Page narrow>
+      <PageHeader
+        title={!data ? "Olası Eşleşmeler" : data.length ? `${fmtInt(data.length)} varlık çifti aynı olabilir` : "Onay bekleyen eşleşme yok"}
+        lead="Onayladığın çift aynı varlık sayılır ve birinin iddiaları ötekinde de görünür. Kayıtlar birleştirilmez, ikisi de durur."
+      />
+      {loading && !data && <SkeletonRows count={4} />}
       {error && <ErrorState error={error} onRetry={reload} />}
-      {!loading && !error && (!pending || pending.length === 0) && (
+      {data?.length === 0 && (
         <EmptyState
-          title="Onay bekleyen eşleşme yok"
-          description="Bir varlık sayfasındaki 'Olası Eşleşmeler' sekmesinden aday önerebilirsin."
+          title="Burada karar yok"
+          description="Bir varlığın sayfasındaki Olası eşleşmeler bölümünden aday önerebilir ya da eşleşmeyi elle kurabilirsin."
+          action={
+            <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/entities" />}>
+              Varlıklara git
+            </Button>
+          }
         />
       )}
-
-      <div className="flex flex-col gap-2">
-        {pending?.map((p) => {
-          const key = p.entity_a_id + p.entity_b_id;
-          return (
-            <div
-              key={key}
-              className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex items-center gap-2 text-sm">
-                <Link href={`/entities/${p.entity_a_id}`} className="font-medium text-foreground hover:underline">
-                  {p.entity_a_name}
-                </Link>
-                <Badge variant="outline">{p.entity_a_type}</Badge>
-                <span className="text-text-tertiary">↔</span>
-                <Link href={`/entities/${p.entity_b_id}`} className="font-medium text-foreground hover:underline">
-                  {p.entity_b_name}
-                </Link>
-                <Badge variant="outline">{p.entity_b_type}</Badge>
-                <span className="font-mono text-xs tabular-nums text-text-tertiary">%{Math.round(p.confidence * 100)}</span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <ConfirmButton
-                  size="sm"
-                  variant="secondary"
-                  // "Birleştir?" yanıltıcıydı: kayıtlar birleşmiyor, aralarında bir
-                  // eşitlik bağı kuruluyor. Onay düğmesi de eylemi tekrar ediyor.
-                  confirmLabel="Aynı kayıt sayılacak, kayıtlar birleşmeyecek"
-                  confirmAction="Aynı olduğunu onayla"
-                  onConfirm={() => resolve(p.entity_a_id, p.entity_b_id, "confirm")}
-                >
-                  Aynı
+      {data && data.length > 0 && (
+        <ul className="divide-y divide-line border-y border-line">
+          {data.map((p) => (
+            <li key={p.entity_a_id + p.entity_b_id} className="grid items-center gap-x-8 gap-y-3 py-4 md:grid-cols-[1fr_1fr_auto]">
+              {[
+                { id: p.entity_a_id, name: p.entity_a_name, type: p.entity_a_type },
+                { id: p.entity_b_id, name: p.entity_b_name, type: p.entity_b_type },
+              ].map((e, i) => (
+                <div key={e.id} className="min-w-0">
+                  <Link href={`/entities/${e.id}`} className="text-base font-medium break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                    {e.name}
+                  </Link>
+                  <p className="text-[0.8125rem] text-text-tertiary tabular-nums">
+                    {entityTypeLabel(e.type)}
+                    {i === 1 && `, ad benzerliği ${fmtScore(p.confidence)}, ${fmtRelative(p.created_at)} önerildi`}
+                  </p>
+                </div>
+              ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <ConfirmButton variant="secondary" confirmLabel="İki kayıt aynı varlık sayılacak." confirmAction="Aynı olduğunu onayla" onConfirm={() => resolve(p.entity_a_id, p.entity_b_id, "confirm")}>
+                  Aynı varlık
                 </ConfirmButton>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  disabled={busyKey === key}
-                  onClick={() => resolve(p.entity_a_id, p.entity_b_id, "reject")}
-                >
+                <Button size="sm" variant="outline" disabled={busy === p.entity_a_id + p.entity_b_id} onClick={() => resolve(p.entity_a_id, p.entity_b_id, "reject")}>
                   Farklı
                 </Button>
               </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Page>
   );
 }

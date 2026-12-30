@@ -1,73 +1,61 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any --
- * Zenginleştirme özeti modüle göre şekil değiştiren bir JSON (backend'de de katı bir modele
- * bağlanmadı). Her görünüm kendi modülünün alanlarını okur; bilinmeyen modül ham JSON'a düşer. */
+ * Dış veri özeti modüle göre şekil değiştiren bir JSON'dur. Her görünüm kendi modülünün alanlarını
+ * okur; bilinmeyen modül ham JSON'a düşer. */
 
 import { useState } from "react";
-import { AlertTriangle, ExternalLink, Plus } from "lucide-react";
 import { api } from "@/lib/api";
+import { errText, fmtDate as fmtDay, fmtDateTime as fmtWhen, fmtInt, fmtPercent, fmtScore } from "@/lib/format";
 import type { EnrichmentRun } from "@/lib/types-pivot";
+import { RawText } from "@/components/desk/page";
+import { Table as DeskTable, Td, Th } from "@/components/desk/table";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
 type S = Record<string, any>;
 
-function fmtDate(value: unknown): string | null {
-  if (!value || typeof value !== "string") return null;
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" });
-}
+const fmtDate = (v: unknown) => (typeof v === "string" && v ? fmtWhen(v) : null);
+const day = (v: unknown) => (typeof v === "string" && v ? fmtDay(v) : null);
+const count = (n: unknown) => fmtInt(typeof n === "number" ? n : 0);
 
-function fmtDay(value: unknown): string | null {
-  if (!value || typeof value !== "string") return null;
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString("tr-TR", { dateStyle: "medium" });
-}
-
-export function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
+function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
   const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0));
   if (!shown.length) return null;
   return (
-    <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-4 gap-y-1.5 text-sm">
+    <dl className="grid grid-cols-[minmax(6rem,11rem)_minmax(0,1fr)] gap-x-5 gap-y-2">
       {shown.map(([k, v]) => (
         <div key={k} className="contents">
-          <dt className="text-text-tertiary">{k}</dt>
-          <dd className="min-w-0 break-words text-foreground">{v}</dd>
+          <dt className="field-label pt-0.5">{k}</dt>
+          <dd className="min-w-0 break-words">{v}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
-function Mono({ children }: { children: React.ReactNode }) {
-  return <span className="font-mono text-xs">{children}</span>;
-}
+const Mono = ({ children }: { children: React.ReactNode }) => <span className="font-mono text-xs break-all">{children}</span>;
+const Plain = ({ children }: { children: React.ReactNode }) => <p className="text-text-secondary">{children}</p>;
 
-function Chips({ items, mono = true }: { items: (string | number)[]; mono?: boolean }) {
-  if (!items?.length) return <span className="text-text-tertiary">—</span>;
+/** Kısa değer listesi. Kutucuk değil satır: çoğu değer uzundur ve kopyalanır. */
+function Values({ items, mono = true }: { items?: (string | number)[]; mono?: boolean }) {
+  if (!items?.length) return <span className="text-text-tertiary">yok</span>;
   return (
-    <span className="flex flex-wrap gap-1">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1">
       {items.map((it, i) => (
-        <span key={`${i}-${it}`} className={cn("rounded border border-border bg-surface px-1.5 py-0.5 text-xs", mono && "font-mono")}>
+        <li key={`${i}-${it}`} className={cn("min-w-0 break-all", mono && "font-mono text-xs leading-5")}>
           {it}
-        </span>
+        </li>
       ))}
-    </span>
+    </ul>
   );
 }
 
 function ExtLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
-      className="inline-flex items-center gap-1 text-brand-accent-text underline decoration-brand-accent/30 underline-offset-2 hover:decoration-brand-accent"
-    >
+    <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="link break-all">
       {children}
-      <ExternalLink aria-hidden className="h-3 w-3" />
     </a>
   );
 }
@@ -75,16 +63,16 @@ function ExtLink({ href, children }: { href: string; children: React.ReactNode }
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h4 className="text-[11px] font-medium uppercase tracking-wide text-text-tertiary">{title}</h4>
+      <h4 className="field-label">{title}</h4>
       {children}
     </div>
   );
 }
 
 function ScrollList({ items, max = "max-h-48" }: { items: string[]; max?: string }) {
-  if (!items?.length) return <span className="text-sm text-text-tertiary">—</span>;
+  if (!items?.length) return <Plain>Kayıt yok.</Plain>;
   return (
-    <ul className={cn("overflow-y-auto rounded-md border border-border bg-black/20 p-2 font-mono text-xs leading-relaxed", max)}>
+    <ul tabIndex={0} className={cn("untrusted overflow-y-auto px-3 py-2 leading-relaxed", max)}>
       {items.map((it, i) => (
         <li key={`${i}-${it}`} className="truncate" title={it}>
           {it}
@@ -94,56 +82,42 @@ function ScrollList({ items, max = "max-h-48" }: { items: string[]; max?: string
   );
 }
 
-function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
-  if (!rows.length) return <p className="text-sm text-text-tertiary">Kayıt yok.</p>;
+function Table({ head, rows, caption = "Dış kaynak yanıtı" }: { head: string[]; rows: React.ReactNode[][]; caption?: string }) {
+  if (!rows.length) return <Plain>Kayıt yok.</Plain>;
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
-      <table className="w-full text-left text-xs">
-        <thead className="bg-white/[0.03] text-text-tertiary">
-          <tr>
-            {head.map((h) => (
-              <th key={h} className="px-2 py-1.5 font-medium">
-                {h}
-              </th>
+    <DeskTable caption={caption}>
+      <thead>
+        <tr>
+          {head.map((h) => (
+            <Th key={h}>{h}</Th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={i}>
+            {r.map((c, j) => (
+              <Td key={j}>{c ?? <span className="text-text-tertiary">–</span>}</Td>
             ))}
           </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i} className="border-t border-border align-top">
-              {r.map((c, j) => (
-                <td key={j} className="px-2 py-1.5 text-foreground">
-                  {c}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </DeskTable>
   );
 }
 
-/** Dış kaynaktan gelen metin (NVD açıklaması, GDELT başlığı, sayfa başlığı) güvenilmeyen veridir
- * (Q22). Görsel olarak ayrı bir kutuda ve kaynağıyla gösterilir. */
-function Untrusted({ children, source }: { children: React.ReactNode; source?: string }) {
-  return (
-    <div className="rounded-md border border-dashed border-white/15 bg-black/20 p-2.5 text-sm leading-relaxed text-text-secondary">
-      {children}
-      {source && <p className="mt-1 text-[10px] uppercase tracking-wide text-text-tertiary">kaynak metni · {source}</p>}
-    </div>
-  );
-}
+/** Dış kaynaktan gelen metin (NVD açıklaması, sayfa başlığı) güvenilmeyen veridir. */
+const Untrusted = ({ children, source }: { children: React.ReactNode; source?: string }) => <RawText label={source ? `${source} metni` : "Sayfadan gelen metin"}>{children}</RawText>;
 
 // --- Modül görünümleri ---------------------------------------------------------------
 
 function Dns({ s }: { s: S }) {
-  if (s.nxdomain) return <p className="text-sm text-priority-high-text">Alan adı çözülmüyor (NXDOMAIN).</p>;
+  if (s.nxdomain) return <p className="text-priority-high-text">Alan adı çözülmüyor (NXDOMAIN).</p>;
   const records = (s.records ?? {}) as Record<string, string[]>;
   return (
     <div className="flex flex-col gap-3">
-      <Facts rows={[["Çözümleyici", s.resolver], ["DNSSEC", s.dnssec_validated ? "doğrulandı" : "yok / doğrulanmadı"]]} />
-      <Table head={["Tür", "Değer"]} rows={Object.entries(records).map(([t, vals]) => [<Mono key="t">{t}</Mono>, <Chips key="v" items={vals} />])} />
+      <Facts rows={[["Çözümleyici", s.resolver], ["DNSSEC", s.dnssec_validated ? "doğrulandı" : "doğrulanmadı"]]} />
+      <Table head={["Tür", "Değer"]} rows={Object.entries(records).map(([t, vals]) => [<span key="t" className="font-mono text-xs whitespace-nowrap">{t}</span>, <Values key="v" items={vals} />])} />
       {s.verification_tokens?.length > 0 && (
         <Section title="Site doğrulama belirteçleri (ortak sahiplik ipucu)">
           <Table head={["Servis", "Belirteç"]} rows={s.verification_tokens.map((v: any) => [v.service, <Mono key="k">{v.token}</Mono>])} />
@@ -151,7 +125,7 @@ function Dns({ s }: { s: S }) {
       )}
       {s.spf_includes?.length > 0 && (
         <Section title="SPF ile yetkilendirilen gönderenler">
-          <Chips items={s.spf_includes} />
+          <Values items={s.spf_includes} />
         </Section>
       )}
     </div>
@@ -159,7 +133,7 @@ function Dns({ s }: { s: S }) {
 }
 
 function Rdap({ s }: { s: S }) {
-  if (s.registered === false) return <p className="text-sm text-priority-high-text">{s.note}</p>;
+  if (s.registered === false) return <p className="text-priority-high-text">{s.note}</p>;
   const ev = s.events ?? {};
   return (
     <div className="flex flex-col gap-3">
@@ -167,15 +141,15 @@ function Rdap({ s }: { s: S }) {
         rows={[
           ["Ad", <Mono key="n">{s.name}</Mono>],
           ["Kayıt şirketi", s.registrar],
-          ["Kayıt", fmtDay(ev.registration)],
-          ["Yaş", s.age_days != null ? `${s.age_days} gün` : null],
-          ["Bitiş", fmtDay(ev.expiration)],
-          ["Son değişiklik", fmtDay(ev["last changed"])],
-          ["Durum", s.status?.length ? <Chips key="st" items={s.status} mono={false} /> : null],
+          ["Kayıt", day(ev.registration)],
+          ["Yaş", s.age_days != null ? `${count(s.age_days)} gün` : null],
+          ["Bitiş", day(ev.expiration)],
+          ["Son değişiklik", day(ev["last changed"])],
+          ["Durum", s.status?.length ? <Values key="st" items={s.status} mono={false} /> : null],
           ["Blok", s.start ? <Mono key="b">{`${s.start} – ${s.end}`}</Mono> : null],
-          ["CIDR", s.cidrs?.length ? <Chips key="c" items={s.cidrs} /> : null],
+          ["CIDR", s.cidrs?.length ? <Values key="c" items={s.cidrs} /> : null],
           ["Ülke", s.country],
-          ["Ad sunucuları", s.nameservers?.length ? <Chips key="ns" items={s.nameservers} /> : null],
+          ["Ad sunucuları", s.nameservers?.length ? <Values key="ns" items={s.nameservers} /> : null],
           ["DNSSEC", s.secure_dns === undefined ? null : s.secure_dns ? "imzalı" : "imzasız"],
           ["Sunucu", <Mono key="srv">{s.server}</Mono>],
         ]}
@@ -187,7 +161,7 @@ function Rdap({ s }: { s: S }) {
             rows={s.entities
               .filter((e: any) => !e.individual && (e.name || e.org || e.email))
               .slice(0, 12)
-              .map((e: any) => [e.roles?.join(", "), e.org || e.name || e.handle, e.email ? <Mono key="e">{e.email}</Mono> : "—"])}
+              .map((e: any) => [e.roles?.join(", "), e.org || e.name || e.handle, e.email ? <Mono key="e">{e.email}</Mono>  : null])}
           />
         </Section>
       )}
@@ -201,14 +175,14 @@ function Crtsh({ s }: { s: S }) {
       <Facts
         rows={[
           ["Kaynak", s.provider],
-          ["Sertifika", s.certificate_count],
-          ["İlk", fmtDay(s.first_issued)],
-          ["Son", fmtDay(s.last_issued)],
+          ["Sertifika", count(s.certificate_count)],
+          ["İlk", day(s.first_issued)],
+          ["Son", day(s.last_issued)],
           ["Joker sertifika", s.wildcard ? "var" : "yok"],
-          ["Yayıncılar", s.issuers?.length ? <Chips key="i" mono={false} items={s.issuers.map((i: any) => `${i[0]} · ${i[1]}`)} /> : null],
+          ["Yayıncılar", s.issuers?.length ? <Values key="i" mono={false} items={s.issuers.map((i: any) => `${i[0]} (${count(i[1])})`)} /> : null],
         ]}
       />
-      <Section title={`Alt alan adları (${s.subdomain_count})${s.pivots_capped ? " — ilk 100'ü seçici olarak eklendi" : ""}`}>
+      <Section title={`${count(s.subdomain_count)} alt alan adı${s.pivots_capped ? ", ilk 100 tanesi seçici olarak eklendi" : ""}`}>
         <ScrollList items={s.subdomains ?? []} max="max-h-64" />
       </Section>
     </div>
@@ -223,10 +197,10 @@ function Wayback({ s }: { s: S }) {
           ["İlk kopya", fmtDate(s.first_capture)],
           ["Son kopya", fmtDate(s.last_capture)],
           ["En yakın kopya", s.closest?.url ? <ExtLink key="c" href={s.closest.url}>{fmtDate(s.closest.timestamp) ?? "aç"}</ExtLink> : null],
-          ["Türler", s.mimetypes?.length ? <Chips key="m" items={s.mimetypes.map((m: any) => `${m[0]} · ${m[1]}`)} /> : null],
+          ["Türler", s.mimetypes?.length ? <Values key="m" items={s.mimetypes.map((m: any) => `${m[0]} (${count(m[1])})`)} /> : null],
         ]}
       />
-      {s.notes?.length > 0 && <p className="text-xs text-priority-medium-text">{s.notes.join(" ")}</p>}
+      {s.notes?.length > 0 && <p className="text-[0.8125rem] text-priority-medium-text">{s.notes.join(" ")}</p>}
       {s.sample_urls?.length > 0 && (
         <Section title={`Arşivlenmiş adresler${s.sample_capped ? " (ilk 150)" : ""}`}>
           <ScrollList items={s.sample_urls.map((u: any) => u.url)} max="max-h-64" />
@@ -237,15 +211,15 @@ function Wayback({ s }: { s: S }) {
 }
 
 function InternetDb({ s }: { s: S }) {
-  if (s.found === false) return <p className="text-sm text-text-secondary">Shodan bu IP için kayıt tutmuyor.</p>;
+  if (s.found === false) return <p className="text-text-secondary">Shodan bu IP için kayıt tutmuyor.</p>;
   return (
     <Facts
       rows={[
-        ["Açık portlar", <Chips key="p" items={s.ports} />],
-        ["Bilinen açıklar", s.vulns?.length ? <Chips key="v" items={s.vulns} /> : "yok"],
-        ["Ana makine adları", <Chips key="h" items={s.hostnames} />],
-        ["Yazılım (CPE)", <Chips key="c" items={s.cpes} />],
-        ["Etiketler", <Chips key="t" items={s.tags} mono={false} />],
+        ["Açık portlar", <Values key="p" items={s.ports} />],
+        ["Bilinen açıklar", s.vulns?.length ? <Values key="v" items={s.vulns} /> : "yok"],
+        ["Ana makine adları", <Values key="h" items={s.hostnames} />],
+        ["Yazılım (CPE)", <Values key="c" items={s.cpes} />],
+        ["Etiketler", <Values key="t" items={s.tags} mono={false} />],
       ]}
     />
   );
@@ -258,10 +232,10 @@ function RipeIp({ s }: { s: S }) {
       rows={[
         ["Önek", <Mono key="p">{s.prefix}</Mono>],
         ["Duyuruluyor", s.announced ? "evet" : "hayır"],
-        ["ASN", s.asns?.length ? <Chips key="a" mono={false} items={s.asns.map((a: any) => `AS${a.asn} · ${a.holder}`)} /> : null],
+        ["ASN", s.asns?.length ? <Values key="a" mono={false} items={s.asns.map((a: any) => `AS${a.asn} ${a.holder}`)} /> : null],
         ["Blok", s.block],
         ["Konum (GeoLite)", loc ? [loc.city, loc.country].filter(Boolean).join(", ") : null],
-        ["Kötüye kullanım", s.abuse_contacts?.length ? <Chips key="ab" items={s.abuse_contacts} /> : null],
+        ["Kötüye kullanım", s.abuse_contacts?.length ? <Values key="ab" items={s.abuse_contacts} /> : null],
       ]}
     />
   );
@@ -275,7 +249,7 @@ function RipeAsn({ s }: { s: S }) {
           ["Sahibi", s.holder],
           ["Duyuruluyor", s.announced ? "evet" : "hayır"],
           ["Blok", s.block],
-          ["Önek sayısı", `${s.prefix_count?.ipv4 ?? 0} IPv4 · ${s.prefix_count?.ipv6 ?? 0} IPv6`],
+          ["Önek sayısı", `${count(s.prefix_count?.ipv4)} IPv4, ${count(s.prefix_count?.ipv6)} IPv6`],
         ]}
       />
       <Section title="IPv4 önekleri">
@@ -288,15 +262,15 @@ function RipeAsn({ s }: { s: S }) {
 function Urlscan({ s }: { s: S }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs text-text-tertiary">
-        {s.total ?? 0} herkese açık tarama{s.has_more ? " (daha fazlası var)" : ""} · sorgu <Mono>{s.query}</Mono>
-      </p>
+      <Plain>
+        {count(s.total)} herkese açık tarama{s.has_more ? ", daha fazlası var" : ""}. Sorgu: <Mono>{s.query}</Mono>
+      </Plain>
       <Table
         head={["Zaman", "Sayfa", "IP / ülke", "Sunucu"]}
         rows={(s.results ?? []).slice(0, 25).map((r: any) => [
           fmtDate(r.time),
           r.result ? <ExtLink key="r" href={r.result}>{r.title || r.domain || "tarama"}</ExtLink> : r.title,
-          <Mono key="i">{[r.ip, r.country].filter(Boolean).join(" · ")}</Mono>,
+          <Mono key="i">{[r.ip, r.country].filter(Boolean).join(", ")}</Mono>,
           r.server,
         ])}
       />
@@ -316,18 +290,18 @@ function Http({ s }: { s: S }) {
             s.favicon_mmh3 != null ? (
               <span key="f" className="flex flex-wrap items-center gap-2">
                 <Mono>{s.favicon_mmh3}</Mono>
-                <ExtLink href={`https://www.shodan.io/search?query=http.favicon.hash%3A${s.favicon_mmh3}`}>Shodan&apos;da aynı favicon</ExtLink>
+                <ExtLink href={`https://www.shodan.io/search?query=http.favicon.hash%3A${s.favicon_mmh3}`}>Aynı simgeyi Shodan&apos;da ara</ExtLink>
               </span>
             ) : (
               s.favicon_note
             ),
           ],
-          ["Analitik kimlikleri", s.analytics_ids?.length ? <Chips key="a" items={s.analytics_ids} /> : "yok"],
+          ["Analitik kimlikleri", s.analytics_ids?.length ? <Values key="a" items={s.analytics_ids} /> : "yok"],
         ]}
       />
       {s.external_hosts?.length > 0 && (
-        <Section title="Bağlantı verilen dış host'lar">
-          <Chips items={s.external_hosts.map((h: any) => `${h[0]} · ${h[1]}`)} />
+        <Section title="Bağlantı verdiği siteler">
+          <Values items={s.external_hosts.map((h: any) => `${h[0]} (${count(h[1])})`)} />
         </Section>
       )}
     </div>
@@ -337,24 +311,21 @@ function Http({ s }: { s: S }) {
 function Kev({ s }: { s: S }) {
   if (!s.in_kev)
     return (
-      <p className="text-sm text-text-secondary">
-        KEV kataloğunda yok — CISA bu açığın gerçekte sömürüldüğünü kayda geçirmemiş (katalog sürümü {s.catalog_version}).
+      <p className="text-text-secondary">
+        CISA bu açığın gerçekte sömürüldüğünü kayda geçirmemiş (KEV kataloğu {s.catalog_version}).
       </p>
     );
   return (
     <div className="flex flex-col gap-3">
-      <p className="flex items-center gap-2 text-sm font-medium text-priority-critical-text">
-        <AlertTriangle aria-hidden className="h-4 w-4" />
-        Gerçekte sömürülüyor — CISA KEV kataloğunda
-      </p>
+      <p className="font-medium text-priority-critical-text">Gerçekte sömürülüyor: CISA KEV kataloğunda.</p>
       <Facts
         rows={[
-          ["Ürün", [s.vendor, s.product].filter(Boolean).join(" · ")],
+          ["Ürün", [s.vendor, s.product].filter(Boolean).join(" ")],
           ["Ad", s.name],
-          ["Eklenme", fmtDay(s.date_added)],
-          ["Son tarih (ABD federal)", fmtDay(s.due_date)],
+          ["Eklenme", day(s.date_added)],
+          ["ABD kurumları için son tarih", day(s.due_date)],
           ["Fidye yazılımı", s.known_ransomware === "Known" ? "biliniyor" : "bilinmiyor"],
-          ["CWE", s.cwes?.length ? <Chips key="c" items={s.cwes} /> : null],
+          ["CWE", s.cwes?.length ? <Values key="c" items={s.cwes} /> : null],
         ]}
       />
       {s.required_action && <Untrusted source="CISA">{s.required_action}</Untrusted>}
@@ -363,49 +334,48 @@ function Kev({ s }: { s: S }) {
 }
 
 function Epss({ s }: { s: S }) {
-  if (!s.found) return <p className="text-sm text-text-secondary">EPSS bu CVE için puan üretmemiş.</p>;
-  const pct = Math.round(s.epss * 1000) / 10;
-  const per = Math.round(s.percentile * 1000) / 10;
+  if (!s.found) return <p className="text-text-secondary">EPSS bu CVE için puan üretmemiş.</p>;
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm text-foreground">
-        30 gün içinde sömürülme olasılığı <strong className="font-mono tabular-nums">%{pct}</strong> — CVE&apos;lerin{" "}
-        <strong className="font-mono tabular-nums">%{per}</strong>&apos;inden yüksek.
+    <div className="flex flex-col gap-1.5">
+      <p>
+        <span className="font-display text-2xl font-medium tabular-nums">{fmtPercent(s.epss)}</span>
+        <span className="ml-2.5 text-text-secondary">olasılıkla 30 gün içinde sömürülür</span>
       </p>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10" aria-hidden>
-        <div className="h-full rounded-full bg-priority-high" style={{ width: `${Math.max(2, s.percentile * 100)}%` }} />
+      <Plain>Puanlanan açıkların {fmtPercent(s.percentile)} kadarından yüksek.</Plain>
+      <div className="h-1.5 w-full max-w-md bg-line" aria-hidden>
+        <div className="h-full bg-priority-high" style={{ width: `${Math.max(1, s.percentile * 100)}%` }} />
       </div>
-      <p className="text-xs text-text-tertiary">FIRST EPSS · {s.date}</p>
+      <p className="text-[0.8125rem] text-text-tertiary">FIRST EPSS, {day(s.date)}</p>
     </div>
   );
 }
 
 function Nvd({ s }: { s: S }) {
-  if (!s.found) return <p className="text-sm text-text-secondary">NVD bu CVE&apos;yi henüz yayımlamamış.</p>;
+  if (!s.found) return <p className="text-text-secondary">NVD bu CVE&apos;yi henüz yayımlamamış.</p>;
   return (
     <div className="flex flex-col gap-3">
       {s.description && <Untrusted source="NVD">{s.description}</Untrusted>}
       <Facts
         rows={[
           ["Durum", s.status],
-          ["Yayın", fmtDay(s.published)],
+          ["Yayın", day(s.published)],
           ["Kaynak", s.source],
-          ["CWE", s.cwes?.length ? <Chips key="c" items={s.cwes} /> : null],
-          ["Etkilenen", s.affected?.length ? <Chips key="a" mono={false} items={s.affected.slice(0, 15)} /> : null],
+          ["CWE", s.cwes?.length ? <Values key="c" items={s.cwes} /> : null],
+          ["Etkilenen", s.affected?.length ? <Values key="a" mono={false} items={s.affected.slice(0, 15)} /> : null],
         ]}
       />
       {s.cvss?.length > 0 && (
         <Table
           head={["CVSS", "Puan", "Şiddet", "Vektör", "Kaynak"]}
-          rows={s.cvss.map((c: any) => [c.version, <Mono key="s">{c.score}</Mono>, c.severity, <Mono key="v">{c.vector}</Mono>, c.source])}
+          rows={s.cvss.map((c: any) => [c.version, fmtScore(c.score, 1), c.severity, <Mono key="v">{c.vector}</Mono>, c.source])}
         />
       )}
       {s.references?.length > 0 && (
         <Section title="Referanslar">
-          <ul className="flex flex-col gap-1 text-xs">
+          <ul className="flex flex-col gap-1">
             {s.references.slice(0, 15).map((r: any, i: number) => (
               <li key={`${i}-${r.url}`} className="truncate">
-                <ExtLink href={r.url}>{r.url}</ExtLink> {r.tags?.length ? <span className="text-text-tertiary">· {r.tags.join(", ")}</span> : null}
+                <ExtLink href={r.url}>{r.url}</ExtLink> {r.tags?.length ? <span className="text-[0.8125rem] text-text-tertiary">{r.tags.join(", ")}</span> : null}
               </li>
             ))}
           </ul>
@@ -421,26 +391,26 @@ function Attack({ s }: { s: S }) {
       <Facts
         rows={[
           ["Teknik", <span key="n" className="font-medium">{s.name}</span>],
-          ["Üst teknik", s.parent ? `${s.parent.id} · ${s.parent.name}` : null],
-          ["Taktikler", <Chips key="t" mono={false} items={s.tactics ?? []} />],
-          ["Platformlar", <Chips key="p" mono={false} items={s.platforms ?? []} />],
+          ["Üst teknik", s.parent ? `${s.parent.id} ${s.parent.name}` : null],
+          ["Taktikler", <Values key="t" mono={false} items={s.tactics ?? []} />],
+          ["Platformlar", <Values key="p" mono={false} items={s.platforms ?? []} />],
           ["MITRE", s.url ? <ExtLink key="u" href={s.url}>{s.id}</ExtLink> : null],
         ]}
       />
       {s.description && <Untrusted source="MITRE ATT&CK">{s.description.slice(0, 900)}</Untrusted>}
       {s.groups?.length > 0 && (
-        <Section title={`Bu tekniği kullanan gruplar (${s.groups.length})`}>
-          <Chips mono={false} items={s.groups.map((g: any) => `${g.id} ${g.name}`)} />
+        <Section title={`Bu tekniği kullanan ${s.groups.length} grup`}>
+          <Values mono={false} items={s.groups.map((g: any) => `${g.id} ${g.name}`)} />
         </Section>
       )}
       {s.software?.length > 0 && (
-        <Section title={`Yazılımlar (${s.software.length})`}>
-          <Chips mono={false} items={s.software.slice(0, 40).map((g: any) => `${g.id} ${g.name}`)} />
+        <Section title={`${s.software.length} yazılım${s.software.length > 40 ? ", ilk 40" : ""}`}>
+          <Values mono={false} items={s.software.slice(0, 40).map((g: any) => `${g.id} ${g.name}`)} />
         </Section>
       )}
       {s.mitigations?.length > 0 && (
         <Section title="Önlemler">
-          <Chips mono={false} items={s.mitigations.map((g: any) => `${g.id} ${g.name}`)} />
+          <Values mono={false} items={s.mitigations.map((g: any) => `${g.id} ${g.name}`)} />
         </Section>
       )}
     </div>
@@ -456,34 +426,33 @@ function Gdelt({ s }: { s: S }) {
       // bilgisi aksi halde gözlemde kaybolurdu (doğrulama ekranı bağımsızlığı kaynaktan okur).
       const text = a.publisher ? `${a.title}
 
-[${a.publisher}${a.domain ? ` · ${a.domain}` : ""}]` : a.title;
+[${a.publisher}${a.domain ? `, ${a.domain}` : ""}]` : a.title;
       await api.observations.create({ raw_content: text, source_url: a.url, observed_at: a.seen_at });
       setAdded((prev) => new Set(prev).add(a.url));
-      toast("Gözlem olarak eklendi — Terfi Kuyruğu'nda", "success");
+      toast("Gözlem olarak eklendi, Terfi Kuyruğu'nda bekliyor.", "success");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Eklenemedi", "error");
+      toast(errText(err, "Gözlem eklenemedi."), "error");
     }
   }
-  if (!s.articles?.length) return <p className="text-sm text-text-secondary">Bu sorguyla haber bulunamadı ({s.window}).</p>;
+  if (!s.articles?.length) return <p className="text-text-secondary">Bu sorguyla haber bulunamadı ({s.window}).</p>;
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs text-text-tertiary">
-        {s.count} haber · {s.distinct_sources} farklı kaynak · {s.window}. Bir haberi gözleme çevirmek onu doğrulama hattına sokar.
-      </p>
-      <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+      <Plain>
+        {s.window} içinde {count(s.distinct_sources)} ayrı kaynaktan {count(s.count)} haber. Gözleme eklediğin haber doğrulamaya girer.
+      </Plain>
+      <ul className="divide-y divide-line border-t border-line">
         {s.articles.slice(0, 40).map((a: any, i: number) => (
-          <li key={`${i}-${a.url}`} className="flex items-start justify-between gap-3 px-2.5 py-2">
+          <li key={`${i}-${a.url}`} className="flex items-start justify-between gap-4 py-2.5">
             <div className="min-w-0">
-              <a href={a.url} target="_blank" rel="noopener noreferrer nofollow" className="text-sm text-foreground hover:underline">
+              <a href={a.url} target="_blank" rel="noopener noreferrer nofollow" className="hover:underline">
                 {a.title}
               </a>
-              <p className="font-mono text-[11px] text-text-tertiary">
-                {[a.publisher, a.domain, a.source_country, a.language, fmtDate(a.seen_at)].filter(Boolean).join(" · ")}
+              <p className="text-[0.8125rem] text-text-tertiary">
+                {[a.publisher, a.domain, a.source_country, a.language, fmtDate(a.seen_at)].filter(Boolean).join(", ")}
               </p>
             </div>
-            <Button size="sm" variant="ghost" disabled={added.has(a.url)} onClick={() => addObservation(a)} aria-label="Gözlem olarak ekle">
-              <Plus aria-hidden className="h-3.5 w-3.5" />
-              {added.has(a.url) ? "Eklendi" : "Gözlem"}
+            <Button size="xs" variant="outline" disabled={added.has(a.url)} onClick={() => addObservation(a)}>
+              {added.has(a.url) ? "Eklendi" : "Gözleme ekle"}
             </Button>
           </li>
         ))}
@@ -493,13 +462,13 @@ function Gdelt({ s }: { s: S }) {
 }
 
 function Wikidata({ s, onSuggest }: { s: S; onSuggest?: (kind: string, value: string) => void }) {
-  if (!s.best) return <p className="text-sm text-text-secondary">Wikidata&apos;da eşleşen öğe yok.</p>;
+  if (!s.best) return <p className="text-text-secondary">Wikidata&apos;da eşleşen öğe yok.</p>;
   const facts = s.best.facts ?? {};
   const val = (k: string) =>
     (facts[k] ?? []).map((x: any) => (typeof x === "object" ? x.label ?? x.qid : String(x))).join(", ") || null;
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-text-tertiary">En iyi aday — ad eşleşmesi kimlik değildir, doğru kurum olduğunu kontrol et.</p>
+      <Plain>En yakın aday. Ad eşleşmesi kimlik değildir, doğru kurum olduğuna bak.</Plain>
       <Facts
         rows={[
           ["Öğe", <ExtLink key="q" href={s.best.url}>{`${s.best.label} (${s.best.qid})`}</ExtLink>],
@@ -521,8 +490,7 @@ function Wikidata({ s, onSuggest }: { s: S; onSuggest?: (kind: string, value: st
           <div className="flex flex-wrap gap-2">
             {s.suggested_selectors.map((sg: any, i: number) => (
               <Button key={`${i}-${sg.value}`} size="sm" variant="outline" onClick={() => onSuggest?.(sg.kind, sg.value)} disabled={!onSuggest}>
-                <Plus aria-hidden className="h-3.5 w-3.5" />
-                <Mono>{sg.value}</Mono> bağla
+                <Mono>{sg.value}</Mono> değerini bağla
               </Button>
             ))}
           </div>
@@ -530,10 +498,10 @@ function Wikidata({ s, onSuggest }: { s: S; onSuggest?: (kind: string, value: st
       )}
       {s.candidates?.length > 1 && (
         <Section title="Diğer adaylar">
-          <ul className="flex flex-col gap-0.5 text-xs text-text-secondary">
+          <ul className="flex flex-col gap-1 text-text-secondary">
             {s.candidates.slice(1).map((c: any) => (
               <li key={c.qid}>
-                <Mono>{c.qid}</Mono> {c.label} — {c.description}
+                <Mono>{c.qid}</Mono> {c.label}{c.description ? `, ${c.description}` : ""}
               </li>
             ))}
           </ul>
@@ -552,7 +520,7 @@ function Gleif({ s }: { s: S }) {
         <ExtLink key="l" href={r.url}>{r.lei}</ExtLink>,
         r.jurisdiction,
         r.legal_address,
-        [r.status, r.registration_status].filter(Boolean).join(" · "),
+        [r.status, r.registration_status].filter(Boolean).join(", "),
       ])}
     />
   );
@@ -562,26 +530,23 @@ function Sanctions({ s }: { s: S }) {
   if ("listed" in s) {
     return s.listed ? (
       <div className="flex flex-col gap-2">
-        <p className="flex items-center gap-2 text-sm font-medium text-priority-critical-text">
-          <AlertTriangle aria-hidden className="h-4 w-4" />
-          Bu adres OFAC SDN listesinde ({s.currency})
-        </p>
-        <Facts rows={[["Kayıt", s.entry?.name], ["Program", s.entry?.programs], ["SDN no", s.entry?.ent_num]]} />
+        <p className="font-medium text-priority-critical-text">Bu adres OFAC yaptırım listesinde ({s.currency}).</p>
+        <Facts rows={[["Kayıt", s.entry?.name], ["Program", s.entry?.programs], ["Liste no", s.entry?.ent_num]]} />
       </div>
     ) : (
-      <p className="text-sm text-text-secondary">Adres OFAC SDN listesinde geçmiyor (liste: {fmtDate(s.list_downloaded_at)}).</p>
+      <p className="text-text-secondary">Adres OFAC yaptırım listesinde geçmiyor (liste: {fmtDate(s.list_downloaded_at)}).</p>
     );
   }
   return (
     <div className="flex flex-col gap-2">
-      <p className={s.skipped ? "text-xs text-text-secondary" : "text-xs text-priority-medium-text"}>{s.caution}</p>
+      <p className={s.skipped ? "text-text-secondary" : "text-priority-medium-text"}>{s.caution}</p>
       {s.skipped ? null : s.match_count === 0 ? (
-        <p className="text-sm text-text-secondary">OFAC SDN listesinde eşleşme yok (liste: {fmtDate(s.list_downloaded_at)}).</p>
+        <p className="text-text-secondary">OFAC yaptırım listesinde eşleşme yok (liste: {fmtDate(s.list_downloaded_at)}).</p>
       ) : (
         <Table
-          head={["Skor", "Listedeki ad", "Eşleşen", "Tür", "Program"]}
+          head={["Benzerlik", "Listedeki ad", "Eşleşen", "Tür", "Program"]}
           rows={s.matches.map((m: any) => [
-            <Mono key="s">{m.score.toFixed(2)}</Mono>,
+            fmtScore(m.score),
             m.name,
             m.matched_name,
             m.type,
@@ -594,14 +559,14 @@ function Sanctions({ s }: { s: S }) {
 }
 
 function Nominatim({ s }: { s: S }) {
-  if (!s.found) return <p className="text-sm text-text-secondary">Bu koordinatta adres bulunamadı.</p>;
+  if (!s.found) return <p className="text-text-secondary">Bu koordinatta adres bulunamadı.</p>;
   return (
     <Facts
       rows={[
         ["Adres", s.display_name],
-        ["Nesne", [s.category, s.type].filter(Boolean).join(" · ")],
+        ["Nesne", [s.category, s.type].filter(Boolean).join(", ")],
         ["OSM", s.osm_url ? <ExtLink key="o" href={s.osm_url}>{`${s.osm?.type}/${s.osm?.id}`}</ExtLink> : null],
-        ["Atıf", <span key="a" className="text-xs text-text-tertiary">{s.attribution}</span>],
+        ["Atıf", <span key="a" className="text-[0.8125rem] text-text-tertiary">{s.attribution}</span>],
       ]}
     />
   );
@@ -610,18 +575,18 @@ function Nominatim({ s }: { s: S }) {
 function Adsb({ s }: { s: S }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs text-text-tertiary">
-        {s.count} uçak · {s.military_count} askeri işaretli · {s.radius_nm} NM · {fmtDate(s.snapshot_at)}. {s.note}
-      </p>
+      <Plain>
+        {s.radius_nm} deniz mili içinde {count(s.count)} uçak, {count(s.military_count)} tanesi askeri işaretli ({fmtDate(s.snapshot_at)}). {s.note}
+      </Plain>
       <Table
-        head={["Hex", "Çağrı", "Tescil", "Tip", "İrtifa", "Hız"]}
+        head={["ICAO", "Çağrı", "Tescil", "Tip", "İrtifa (ft)", "Hız"]}
         rows={(s.aircraft ?? []).slice(0, 60).map((a: any) => [
           <ExtLink key="h" href={`https://globe.adsbexchange.com/?icao=${a.hex}`}>{a.hex}</ExtLink>,
-          <Mono key="f">{a.flight ?? "—"}</Mono>,
-          a.registration ?? "—",
-          a.type ?? "—",
-          a.altitude_ft ?? "—",
-          a.ground_speed_kt != null ? `${Math.round(a.ground_speed_kt)} kt` : "—",
+          <Mono key="f">{a.flight ?? "–"}</Mono>,
+          a.registration,
+          a.type,
+          a.altitude_ft,
+          a.ground_speed_kt != null ? `${Math.round(a.ground_speed_kt)} kt` : null,
         ])}
       />
     </div>
@@ -629,7 +594,7 @@ function Adsb({ s }: { s: S }) {
 }
 
 function Ptr({ s }: { s: S }) {
-  return <Facts rows={[["PTR", s.ptr?.length ? <Chips key="p" items={s.ptr} /> : "kayıt yok"], ["Çözümleyici", s.resolver]]} />;
+  return <Facts rows={[["PTR", s.ptr?.length ? <Values key="p" items={s.ptr} /> : "kayıt yok"], ["Çözümleyici", s.resolver]]} />;
 }
 
 const VIEWS: Record<string, (p: { s: S; onSuggest?: (kind: string, value: string) => void }) => React.ReactNode> = {
@@ -662,12 +627,12 @@ const VIEWS: Record<string, (p: { s: S; onSuggest?: (kind: string, value: string
 
 export function RunSummary({ run, onSuggest }: { run: EnrichmentRun; onSuggest?: (kind: string, value: string) => void }) {
   if (run.status === "FAILED") {
-    return <p className="text-sm text-priority-critical-text">{run.error}</p>;
+    return <p className="text-priority-critical-text">{run.error}</p>;
   }
   if (!run.summary) return null;
   const View = VIEWS[run.module];
   if (!View) {
-    return <pre className="max-h-64 overflow-auto rounded-md bg-black/30 p-2 font-mono text-xs">{JSON.stringify(run.summary, null, 2)}</pre>;
+    return <pre className="untrusted max-h-64 overflow-auto p-3">{JSON.stringify(run.summary, null, 2)}</pre>;
   }
   return <View s={run.summary} onSuggest={onSuggest} />;
 }

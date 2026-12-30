@@ -1,37 +1,36 @@
 "use client";
 
 import { useState } from "react";
-import { Grid3x3 } from "lucide-react";
 import { api } from "@/lib/api";
+import { errText, fmtInt } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
+import { Section } from "@/components/desk/page";
+import { ErrorState } from "@/components/ui/state";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
 type Stance = "SUPPORTS" | "WEAKENS" | "REFUTES";
 
-// Hücre tıklandıkça döner: boş → destekler → zayıflatır → çürütür → boş.
+// Hücreye basıldıkça döner: tartılmadı, tutarlı, tutarsız, çok tutarsız, tartılmadı.
 const NEXT: Record<string, Stance | null> = { "": "SUPPORTS", SUPPORTS: "WEAKENS", WEAKENS: "REFUTES", REFUTES: null };
-const CELL: Record<Stance, { mark: string; label: string; cls: string }> = {
-  // Duruş bir epistemik durum: confidence ailesinden (destek yeşil, çürütme çelişki tonu).
-  SUPPORTS: { mark: "C", label: "tutarlı (destekler)", cls: "text-confidence-supported-text" },
-  WEAKENS: { mark: "I", label: "tutarsız (zayıflatır)", cls: "text-priority-medium-text" },
-  REFUTES: { mark: "II", label: "çok tutarsız (çürütür)", cls: "text-confidence-contradicted-text" },
+const CELL: Record<Stance, { label: string; cls: string }> = {
+  SUPPORTS: { label: "tutarlı", cls: "text-confidence-supported-text" },
+  WEAKENS: { label: "tutarsız", cls: "text-foreground" },
+  REFUTES: { label: "çok tutarsız", cls: "text-confidence-contradicted-text" },
 };
 
-/** v6 — Rakip Hipotezler Analizi (Heuer'in ACH yöntemi).
- *
- * Satırlar kanıt, sütunlar hipotez. Yöntemin iki kuralı ekranda görünür: (1) en olası hipotez en
- * çok desteklenen değil, EN AZ TUTARSIZ olandır (çürüten 2, zayıflatan 1 puan); (2) her kanıt her
- * hipoteze karşı tartılmalıdır — boş hücreler sayılır ve gösterilir. Bütün hipotezlere aynı
- * duruşu taşıyan kanıt ayırt edici değildir ve soluk gösterilir. */
-export function AchMatrix({ investigationId, readOnly, onChanged }: { investigationId: string; readOnly: boolean; onChanged: () => void }) {
+/** Rakip hipotezler analizi (Heuer, ACH). Satırlar kanıt, sütunlar hipotez. En olası hipotez en çok
+ * desteklenen değil en az tutarsız olandır (çürüten 2, zayıflatan 1 puan); tartılmamış hücreler
+ * sayılır. Bütün hipotezlere aynı duruşu taşıyan kanıt ayırt edici değildir. */
+export function AchMatrix({ investigationId, revision, readOnly, onChanged }: { investigationId: string; revision: string; readOnly: boolean; onChanged: () => void }) {
   const toast = useToast();
-  const { data, reload } = useApi(() => api.investigations.ach(investigationId), [investigationId]);
+  const { data, error, reload } = useApi(() => api.investigations.ach(investigationId), [investigationId, revision]);
   const [busy, setBusy] = useState<string | null>(null);
 
+  if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data || data.hypotheses.length < 2 || data.evidence.length === 0) return null;
-  const order = data.ranking;
-  const hyps = [...data.hypotheses].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  const hyps = [...data.hypotheses].sort((a, b) => data.ranking.indexOf(a.id) - data.ranking.indexOf(b.id));
+  const lead = hyps[0].inconsistency < hyps[1].inconsistency && data.unassessed_cells === 0;
 
   async function cycle(evidenceId: string, hypothesisId: string, current: Stance | null) {
     const next = NEXT[current ?? ""];
@@ -42,65 +41,66 @@ export function AchMatrix({ investigationId, readOnly, onChanged }: { investigat
       reload();
       onChanged();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Değiştirilemedi", "error");
+      toast(errText(err, "Duruş değiştirilemedi."), "error");
     } finally {
       setBusy(null);
     }
   }
 
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="flex items-center gap-2 text-sm font-medium text-foreground">
-        <Grid3x3 aria-hidden className="h-4 w-4 text-text-tertiary" />
-        Rakip hipotezler matrisi (ACH)
-      </h3>
-      <p className="text-xs text-pretty text-text-secondary">
-        En olası hipotez en az tutarsız olandır (soldan sağa sıralı). C tutarlı · I tutarsız · II çok tutarsız.
-        {data.unassessed_cells > 0 && ` ${data.unassessed_cells} hücre tartılmadı — her kanıtı her hipoteze karşı değerlendir.`}
-        {!readOnly && " Hücreye tıklamak duruşu değiştirir."}
-      </p>
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-white/[0.03] text-text-tertiary">
-            <tr>
-              <th className="px-2 py-1.5 font-medium">Kanıt</th>
+    <Section
+      title="Rakip hipotezler matrisi"
+      hint={
+        <>
+          En olası hipotez en çok desteklenen değil, en az tutarsız olandır; en solda o durur.
+          {data.unassessed_cells > 0 && ` ${fmtInt(data.unassessed_cells)} hücre tartılmadı, sıralama kesin değil.`}
+          {!readOnly && " Bir hücreye bastıkça duruşu değişir."}
+        </>
+      }
+    >
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Rakip hipotezler matrisi, yatay kaydırılabilir">
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr className="border-b border-line-strong align-bottom">
+              <th scope="col" className="field-label py-2 pr-4">Kanıt</th>
               {hyps.map((h, i) => (
-                <th key={h.id} className="min-w-32 px-2 py-1.5 align-bottom font-medium">
-                  <span className="line-clamp-2 text-foreground">{i === 0 && "★ "}{h.text}</span>
-                  <span className="mt-0.5 block font-mono text-[10px]">
-                    tutarsızlık {h.inconsistency} · destek {h.supporting}
-                    {h.unassessed > 0 && ` · ${h.unassessed} boş`}
+                <th key={h.id} scope="col" className="min-w-40 py-2 pr-4 font-normal">
+                  <span className="line-clamp-3 leading-snug font-medium" title={h.text}>{h.text}</span>
+                  <span className="mt-1.5 block text-[0.8125rem] text-text-tertiary tabular-nums">
+                    <span className="font-display text-lg font-medium text-foreground">{h.inconsistency}</span> tutarsızlık, {h.supporting} destek
+                    {h.unassessed > 0 && `, ${h.unassessed} boş`}
                   </span>
+                  {i === 0 && lead && <span className="block text-[0.8125rem] text-text-secondary">en az tutarsız</span>}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {data.evidence.map((e) => (
-              <tr key={e.id} className={cn("border-t border-border", !e.diagnostic && "opacity-60")}>
-                <td className="max-w-56 px-2 py-1.5">
-                  <span className="block truncate text-foreground" title={e.name}>{e.name}</span>
-                  <span className="text-[10px] text-text-tertiary">{e.evidence_type}{!e.diagnostic && " · ayırt edici değil"}</span>
-                </td>
+              <tr key={e.id} className="border-b border-line align-top">
+                <th scope="row" className="max-w-64 min-w-44 py-2.5 pr-4 font-normal">
+                  <span className="block break-words">{e.name}</span>
+                  <span className="text-[0.8125rem] text-text-tertiary">{e.diagnostic ? e.evidence_type : `${e.evidence_type}, ayırt edici değil`}</span>
+                </th>
                 {hyps.map((h) => {
                   const stance = (e.cells[h.id] ?? null) as Stance | null;
                   const view = stance ? CELL[stance] : null;
-                  const key = `${e.id}:${h.id}`;
+                  const label = view?.label ?? "tartılmadı";
                   return (
-                    <td key={h.id} className="px-2 py-1.5 text-center">
-                      <button
-                        type="button"
-                        disabled={readOnly || busy === key}
-                        onClick={() => cycle(e.id, h.id, stance)}
-                        aria-label={`${e.name} / ${h.text}: ${view?.label ?? "tartılmadı"}`}
-                        className={cn(
-                          "h-7 w-10 rounded font-mono text-sm font-semibold",
-                          view ? view.cls : "text-text-tertiary",
-                          !readOnly && "hover:bg-white/[0.06]"
-                        )}
-                      >
-                        {view?.mark ?? "·"}
-                      </button>
+                    <td key={h.id} className="py-1.5 pr-4">
+                      {readOnly ? (
+                        <span className={cn("inline-block py-1", view?.cls ?? "text-text-tertiary")}>{label}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy === `${e.id}:${h.id}`}
+                          onClick={() => cycle(e.id, h.id, stance)}
+                          aria-label={`${e.name}, ${h.text}: ${label}. Değiştirmek için bas.`}
+                          className={cn("-ml-2 min-h-8 rounded-md border border-transparent px-2 text-left hover:border-line-strong hover:bg-line/50 disabled:opacity-60", view?.cls ?? "text-text-tertiary")}
+                        >
+                          {label}
+                        </button>
+                      )}
                     </td>
                   );
                 })}
@@ -109,6 +109,6 @@ export function AchMatrix({ investigationId, readOnly, onChanged }: { investigat
           </tbody>
         </table>
       </div>
-    </section>
+    </Section>
   );
 }

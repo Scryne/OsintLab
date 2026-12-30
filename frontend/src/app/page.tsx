@@ -1,206 +1,229 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Search, Users, Calendar, FolderSearch, Radio } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import { api } from "@/lib/api";
-import { useApi } from "@/lib/use-api";
-import { Input } from "@/components/ui/input";
-import { ErrorState, EmptyState } from "@/components/ui/state";
-import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
-import { ConfidenceBadge } from "@/components/provenance/confidence";
-import { PriorityBadge } from "@/components/provenance/priority";
-import { IconChip } from "@/components/ui/icon-chip";
-import { WireframeGlobe } from "@/components/ui/wireframe-globe";
-import { ExploitedPanel } from "@/components/pivot/exploited-panel";
+import { firstLine, fmtInt, fmtRelative, matches } from "@/lib/format";
 import { entityTypeLabel, statusLabel } from "@/lib/labels";
+import { useApi } from "@/lib/use-api";
+import { Page, PageHeader, Section } from "@/components/desk/page";
+import { SignalMeter } from "@/components/desk/signal";
+import { ExploitedPanel } from "@/components/pivot/exploited-panel";
+import { ClaimLine, ConfidenceDistribution, SUPPORTED_THRESHOLD } from "@/components/provenance/confidence";
+import { PriorityBadge } from "@/components/provenance/priority";
+import { Input } from "@/components/ui/input";
+import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state";
 
-export default function MainWorkspace() {
-  const { data: entities } = useApi(() => api.entities.list(), []);
-  const { data: events } = useApi(() => api.events.list(), []);
-  const { data: investigations } = useApi(() => api.investigations.list(), []);
-  const { data: sources } = useApi(() => api.sources.list(), []);
-  const { data: claims, loading: claimsLoading, error: claimsError } = useApi(() => api.claims.list(), []);
-  const { data: inbox, loading: inboxLoading, error: inboxError } = useApi(
-    // Yalnızca BEKLEYEN öğeler: durum süzgeci yokken zaten işlenmiş (IGNORED/CONFIRMED)
-    // öğeler "acil" diye listeleniyor ve "bekleyen acil bir şey yok" hiç görünmüyordu.
-    () => api.inbox.list({ min_priority: "MEDIUM", status: "NEW" }),
-    []
-  );
+export default function DeskPage() {
+  const queue = useApi(() => api.observations.queue({ view: "shortlist", limit: 6 }), []);
+  const claims = useApi(() => api.claims.list(), []);
+  const investigations = useApi(() => api.investigations.list(), []);
+  const inbox = useApi(() => api.inbox.list({ min_priority: "MEDIUM", status: "NEW" }), []);
+  const entities = useApi(() => api.entities.list(), []);
+  const events = useApi(() => api.events.list(), []);
+  const sources = useApi(() => api.sources.list(), []);
 
-  const [query, setQuery] = useState("");
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return { entities: [], events: [] };
-    return {
-      entities: (entities ?? []).filter((e) => e.name.toLowerCase().includes(q)).slice(0, 6),
-      events: (events ?? []).filter((e) => e.title.toLowerCase().includes(q)).slice(0, 6),
-    };
-  }, [query, entities, events]);
+  // Yerine yenisi geçmiş iddia güncel bilgi sayılmaz.
+  const live = useMemo(() => (claims.data ?? []).filter((c) => !c.valid_to && !c.superseded_by_claim_id), [claims.data]);
+  const supported = live.filter((c) => c.confidence >= SUPPORTED_THRESHOLD && c.knowledge_state !== "CONTRADICTED").length;
+  const contradicted = live.filter((c) => c.knowledge_state === "CONTRADICTED").length;
+  const recent = useMemo(() => [...(claims.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 7), [claims.data]);
+  const urgent = useMemo(() => [...(inbox.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5), [inbox.data]);
+  const stats = queue.data?.stats;
+  const openCases = investigations.data?.filter((i) => ["OPEN", "ACTIVE", "PAUSED"].includes(i.status)).length;
 
-  const recentClaims = useMemo(
-    () => [...(claims ?? [])].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 8),
-    [claims]
-  );
-
-  const topInbox = useMemo(
-    () =>
-      [...(inbox ?? [])]
-        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-        .slice(0, 5),
-    [inbox]
-  );
+  const parts = [
+    stats && stats.shortlist > 0 && `${fmtInt(stats.shortlist)} haber tartılmayı bekliyor`,
+    inbox.data && inbox.data.length > 0 && `${fmtInt(inbox.data.length)} bildirim öncelikli`,
+  ].filter(Boolean);
+  const title = !stats || !inbox.data ? "Masa" : parts.length ? parts.join(", ") : "Bugün bekleyen bir karar yok";
 
   return (
-    <div className="relative isolate mx-auto flex max-w-5xl flex-col gap-8 overflow-hidden">
-      <WireframeGlobe spin className="pointer-events-none absolute -right-16 -top-20 -z-10 h-64 w-64 text-white/5" />
-      <section>
-        <h1 className="font-display text-[2rem] font-semibold tracking-tight text-balance text-foreground">Ana Çalışma Alanı</h1>
-        <p className="mt-1 text-sm text-text-secondary">
-          Bilinen varlık ve olaylarda ara — sonuçlar Bilgi Grafı&apos;na dayanır.
-        </p>
-        {/* Uygulamanın birincil kontrolü etiketsizdi — sadece placeholder vardı, o da
-            yazmaya başlayınca kayboluyor ve ekran okuyucuya isim vermiyor. Etiket görsel
-            olarak gizli ama gerçek: `sr-only` + `htmlFor`. */}
-        <div className="glass-panel relative mt-5 rounded-2xl p-1">
-          <label htmlFor="workspace-search" className="sr-only">
-            Varlık ve olay ara
-          </label>
-          <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-text-tertiary" />
-          <Input
-            id="workspace-search"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Bir kişi, kurum, konum ya da olay ara…"
-            className="h-12 border-0 bg-transparent pl-11 text-base shadow-none focus-visible:ring-0"
-          />
-        </div>
-        {/* Sonuçlar anlık geliyor ama gelişi duyurulmuyordu; klavye/ekran okuyucu
-            kullanıcısı listeye Tab'layana kadar bir şey bulunduğunu bilmiyordu. */}
-        <p aria-live="polite" className="sr-only">
-          {query.trim()
-            ? `${results.entities.length + results.events.length} sonuç bulundu`
-            : ""}
-        </p>
-        {query.trim() && (
-          <div className="mt-2 flex flex-col gap-1 rounded-lg border border-border bg-surface p-2">
-            {results.entities.length === 0 && results.events.length === 0 && (
-              <p className="p-2 text-sm text-text-tertiary">Eşleşme yok.</p>
-            )}
-            {results.entities.map((e) => (
-              <Link key={e.id} href={`/entities/${e.id}`} className="rounded-md px-2 py-1.5 text-sm hover:bg-surface-raised">
-                <Users className="mr-2 inline h-3.5 w-3.5 text-text-tertiary" />
-                {e.name} <span className="text-xs text-text-tertiary">· {entityTypeLabel(e.entity_type)}</span>
-              </Link>
-            ))}
-            {results.events.map((e) => (
-              <Link key={e.id} href={`/events/${e.id}`} className="rounded-md px-2 py-1.5 text-sm hover:bg-surface-raised">
-                <Calendar className="mr-2 inline h-3.5 w-3.5 text-text-tertiary" />
-                {e.title}
-              </Link>
-            ))}
-          </div>
+    <Page>
+      <div className="grid items-end gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <PageHeader title={title} />
+        <RecordSearch entities={entities.data ?? []} events={events.data ?? []} />
+      </div>
+
+      <nav aria-label="Zincirin durumu">
+        <ol className="grid grid-cols-2 border-t border-line-strong sm:grid-cols-3 lg:grid-cols-5">
+          <Station href="/observations" value={stats?.total} label="gözlem toplandı" note={sources.data && `${fmtInt(sources.data.length)} kaynaktan`} error={queue.error} />
+          <Station href="/observations/queue" value={stats?.pending} label="kuyrukta bekliyor" note={stats && `${fmtInt(stats.stories)} haber`} error={queue.error} />
+          <Station href="/corroboration" value={claims.data ? live.length : undefined} label="geçerli iddia" note={claims.data && (contradicted ? `${fmtInt(contradicted)} çelişkili` : "çelişki yok")} error={claims.error} />
+          <Station href="/entities" value={entities.data?.length} label="varlık" note={events.data && `${fmtInt(events.data.length)} olay`} error={entities.error} />
+          <Station href="/investigations" value={openCases} label="açık soruşturma" note={investigations.data && `toplam ${fmtInt(investigations.data.length)}`} error={investigations.error} />
+        </ol>
+      </nav>
+
+      <Section
+        title="Güven ekseni"
+        hint={
+          claims.data &&
+          live.length > 0 &&
+          (supported === 0
+            ? "Hiçbir iddia 0,45 eşiğini geçmedi. Tek kaynak en çok 0,40 verir; yükselmesi için ikinci bir bağımsız kaynak ya da kanıt gerekir."
+            : `${fmtInt(live.length)} iddianın ${fmtInt(supported)} tanesi 0,45 eşiğinin üstünde. Soldaki küme tek kaynaklı: ikinci bir bağımsız kaynak ya da kanıt onları sağa taşır.`)
+        }
+        aside={
+          <Link href="/corroboration" className="link text-[0.8125rem] text-text-secondary">
+            Doğrulama adayları
+          </Link>
+        }
+      >
+        {claims.error ? (
+          <ErrorState error={claims.error} onRetry={claims.reload} />
+        ) : !claims.data ? (
+          <Skeleton className="h-28 w-full" />
+        ) : live.length ? (
+          <ConfidenceDistribution claims={live} height={88} className="pt-2" />
+        ) : (
+          <EmptyState title="Henüz iddia yok" description="Kuyruktaki bir gözlemi terfi ettirdiğinde iddia burada yerini alır." />
         )}
-      </section>
+      </Section>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard icon={Users} label="Varlık" value={entities?.length} href="/entities" />
-        <StatCard icon={Calendar} label="Olay" value={events?.length} href="/events" />
-        <StatCard icon={FolderSearch} label="Soruşturma" value={investigations?.length} href="/investigations" />
-        <StatCard icon={Radio} label="Kaynak" value={sources?.length} href="/sources" />
-      </section>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section>
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-medium uppercase tracking-wide text-text-tertiary">Öncelikli İstihbarat</h2>
-            <Link href="/inbox" className="text-xs text-text-secondary underline decoration-white/20 underline-offset-2 hover:text-foreground hover:decoration-white/50">
-              Gelen Kutusu&apos;na git →
+      <div className="grid gap-x-12 gap-y-10 xl:grid-cols-2">
+        <Section
+          title="Kısa liste"
+          count={stats?.shortlist}
+          aside={
+            <Link href="/observations/queue" className="link text-[0.8125rem] text-text-secondary">
+              Tartmaya başla
             </Link>
-          </div>
-          <div className="glass-panel rounded-lg p-3">
-            {inboxLoading && <SkeletonRows count={3} />}
-            {inboxError && <ErrorState error={inboxError} />}
-            {!inboxLoading && !inboxError && topInbox.length === 0 && (
-              // "Temizlenmiş boşluk" — kullanıcıyı yönlendirmek değil rahatlatmak
-              // gerekiyor: burası boşsa acil bir şey yok demektir.
-              <EmptyState
-                title="Bekleyen acil bir şey yok"
-                description="Orta ve üstü öncelikli bir değişiklik olduğunda burada görünür."
-              />
-            )}
-            <div className="flex flex-col gap-2">
-              {topInbox.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-2 rounded-md bg-surface-raised px-2.5 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm text-foreground">{item.title}</p>
-                    <p className="text-[11px] text-text-tertiary">{statusLabel("inboxItem", item.item_type)}</p>
-                  </div>
-                  <PriorityBadge priority={item.priority} className="shrink-0" />
+          }
+        >
+          {queue.loading && !queue.data && <SkeletonRows count={5} />}
+          {queue.error && <ErrorState error={queue.error} onRetry={queue.reload} />}
+          {queue.data?.items.length === 0 && <EmptyState title="Kısa liste boş" description="Eşiğin üstünde bekleyen haber yok." />}
+          <ul className="-mt-3 divide-y divide-line">
+            {queue.data?.items.map((i) => (
+              <li key={i.id} className="flex items-start gap-5 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 leading-snug text-pretty break-words">{firstLine(i.raw_content)}</p>
+                  <p className="mt-1 text-[0.8125rem] text-text-tertiary">
+                    {i.story_hosts.length > 1 ? `${i.story_hosts.length} site` : (i.host ?? "elle girildi")}, {fmtRelative(i.created_at)}
+                  </p>
                 </div>
-              ))}
-            </div>
-          </div>
-        </section>
+                <SignalMeter score={i.signal_score} threshold={queue.data?.high_signal_threshold ?? 0.4} className="mt-1" />
+              </li>
+            ))}
+          </ul>
+        </Section>
 
-        <section>
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-medium uppercase tracking-wide text-text-tertiary">Son Değişiklikler</h2>
-          </div>
-          <div className="glass-panel rounded-lg p-3">
-            {claimsLoading && <SkeletonRows count={3} />}
-            {claimsError && <ErrorState error={claimsError} />}
-            {!claimsLoading && !claimsError && recentClaims.length === 0 && <EmptyState
-                title="Henüz iddia yok"
-                description="Bir gözlemi iddiaya terfi ettirdiğinde ya da elle iddia eklediğinde burada görünür."
-              />}
-            <div className="flex flex-col gap-2">
-              {recentClaims.map((claim) => (
-                <div key={claim.id} className="flex items-start justify-between gap-2 rounded-md bg-surface-raised px-2.5 py-2">
-                  <p className="line-clamp-2 text-sm text-pretty text-foreground">{claim.text}</p>
-                  <ConfidenceBadge state={claim.knowledge_state} confidence={claim.confidence} className="shrink-0" />
+        <Section
+          title="Öncelikli istihbarat"
+          count={inbox.data?.length}
+          aside={
+            <Link href="/inbox" className="link text-[0.8125rem] text-text-secondary">
+              Gelen Kutusu
+            </Link>
+          }
+        >
+          {inbox.loading && !inbox.data && <SkeletonRows count={4} />}
+          {inbox.error && <ErrorState error={inbox.error} onRetry={inbox.reload} />}
+          {inbox.data && urgent.length === 0 && (
+            <EmptyState title="Bekleyen acil bir şey yok" description="Orta ve üstü öncelikli bir değişiklik olduğunda burada görünür." />
+          )}
+          <ul className="-mt-3 divide-y divide-line">
+            {urgent.map((item) => (
+              <li key={item.id} className="flex items-start gap-5 py-3">
+                <div className="min-w-0 flex-1">
+                  <Link href={`/inbox?id=${encodeURIComponent(item.id)}`} className="line-clamp-2 leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                    {firstLine(item.title)}
+                  </Link>
+                  <p className="mt-1 text-[0.8125rem] text-text-tertiary">
+                    {statusLabel("inboxItem", item.item_type)}, {fmtRelative(item.created_at)}
+                  </p>
                 </div>
-              ))}
-            </div>
-          </div>
-        </section>
+                <PriorityBadge priority={item.priority} />
+              </li>
+            ))}
+          </ul>
+        </Section>
       </div>
 
       <ExploitedPanel />
-    </div>
+
+      <Section title="Son değişiklikler">
+        {claims.loading && !claims.data && <SkeletonRows count={5} />}
+        {claims.data && recent.length === 0 && <EmptyState title="Henüz değişiklik yok" description="Eklenen her iddia burada görünür." />}
+        <ul className="-mt-3 divide-y divide-line">
+          {recent.map((c) => (
+            <li key={c.id}>
+              <ClaimLine
+                id={c.id}
+                text={firstLine(c.text)}
+                state={c.knowledge_state}
+                confidence={c.confidence}
+                superseded={Boolean(c.superseded_by_claim_id)}
+                meta={fmtRelative(c.created_at)}
+              />
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </Page>
   );
 }
 
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  href,
-}: {
-  icon: typeof Users;
-  label: string;
-  value: number | undefined;
-  href?: string;
-}) {
-  const content = (
-    <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 transition-transform">
-      <IconChip icon={Icon} size="lg" />
-      <div>
-        {value === undefined ? (
-          <Skeleton className="h-8 w-10" />
+/** Zincirin bir durağı: üstteki çizgi zincirin kendisi, çentik durak. */
+function Station({ href, value, label, note, error }: { href: string; value?: number; label: string; note?: React.ReactNode; error: Error | null }) {
+  return (
+    <li className="relative before:absolute before:-top-[5px] before:left-0 before:size-[9px] before:border before:border-line-strong before:bg-background">
+      <Link href={href} className="group block py-4 pr-4">
+        {value === undefined && !error ? (
+          <Skeleton className="h-10 w-20" />
         ) : (
-          <p className="font-mono text-3xl leading-none font-semibold tracking-tight tabular-nums text-foreground">{value}</p>
+          <span className="block font-display text-[2.5rem] leading-none font-normal tracking-tight tabular-nums">{fmtInt(value)}</span>
         )}
-        <p className="mt-1 text-xs text-text-tertiary">{label}</p>
-      </div>
-    </div>
+        <span className="mt-2 block font-display text-[0.9375rem] font-medium group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-3">{label}</span>
+        <span className="block min-h-5 text-[0.8125rem] text-text-tertiary tabular-nums">{error ? "alınamadı" : note}</span>
+      </Link>
+    </li>
   );
-  return href ? (
-    <Link href={href} className="block transition-transform hover:-translate-y-0.5">
-      {content}
-    </Link>
-  ) : (
-    content
+}
+
+function RecordSearch({ entities, events }: { entities: { id: string; name: string; entity_type: string; aliases: string[] }[]; events: { id: string; title: string }[] }) {
+  const [query, setQuery] = useState("");
+  const q = query.trim();
+  const hits = q
+    ? [
+        ...entities.filter((e) => matches(q, e.name, ...e.aliases)).slice(0, 6).map((e) => ({ key: e.id, href: `/entities/${e.id}`, title: e.name, kind: entityTypeLabel(e.entity_type) })),
+        ...events.filter((e) => matches(q, e.title)).slice(0, 6).map((e) => ({ key: e.id, href: `/events/${e.id}`, title: e.title, kind: "Olay" })),
+      ]
+    : [];
+  return (
+    <div role="search" className="relative">
+      <label htmlFor="masa-arama" className="field-label mb-1.5 block">
+        Varlık ya da olay ara
+      </label>
+      <Search aria-hidden className="pointer-events-none absolute bottom-2.5 left-2.5 size-4 text-text-tertiary" />
+      <Input
+        id="masa-arama"
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+        placeholder="Kişi, kurum, konum, olay"
+        className="h-9 pl-8.5"
+      />
+      <p aria-live="polite" className="sr-only">
+        {q && `${hits.length} sonuç bulundu`}
+      </p>
+      {q && (
+        <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-80 overflow-y-auto rounded-2xl border border-line-strong/60 bg-popover p-1 shadow-xl shadow-black/50">
+          {hits.length === 0 && <li className="px-2.5 py-2 text-text-secondary">Eşleşen varlık ya da olay yok.</li>}
+          {hits.map((h) => (
+            <li key={h.key}>
+              <Link href={h.href} className="flex items-baseline justify-between gap-3 rounded-md px-2.5 py-2 hover:bg-line focus-visible:-outline-offset-2">
+                <span className="min-w-0 break-words">{h.title}</span>
+                <span className="shrink-0 text-[0.8125rem] text-text-tertiary">{h.kind}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

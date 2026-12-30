@@ -1,290 +1,178 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Archive, CheckCircle2, ExternalLink, FileText, Loader2, RefreshCw, ShieldAlert, ShieldQuestion } from "lucide-react";
+import Link from "next/link";
 import { api } from "@/lib/api";
-import { useApi } from "@/lib/use-api";
+import { errText, fmtDate, fmtInt, fmtPercent, hostOf } from "@/lib/format";
 import type { ArchiveRecord, ArchiveStatus } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
+import { useApi } from "@/lib/use-api";
+import { cn } from "@/lib/utils";
+import { Page, PageHeader } from "@/components/desk/page";
+import { ConfidenceBadge } from "@/components/provenance/confidence";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { EmptyState, ErrorState } from "@/components/ui/state";
+import { Choices } from "@/components/ui/choice";
 import { SkeletonRows } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ConfidenceBadge } from "@/components/provenance/confidence";
+import { EmptyState, ErrorState } from "@/components/ui/state";
 import { useToast } from "@/components/ui/toast";
 
-type Filtre = "hepsi" | ArchiveStatus;
+type Filter = "all" | ArchiveStatus;
+const STEP = 100;
 
-const FILTRELER: { value: Filtre; label: string }[] = [
-  { value: "hepsi", label: "Hepsi" },
-  { value: "DOGRULANDI", label: "Doğrulandı" },
-  { value: "DEGISMIS", label: "Değişmiş" },
-  { value: "ERISILEMEDI", label: "Erişilemedi" },
-  { value: "ARSIVLENDI", label: "Bakılmadı" },
-];
-
-// Renk burada bilgi taşıyor (DESIGN.md kontrast sözleşmesi): metin için ham rampa rengi
-// değil `-text` varyantı kullanılıyor. "Değişmiş" kritik değil UYARIDIR — kaynak ölmedi,
-// içeriği kaydı; erişilemeyen bir kaynakla aynı renge boyansaydı ikisi de anlamını yitirirdi.
-const DURUM_GORUNUMU: Record<ArchiveStatus, { kisa: string; icon: typeof CheckCircle2; sinif: string }> = {
-  DOGRULANDI: { kisa: "Doğrulandı", icon: CheckCircle2, sinif: "border-confidence-supported/40 text-confidence-supported-text" },
-  DEGISMIS: { kisa: "Değişmiş", icon: ShieldAlert, sinif: "border-priority-high/40 text-priority-high-text" },
-  ERISILEMEDI: { kisa: "Erişilemedi", icon: ShieldAlert, sinif: "border-priority-critical/40 text-priority-critical-text" },
-  ARSIVLENDI: { kisa: "Bakılmadı", icon: ShieldQuestion, sinif: "border-border text-text-secondary" },
+/** Renk yalnız dikkat isteyen durumdadır: "yerinde" bir güven derecesi değildir, güvenin rengini
+ * taşımaz. Değişmiş ve erişilemeyen kaynak ayrı ağırlıktadır: ilkinde kaynak yaşıyor, ikincisinde yok. */
+const STATUS: Record<ArchiveStatus, { label: string; cls: string }> = {
+  DOGRULANDI: { label: "Kaynak yerinde", cls: "text-foreground" },
+  DEGISMIS: { label: "Kaynak değişmiş", cls: "text-priority-high-text" },
+  ERISILEMEDI: { label: "Kaynağa erişilemedi", cls: "text-priority-critical-text" },
+  ARSIVLENDI: { label: "Bakılmadı", cls: "text-text-secondary" },
 };
 
-function host(url: string | null): string {
-  if (!url) return "—";
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
-
-/** Faz 26 — Kaynak Arşivi.
- *
- * Bir iddianın dayanağı bugüne kadar yalnızca bir bağlantıydı. Sayfa değişir ya da silinirse
- * elimizde hiçbir şey kalmıyordu — "History Is Immutable" ilkesi tam bu noktada karşılıksızdı.
- * Artık her promote, dayanılan metnin kopyasını (hash + URL + toplama zamanı) saklıyor.
- *
- * Sayfanın taşıdığı ayrım: **arşiv bir KAYIT, doğrulama bir KANITTIR.** Arşiv otomatik oluşur
- * ve confidence'a hiç dokunmaz; skora ancak canlı sayfaya karşı doğrulandığında girer. İkisi
- * karıştırılsaydı her claim kendi kaynağının kopyasıyla "kanıtlı" sayılır, kanıt alt-skoru
- * kaynak kalitesinin bir kopyasına dönerdi.
- */
+/** Kaynak arşivi. Arşiv kaynağın o cümleyi söylediğinin kaydıdır; canlı sayfaya karşı doğrulanana
+ * kadar güven puanına girmez. */
 export default function ArchivePage() {
   const toast = useToast();
-  const [filtre, setFiltre] = useState<Filtre>("hepsi");
+  const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-
-  const { data: records, error, loading, reload } = useApi(() => api.archive.list(), []);
+  const [limit, setLimit] = useState(STEP);
+  const [busy, setBusy] = useState<"create" | "verify" | null>(null);
+  const { data, error, loading, reload } = useApi(() => api.archive.list(), []);
   const { data: pending, reload: reloadPending } = useApi(() => api.archive.pending(), []);
 
-  const hepsi = useMemo(() => records ?? [], [records]);
-  const sayim = useMemo(() => {
-    const s: Record<string, number> = { DOGRULANDI: 0, DEGISMIS: 0, ERISILEMEDI: 0, ARSIVLENDI: 0 };
-    for (const r of hepsi) s[r.archive_status] = (s[r.archive_status] ?? 0) + 1;
-    return s;
-  }, [hepsi]);
-  const skorlanan = useMemo(() => hepsi.filter((r) => r.scored).length, [hepsi]);
+  const all = useMemo(() => data ?? [], [data]);
+  const count = (s: ArchiveStatus) => all.filter((r) => r.archive_status === s).length;
+  const matching = useMemo(() => (filter === "all" ? all : all.filter((r) => r.archive_status === filter)), [all, filter]);
+  const rows = matching.slice(0, limit);
+  // Ekranda olmayan kayıt seçili sayılmaz: görünmeyene toplu işlem yapılmaz.
+  const visible = new Set(rows.map((r) => r.claim_id));
+  const picked = selected.filter((id) => visible.has(id));
+  const target = picked.length ? picked : rows.map((r) => r.claim_id);
+  const missing = pending?.length ?? 0;
+  const broken = count("DEGISMIS") + count("ERISILEMEDI");
 
-  const gosterilen = useMemo(
-    () => (filtre === "hepsi" ? hepsi : hepsi.filter((r) => r.archive_status === filtre)),
-    [hepsi, filtre]
-  );
-  // Görünür olmayan bir kayıt seçili sayılmaz — Faz 16 kuyruğunda alınan kararın aynısı:
-  // ekranda olmayan bir şeye toplu işlem uygulamak sürpriz olurdu.
-  const gorunurIds = useMemo(() => new Set(gosterilen.map((r) => r.claim_id)), [gosterilen]);
-  const secim = useMemo(() => selected.filter((id) => gorunurIds.has(id)), [selected, gorunurIds]);
-
-  function yenile() {
-    reload();
-    reloadPending();
-  }
-
-  async function geriDoldur() {
-    setBusy(true);
+  async function act(kind: "create" | "verify", run: () => Promise<string>, fallback: string) {
+    setBusy(kind);
     try {
-      const res = await api.archive.create();
-      toast(`${res.created} arşiv kopyası oluşturuldu`, "success");
-      yenile();
+      toast(await run(), "success");
+      reload();
+      reloadPending();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Arşivleme başarısız", "error");
+      toast(errText(err, fallback), "error");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
-  async function dogrula(ids: string[]) {
-    if (ids.length === 0) return;
-    setBusy(true);
-    try {
-      const res = await api.archive.verify(ids);
-      const durum = res.state_changes > 0 ? ` — ${res.state_changes} iddia durum değiştirdi` : "";
-      toast(
-        `${res.checked} arşiv kontrol edildi: ${res.verified} doğrulandı, ${res.changed} değişmiş, ${res.unreachable} erişilemedi${durum}`,
-        res.unreachable > 0 || res.changed > 0 ? "default" : "success"
-      );
-      setSelected([]);
-      yenile();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Doğrulama başarısız", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const bekleyen = pending?.length ?? 0;
+  const create = () =>
+    act(
+      "create",
+      async () => {
+        const r = await api.archive.create();
+        return `${fmtInt(r.created)} arşiv kopyası oluşturuldu${r.skipped ? `, ${fmtInt(r.skipped)} iddia atlandı` : ""}.`;
+      },
+      "Arşiv kopyaları oluşturulamadı."
+    );
+  const verify = () =>
+    act(
+      "verify",
+      async () => {
+        const r = await api.archive.verify(target);
+        setSelected([]);
+        return `${fmtInt(r.checked)} kaynağa bakıldı: ${fmtInt(r.verified)} yerinde, ${fmtInt(r.changed)} değişmiş, ${fmtInt(r.unreachable)} erişilemedi.${r.state_changes ? ` ${fmtInt(r.state_changes)} iddianın durumu değişti.` : ""}`;
+      },
+      "Kaynaklara bakılamadı."
+    );
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <header>
-        <h1 className="font-display text-[2rem] font-semibold tracking-tight text-balance text-foreground">
-          Kaynak Arşivi
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-text-secondary">
-          Her iddia, dayandığı metnin bir kopyasıyla birlikte saklanıyor — kaynak sayfa
-          silinse de elde kalan kayıt bu. Arşivin kendisi güven skoruna dokunmaz: bir
-          arşiv, kaynağın o cümleyi <em>söylediğinin</em> kaydıdır, iddianın doğru olduğunun
-          kanıtı değil. Skora ancak canlı sayfaya karşı doğrulandığında girer.
-        </p>
-      </header>
-
-      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-surface px-4 py-3 text-sm">
-        <span className="text-text-secondary">
-          <strong className="tabular-nums text-foreground">{hepsi.length}</strong> arşiv
-        </span>
-        <span className="text-text-secondary">
-          <strong className="tabular-nums text-confidence-supported-text">{skorlanan}</strong> skora giriyor
-        </span>
-        <span className="text-text-secondary">
-          <strong className="tabular-nums text-foreground">{sayim.ARSIVLENDI}</strong> henüz bakılmadı
-        </span>
-        {bekleyen > 0 && (
-          <span className="text-text-secondary">
-            <strong className="tabular-nums text-foreground">{bekleyen}</strong> iddianın arşivi yok
-          </span>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          {bekleyen > 0 && (
-            <Button size="sm" variant="secondary" onClick={geriDoldur} disabled={busy}>
-              <Archive className="mr-1.5 h-4 w-4" />
-              Eksik arşivleri üret
+    <Page>
+      <PageHeader
+        title={
+          !data ? "Kaynak Arşivi" : !all.length ? "Arşivde kaynak yok" : broken ? `${fmtInt(broken)} kaynak değişmiş ya da kapanmış` : `${fmtInt(all.length)} kaynağın kopyası duruyor`
+        }
+        lead={
+          data
+            ? `Her iddia dayandığı metnin kopyasıyla saklanır, kaynak sayfa silinse de elde kalır. ${fmtInt(all.length)} kopyanın ${fmtInt(all.filter((r) => r.scored).length)} tanesi canlı sayfayla karşılaştırılıp doğrulandığı için güven puanına giriyor.`
+            : undefined
+        }
+        actions={
+          <>
+            {missing > 0 && (
+              <Button variant="outline" onClick={create} disabled={!!busy}>
+                {busy === "create" ? "Oluşturuluyor…" : `${fmtInt(missing)} eksik kopyayı oluştur`}
+              </Button>
+            )}
+            <Button onClick={verify} disabled={!!busy || !target.length}>
+              {busy === "verify" ? "Kaynaklara bakılıyor…" : picked.length ? `Seçili ${fmtInt(picked.length)} kaynağa bak` : `Görünen ${fmtInt(target.length)} kaynağa bak`}
             </Button>
-          )}
-          <Button
-            size="sm"
-            onClick={() => dogrula(secim.length > 0 ? secim : gosterilen.map((r) => r.claim_id))}
-            disabled={busy || gosterilen.length === 0}
-          >
-            {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-1.5 h-4 w-4" />}
-            {secim.length > 0 ? `${secim.length} kaydı doğrula` : "Görünenleri doğrula"}
-          </Button>
-        </div>
-      </div>
-
-      {/* Doğrulama ağ kullanıyor ve sayfa başına saniyeler sürüyor; kullanıcı neyi
-          tetiklediğini bilerek tetiklemeli. Bu yüzden otomatik değil, düğmeye bağlı. */}
-      <p className="-mt-3 text-xs text-text-tertiary">
-        Doğrulama her kaydın kaynak sayfasını yeniden indirir; onlarca kayıt için dakikalar sürebilir.
-      </p>
-
-      <Tabs value={filtre} onValueChange={(v) => setFiltre(v as Filtre)}>
-        {/* Beş durum filtresi dar ekrana sığmıyor: şerit kendi içinde kayar. */}
-        <div className="overflow-x-auto">
-          <TabsList className="w-max">
-            {FILTRELER.map((f) => (
-              <TabsTrigger key={f.value} value={f.value}>
-                {f.label}
-                {f.value !== "hepsi" && (
-                  <span className="ml-1.5 tabular-nums text-text-tertiary">{sayim[f.value] ?? 0}</span>
-                )}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
-      </Tabs>
-
-      {error && <ErrorState error={error} onRetry={reload} />}
-      {loading && !records && <SkeletonRows count={6} />}
-      {records && gosterilen.length === 0 && (
-        <EmptyState
-          title="Bu filtrede arşiv yok"
-          description="Arşivler terfi sırasında kendiliğinden oluşur. Eski iddialar için üstteki düğmeyle geri doldurabilirsin."
+          </>
+        }
+      />
+      <div>
+        <Choices
+          label="Arşiv durumu"
+          value={filter}
+          onChange={(v) => {
+            setFilter(v);
+            setLimit(STEP);
+          }}
+          options={[{ value: "all" as Filter, label: "Hepsi", count: all.length }, ...(Object.keys(STATUS) as ArchiveStatus[]).map((s) => ({ value: s as Filter, label: STATUS[s].label, count: count(s) }))]}
         />
+        <p className="mt-2 text-[0.8125rem] text-text-tertiary">Bakmak her kaynağın sayfasını yeniden indirir. Onlarca kayıtta dakikalar sürebilir.</p>
+      </div>
+      {error && <ErrorState error={error} onRetry={reload} />}
+      {loading && !data && <SkeletonRows count={6} />}
+      {data && !rows.length && <EmptyState title="Bu durumda arşiv yok" description="Kopyalar iddia oluşturulurken kendiliğinden alınır." />}
+      {rows.length > 0 && (
+        <ul className="-mt-4 divide-y divide-line">
+          {rows.map((r) => (
+            <Row key={r.evidence_id} r={r} selected={picked.includes(r.claim_id)} onToggle={(on) => setSelected((s) => (on ? [...s, r.claim_id] : s.filter((id) => id !== r.claim_id)))} />
+          ))}
+        </ul>
       )}
-
-      <ul className="flex flex-col gap-2">
-        {gosterilen.map((r) => (
-          <ArchiveRow
-            key={r.evidence_id}
-            record={r}
-            selected={secim.includes(r.claim_id)}
-            onToggle={(checked) =>
-              setSelected((s) => (checked ? [...s, r.claim_id] : s.filter((id) => id !== r.claim_id)))
-            }
-          />
-        ))}
-      </ul>
-    </div>
+      {matching.length > rows.length && (
+        <Button variant="outline" className="self-start" onClick={() => setLimit((l) => l + STEP)}>
+          Daha fazla göster ({fmtInt(matching.length - rows.length)} kaldı)
+        </Button>
+      )}
+    </Page>
   );
 }
 
-function ArchiveRow({
-  record,
-  selected,
-  onToggle,
-}: {
-  record: ArchiveRecord;
-  selected: boolean;
-  onToggle: (checked: boolean) => void;
-}) {
-  const gorunum = DURUM_GORUNUMU[record.archive_status];
-  const Icon = gorunum.icon;
+function Row({ r, selected, onToggle }: { r: ArchiveRecord; selected: boolean; onToggle: (on: boolean) => void }) {
+  const st = STATUS[r.archive_status];
   return (
-    <li className="rounded-xl border border-border bg-surface p-4">
-      <div className="flex items-start gap-3">
-        <Checkbox
-          checked={selected}
-          onCheckedChange={(c) => onToggle(c === true)}
-          aria-label={`${record.claim_headline ?? "Kayıt"} seçimi`}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className={gorunum.sinif}>
-              <Icon aria-hidden className="mr-1 h-3 w-3" />
-              {gorunum.kisa}
-            </Badge>
-            {record.scored && (
-              <Badge variant="outline" className="border-confidence-supported/40 text-confidence-supported-text">
-                Skora giriyor
-              </Badge>
-            )}
-            {record.claim_state && (
-              <ConfidenceBadge
-                state={record.claim_state}
-                confidence={record.claim_confidence ?? undefined}
-              />
-            )}
-          </div>
-          <p className="mt-2 text-sm font-medium leading-snug text-foreground">
-            {record.claim_headline || "(başlıksız)"}
-          </p>
-          <p className="mt-1 text-xs text-text-secondary">
-            {record.archive_note ?? record.archive_status_label}
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-tertiary">
-            <span>{host(record.archive_url)}</span>
-            {record.archive_match != null && (
-              <span className="tabular-nums">eşleşme %{Math.round(record.archive_match * 100)}</span>
-            )}
-            {record.content_hash && (
-              <span className="font-mono">sha256:{record.content_hash.slice(0, 12)}</span>
-            )}
-            <a
-              className="inline-flex items-center gap-1 underline decoration-dotted underline-offset-2 hover:text-foreground"
-              href={api.evidence.textUrl(record.evidence_id)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <FileText aria-hidden className="h-3 w-3" />
-              Arşiv metni
+    <li className="flex items-start gap-3 py-4">
+      <Checkbox className="mt-0.5" checked={selected} onCheckedChange={onToggle} aria-label={`${r.claim_headline ?? "Kaydı"} seç`} />
+      <div className="grid min-w-0 flex-1 gap-x-8 gap-y-2 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="min-w-0">
+          <Link href={`/claims/view?id=${r.claim_id}`} className="font-medium text-pretty hover:underline">
+            {r.claim_headline || "Başlıksız iddia"}
+          </Link>
+          <p className="mt-0.5 text-pretty text-text-secondary">{r.archive_note ?? r.archive_status_label}</p>
+          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[0.8125rem] text-text-tertiary">
+            <a className="link" href={api.evidence.textUrl(r.evidence_id)} target="_blank" rel="noopener noreferrer">
+              Arşivdeki metin
             </a>
-            {record.archive_url && (
-              <a
-                className="inline-flex items-center gap-1 underline decoration-dotted underline-offset-2 hover:text-foreground"
-                href={record.archive_url}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <ExternalLink aria-hidden className="h-3 w-3" />
-                Canlı sayfa
+            {r.archive_url && (
+              <a className="link" href={r.archive_url} target="_blank" rel="noopener noreferrer nofollow">
+                {hostOf(r.archive_url)}
               </a>
             )}
-          </div>
+            {r.archive_match != null && <span>{fmtPercent(r.archive_match)} eşleşme</span>}
+            {r.archive_checked_at && <span>{fmtDate(r.archive_checked_at)} bakıldı</span>}
+            {r.content_hash && (
+              <span className="font-mono text-xs" title={`SHA-256: ${r.content_hash}`}>
+                {r.content_hash.slice(0, 12)}
+              </span>
+            )}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 self-start lg:flex-col lg:items-end">
+          <span className={cn("font-display font-medium", st.cls)}>
+            {st.label}
+            {r.scored && <span className="font-normal text-text-secondary">, puana giriyor</span>}
+          </span>
+          {r.claim_state && <ConfidenceBadge state={r.claim_state} confidence={r.claim_confidence ?? undefined} />}
         </div>
       </div>
     </li>

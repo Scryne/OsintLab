@@ -1,103 +1,41 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useToast } from "@/components/ui/toast";
+import { Textarea } from "@/components/ui/textarea";
 
-/**
- * Yeni soruşturma açar (Faz 11 tarama bulgusu F38).
- *
- * `POST /investigations` backend'de baştan beri vardı; arayüzde ne api metodu ne buton vardı,
- * yani bir investigation UI'dan hiç açılamıyordu. Faz 3 roadmap'te ✅ ama graf'ta 0
- * investigation olmasının sebebi buydu.
- */
-export function NewInvestigationDialog({ onCreated }: { onCreated: () => void }) {
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
+export function NewInvestigationDialog() {
+  return (
+    <FormDialog trigger={<Button>Yeni soruşturma</Button>} title="Yeni soruşturma" description="Her soruşturma tek bir soruya cevap arar. Kapsam, bulgular ve sonuç o soruya göre değerlendirilir.">
+      <Body />
+    </FormDialog>
+  );
+}
+
+function Body() {
+  const router = useRouter();
   const [title, setTitle] = useState("");
   const [question, setQuestion] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit() {
-    if (!title.trim() || !question.trim()) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await api.investigations.create({
-        title: title.trim(),
-        research_question: question.trim(),
-      });
-      toast(`"${title.trim()}" açıldı`, "success");
-      setTitle("");
-      setQuestion("");
-      setOpen(false);
-      onCreated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Bilinmeyen hata");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <Button size="sm">
-            <Plus aria-hidden className="h-4 w-4" />
-            Yeni soruşturma
-          </Button>
-        }
-      />
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Yeni soruşturma aç</DialogTitle>
-          <DialogDescription>Yeni bir soruşturma açar. Araştırma sorusu zorunludur — kapsam ve bulgular ona göre değerlendirilir.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="inv-title">Başlık</Label>
-            <Input
-              id="inv-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="ör. Astra güvenlik eşiği"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="inv-question">Araştırma sorusu</Label>
-            <Input
-              id="inv-question"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Cevaplanabilir tek bir soru yaz"
-            />
-            <p className="text-xs text-text-tertiary">
-              Soruşturma Açık durumunda başlar; kapanışta yalnızca doğrulanmış bulgular kalıcı bilgiye yükselir.
-            </p>
-          </div>
-          {error && <p className="text-sm text-priority-critical-text">{error}</p>}
-        </div>
-        <DialogFooter>
-          <Button onClick={submit} disabled={submitting || !title.trim() || !question.trim()}>
-            {submitting ? "Açılıyor…" : "Aç"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <DialogForm
+      submitLabel="Soruşturmayı aç"
+      busyLabel="Açılıyor…"
+      ready={!!title.trim() && !!question.trim()}
+      onSubmit={async () => {
+        const created = await api.investigations.create({ title: title.trim(), research_question: question.trim() });
+        router.push(`/investigations/${created.id}`);
+      }}
+    >
+      <Field id="sorusturma-soru" label="Araştırma sorusu" hint="Cevaplanabilir tek bir soru yaz.">
+        <Textarea id="sorusturma-soru" rows={2} value={question} onChange={(e) => setQuestion(e.target.value)} />
+      </Field>
+      <Field id="sorusturma-baslik" label="Kısa başlık">
+        <Input id="sorusturma-baslik" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+    </DialogForm>
   );
 }

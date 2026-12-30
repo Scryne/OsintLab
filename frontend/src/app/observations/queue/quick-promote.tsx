@@ -1,313 +1,179 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { Plus, Zap } from "lucide-react";
+import { useState } from "react";
 import { api } from "@/lib/api";
+import { errText, firstLine } from "@/lib/format";
+import { entityTypeLabel } from "@/lib/labels";
 import { useApi } from "@/lib/use-api";
 import type { ObservationPromoteResult, QueueItem } from "@/lib/types";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { SearchablePicker } from "@/components/forms/searchable-picker";
 import { TypeCombo } from "@/components/forms/type-combo";
-import { ConfidenceBadge } from "@/components/provenance/confidence";
+import { ConfidenceRuler, SUPPORTED_THRESHOLD } from "@/components/provenance/confidence";
 import { ProvenanceBlock } from "@/components/provenance/provenance-label";
 import { SingleSourceNote } from "@/components/provenance/single-source-note";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
-import { entityTypeLabel } from "@/lib/labels";
 
-const PROMOTION_THRESHOLD = 0.45;
-
-/** Faz 16 — hızlı promote: tam form yerine kısa yol.
- *
- * Faz 10'un promote diyaloğunda sekiz alan var (kaynak, entity/event, destekleyici kanıt,
- * çelişen kanıt, doğruladığı claim'ler, çeliştiği claim'ler, supersede). Hepsi gerçek
- * ihtiyaçlardan doğdu ve hiçbiri kaldırılmıyor — ama kuyruktaki tipik karar bunların
- * ikisiyle veriliyor: bu hangi kaynaktan geldi, hangi entity hakkında. Kalan altısı 223
- * kayıtlık bir kuyrukta yolu fiilen kapatan şeydi.
- *
- * Sistem ikisini de ÖNERİR (kaynak: gözlemin adresi hangi Source'un adresiyle aynı host'ta;
- * entity: metinde adı geçen bilinen entity), kullanıcı onaylar veya değiştirir — Design
- * Principle #7 kararı insanda bırakıyor, öneri onu ucuzlatıyor. */
-export function QuickPromoteDialog({ item, onPromoted }: { item: QueueItem; onPromoted: () => void }) {
+/** Terfi kısa yolu: kaynak ve varlık önerilir, karar kullanıcının (Design Principle #7). Kanıt,
+ * çelişki, yerine geçme ve olay bağı Gözlemler sayfasındaki tam formda. */
+export function QuickPromote({ item, onDone, children }: { item: QueueItem; onDone: () => void; children?: React.ReactNode }) {
   const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const { data: sources, reload: reloadSources } = useApi(() => (open ? api.sources.list() : Promise.resolve([])), [open]);
-  const { data: entities } = useApi(() => (open ? api.entities.list() : Promise.resolve([])), [open]);
-
+  const sources = useApi(() => api.sources.list(), []);
+  const entities = useApi(() => api.entities.list(), []);
   const [sourceId, setSourceId] = useState<string | null>(item.suggested_source_id);
   const [entityId, setEntityId] = useState<string | null>(item.suggested_entity_id);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ObservationPromoteResult | null>(null);
 
-  /** Diyalog kapanırken sıfırla — effect'le değil, kapanma olayında. Öneriler bu anda
-   * yeniden okunuyor: kuyruk arada yeniden yüklendiyse (ör. yeni bir Source eklendi) bir
-   * sonraki açılış güncel öneriyle geliyor. */
-  function reset() {
-    setSourceId(item.suggested_source_id);
-    setEntityId(item.suggested_entity_id);
-    setResult(null);
-    setError(null);
-  }
-
-  const sourceItems = (sources ?? []).map((s) => ({ id: s.id, label: s.name, sublabel: s.source_type }));
-  const entityItems = (entities ?? []).map((e) => ({ id: e.id, label: e.name, sublabel: entityTypeLabel(e.entity_type) }));
-
-  async function submit() {
-    if (!sourceId) return;
-    setSubmitting(true);
-    setError(null);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!sourceId || busy) return;
+    setBusy(true);
     try {
-      const res = await api.observations.promote(item.id, {
-        source_id: sourceId,
-        about_entity_id: entityId,
-        about_event_id: null,
-      });
-      setResult(res);
-      // Eşik altı bir HATA değil (bkz. SingleSourceNote): tek kaynaklı bir iddianın normal
-      // sonucu. Bildirim de öyle söylüyor — "başarısız" tonunda bir mesaj 42 kayıtta üst üste
-      // okununca sistemin çalışmadığı izlenimini veriyordu.
-      toast(
-        res.claim.confidence >= PROMOTION_THRESHOLD
-          ? "İddiaya terfi ettirildi"
-          : "İddia üretildi (Bildirildi) — tek kaynak, doğrulanmayı bekliyor",
-        "success"
-      );
-      // Liste kapanışta tazeleniyor, şimdi değil: gözlem kuyruktan düştüğü an bu satır (ve
-      // diyalog) kaldırılıyordu — sonuç paneli hiç görünmüyordu (2026-10-18 denetimi).
+      setResult(await api.observations.promote(item.id, { source_id: sourceId, about_entity_id: entityId, about_event_id: null }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Bilinmeyen hata");
+      toast(errText(err, "Terfi tamamlanamadı."), "error");
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   }
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) {
-          if (result) onPromoted();
-          reset();
-        }
-      }}
-    >
-      <DialogTrigger
-        render={
-          <Button size="sm" variant={item.suggested_source_id ? "default" : "outline"}>
-            <Zap aria-hidden className="h-4 w-4" />
-            Hızlı terfi
+  if (result) {
+    const { claim } = result;
+    return (
+      <div role="status" className="flex flex-col gap-4">
+        <h3 className="section-title">Gözlem iddiaya dönüştü</h3>
+        <p className="leading-snug text-pretty">{firstLine(claim.text)}</p>
+        <ConfidenceRuler state={claim.knowledge_state} confidence={claim.confidence} />
+        {claim.confidence < SUPPORTED_THRESHOLD && <SingleSourceNote />}
+        {result.why_matters.map((r) => (
+          <ProvenanceBlock key={r.text} type="SYSTEM_INFERENCE">
+            {r.text}
+          </ProvenanceBlock>
+        ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button autoFocus onClick={onDone}>
+            Sıradaki kayıt
           </Button>
-        }
-      />
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Hızlı terfi</DialogTitle>
-          <DialogDescription>Tek bir gözlemi iddiaya terfi ettirir. Kaynak ve varlık önerilir; onaylamadan önce kontrol et.</DialogDescription>
-        </DialogHeader>
+          <Button variant="outline" nativeButton={false} render={<Link href={`/claims/view?id=${encodeURIComponent(claim.id)}`} />}>
+            İddiayı aç
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
-        {result ? (
-          <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto pr-1">
-            <div className="rounded-lg border border-border bg-surface p-3">
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-sm text-foreground">{result.claim.text.split("\n")[0]}</p>
-                <ConfidenceBadge
-                  state={result.claim.knowledge_state}
-                  confidence={result.claim.confidence}
-                  className="shrink-0"
-                />
-              </div>
-            </div>
-            {result.claim.confidence < PROMOTION_THRESHOLD && <SingleSourceNote />}
-            {result.why_matters.length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                {result.why_matters.map((reason, i) => (
-                  <ProvenanceBlock key={i} type="SYSTEM_INFERENCE">
-                    {reason.text}
-                  </ProvenanceBlock>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto pr-1">
-            {/* Q22: claim metni olacak ham içerik güvenilmeyen veridir — kararı verirken
-                görünmesi şart, ama sınır içinde ve talimat olarak değil. */}
-            <div className="rounded-lg border border-border bg-black/20 p-3">
-              <p className="mb-1 text-[11px] uppercase tracking-wide text-text-tertiary">
-                İddia metni olacak
-              </p>
-              <p className="max-h-32 overflow-y-auto whitespace-pre-wrap text-sm text-text-secondary">
-                {item.raw_content}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="quick-promote-kaynak">
-                Kaynak
-                {item.suggested_source_id === sourceId && sourceId && (
-                  <span className="ml-1.5 text-xs font-normal text-text-tertiary">
-                    · {item.host} adresinden önerildi
-                  </span>
-                )}
-              </Label>
-              <SearchablePicker
-                id="quick-promote-kaynak"
-                items={sourceItems}
-                value={sourceId}
-                onChange={setSourceId}
-                placeholder="Kaynak ara…"
-              />
-              {!sourceId && item.host && (
-                <CreateSourceInline
-                  host={item.host}
-                  onCreated={(id) => {
-                    setSourceId(id);
-                    reloadSources();
-                  }}
-                />
-              )}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="quick-promote-entity">
-                İlgili varlık
-                {item.suggested_entity_id === entityId && entityId && (
-                  <span className="ml-1.5 text-xs font-normal text-text-tertiary">
-                    · metinde adı geçtiği için önerildi
-                  </span>
-                )}
-              </Label>
-              <SearchablePicker
-                id="quick-promote-entity"
-                items={entityItems}
-                value={entityId}
-                onChange={setEntityId}
-                placeholder="Varlık ara…"
-              />
-              {!entityId && (
-                <p className="rounded-lg border border-priority-high/30 bg-priority-high/5 px-3 py-2 text-xs leading-relaxed text-text-secondary">
-                  <span className="font-medium text-foreground">Bağlanmazsa bu iddia yalıtık kalır.</span>{" "}
-                  hafıza sorgusu onu bulamaz, varlık sayfasında ve Obsidian kasası notunda görünmez.
-                </p>
-              )}
-            </div>
-
-            <p className="text-xs leading-relaxed text-text-tertiary">
-              Kanıt bağı, çelişki, yerine geçme ve olay bağlantısı bu kısa yolda yok — onlar için{" "}
-              <Link
-                href="/observations"
-                className="underline decoration-white/20 underline-offset-2 hover:text-foreground"
-              >
-                Gözlemler sayfasındaki tam form
-              </Link>
-              .
-            </p>
-
-            {error && <p className="text-sm text-priority-critical-text">{error}</p>}
-          </div>
-        )}
-
-        <DialogFooter>
-          {result ? (
-            <Button onClick={() => setOpen(false)}>Kapat</Button>
-          ) : (
-            <Button onClick={submit} disabled={submitting || !sourceId}>
-              {submitting ? "Terfi ettiriliyor…" : "Terfi ettir"}
-            </Button>
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="terfi-kaynak">
+            Kaynak
+            {sourceId && sourceId === item.suggested_source_id && <span className="font-normal text-text-tertiary">öneri: adresten</span>}
+          </Label>
+          <SearchablePicker
+            id="terfi-kaynak"
+            items={(sources.data ?? []).map((s) => ({ id: s.id, label: s.name, sublabel: s.source_type }))}
+            value={sourceId}
+            onChange={setSourceId}
+            placeholder="Kaynak ara"
+          />
+          {!sourceId && item.host && (
+            <CreateSource
+              host={item.host}
+              onCreated={(id) => {
+                setSourceId(id);
+                sources.reload();
+              }}
+            />
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="terfi-varlik">
+            Hakkında (varlık)
+            {entityId && entityId === item.suggested_entity_id && <span className="font-normal text-text-tertiary">öneri: metinde geçiyor</span>}
+          </Label>
+          <SearchablePicker
+            id="terfi-varlik"
+            items={(entities.data ?? []).map((e) => ({ id: e.id, label: e.name, sublabel: entityTypeLabel(e.entity_type) }))}
+            value={entityId}
+            onChange={setEntityId}
+            placeholder="Varlık ara"
+          />
+          {!entityId && (
+            <p className="text-[0.8125rem] leading-snug text-priority-medium-text">Varlığa bağlanmayan iddia hiçbir varlık sayfasında görünmez.</p>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button id="terfi-onay" type="submit" disabled={busy || !sourceId}>
+          {busy ? "Terfi ettiriliyor…" : "İddiaya terfi ettir"} <Kbd>T</Kbd>
+        </Button>
+        {children}
+        <Link href={`/observations?ids=${item.id}`} className="link ml-auto text-[0.8125rem] text-text-secondary">
+          Kanıt, olay ya da çelişki eklemek için tam form
+        </Link>
+      </div>
+    </form>
   );
 }
 
-/** Kuyrukta gerçekten karşılaşılan durum: 30 gözlem `cisa.gov`'dan geliyor ama o adres için
- * hiç Source kaydı yok — promote kaynaksız yapılamadığı için o 30 kayıt kısa yola kapalıydı.
- * Kaynağı kuyruktan çıkmadan kurabilmek, "gözlem başına bir sayfa gezinmesi" maliyetini
- * ortadan kaldırıyor. Güvenilirlik varsayılanı 0.5 (nötr) — uydurulmuş bir değer yerine
- * kullanıcının bilinçli olarak değiştireceği bir başlangıç. */
-function CreateSourceInline({ host, onCreated }: { host: string; onCreated: (id: string) => void }) {
+/** Kuyruktan çıkmadan kaynak kaydı açar. Güvenilirlik 0,5 ile başlar; değerini kullanıcı verir. */
+function CreateSource({ host, onCreated }: { host: string; onCreated: (id: string) => void }) {
   const toast = useToast();
-  const [openForm, setOpenForm] = useState(false);
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState(host);
-  const [sourceType, setSourceType] = useState("haber sitesi");
+  const [type, setType] = useState("haber sitesi");
   const [reliability, setReliability] = useState("0.5");
   const [saving, setSaving] = useState(false);
+  const value = Number(reliability);
+  const valid = name.trim() !== "" && reliability !== "" && value >= 0 && value <= 1;
 
-  if (!openForm) {
+  if (!open) {
     return (
-      <Button size="sm" variant="ghost" className="self-start" onClick={() => setOpenForm(true)}>
-        <Plus aria-hidden className="h-4 w-4" />
-        {host} için kaynak yok — oluştur
-      </Button>
+      <button type="button" className="link self-start text-[0.8125rem] text-text-secondary" onClick={() => setOpen(true)}>
+        {host} için kaynak kaydı aç
+      </button>
     );
   }
 
   async function save() {
-    const value = Number(reliability);
-    if (!name.trim() || !Number.isFinite(value) || value < 0 || value > 1) return;
+    if (!valid || saving) return;
     setSaving(true);
     try {
-      const source = await api.sources.create({
-        name: name.trim(),
-        source_type: sourceType.trim() || "haber sitesi",
-        url: `https://${host}`,
-        reliability: value,
-      });
-      toast(`Kaynak oluşturuldu: ${source.name}`, "success");
+      const source = await api.sources.create({ name: name.trim(), source_type: type.trim() || "haber sitesi", url: `https://${host}`, reliability: value });
+      toast(`Kaynak eklendi: ${source.name}`, "success");
       onCreated(source.id);
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Kaynak oluşturulamadı", "error");
+      toast(errText(err, "Kaynak eklenemedi."), "error");
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
+    <div className="flex flex-col gap-3 border-l border-line-strong pl-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`src-name-${host}`}>Kaynak adı</Label>
-        <Input id={`src-name-${host}`} value={name} onChange={(e) => setName(e.target.value)} />
+        <Label htmlFor="yeni-kaynak-ad">Kaynağın adı</Label>
+        <Input id="yeni-kaynak-ad" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`src-type-${host}`}>Tür</Label>
-        <TypeCombo
-          id={`src-type-${host}`}
-          value={sourceType}
-          onChange={setSourceType}
-          suggestions={["haber sitesi", "resmi açıklama", "sosyal medya", "blog", "rapor"]}
-        />
+        <Label htmlFor="yeni-kaynak-tur">Tür</Label>
+        <TypeCombo id="yeni-kaynak-tur" value={type} onChange={setType} suggestions={["haber sitesi", "resmi açıklama", "sosyal medya", "blog", "rapor"]} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`src-rel-${host}`}>Güvenilirlik (0–1)</Label>
-        <Input
-          id={`src-rel-${host}`}
-          type="number"
-          min={0}
-          max={1}
-          step={0.05}
-          value={reliability}
-          onChange={(e) => setReliability(e.target.value)}
-        />
+        <Label htmlFor="yeni-kaynak-guven">Güvenilirlik, 0 ile 1 arası</Label>
+        <Input id="yeni-kaynak-guven" type="number" min={0} max={1} step={0.05} value={reliability} aria-invalid={!valid} onChange={(e) => setReliability(e.target.value)} />
       </div>
-      <div className="flex items-center gap-2">
-        <Button size="sm" onClick={save} disabled={saving || !name.trim()}>
-          {saving ? "Kaydediliyor…" : "Oluştur ve seç"}
+      <div className="flex gap-2">
+        <Button type="button" size="sm" variant="secondary" onClick={save} disabled={saving || !valid}>
+          {saving ? "Ekleniyor…" : "Kaynağı ekle"}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setOpenForm(false)}>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
           Vazgeç
         </Button>
       </div>

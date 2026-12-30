@@ -2,81 +2,69 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Crosshair, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
+import { errText } from "@/lib/format";
 import { selectorHref, type SelectorDetect } from "@/lib/types-pivot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 
-/** Herhangi bir değeri yapıştır → türü tanınır → seçici sayfasına git (yoksa yaratılır). */
+/** Bir değer yapıştır: türü tanınır, sayfası açılır; kayıtta yoksa önce eklenir. */
 export function QuickPivot() {
   const router = useRouter();
   const toast = useToast();
   const [value, setValue] = useState("");
-  const [det, setDet] = useState<SelectorDetect | null>(null);
+  const [result, setResult] = useState<{ for: string; det: SelectorDetect | null; failed?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const typed = value.trim();
+  // Yazılan değer değiştiyse eski tanıma sonucu geçersizdir; yanlış kayda gidilmez.
+  const now = result?.for === typed ? result : null;
+  const det = now?.det ?? null;
 
   useEffect(() => {
-    const v = value.trim();
-    if (!v) {
-      const t = setTimeout(() => setDet(null), 0);
-      return () => clearTimeout(t);
-    }
+    if (!typed) return;
     let alive = true;
     const t = setTimeout(() => {
-      api.selectors.detect(v).then((d) => alive && setDet(d)).catch(() => alive && setDet(null));
+      api.selectors.detect(typed).then(
+        (d) => alive && setResult({ for: typed, det: d }),
+        () => alive && setResult({ for: typed, det: null, failed: true })
+      );
     }, 200);
     return () => {
       alive = false;
       clearTimeout(t);
     };
-  }, [value]);
+  }, [typed]);
 
-  async function go() {
-    if (!det?.id) return;
+  async function go(e: React.FormEvent) {
+    e.preventDefault();
+    if (!det?.id || busy) return;
     setBusy(true);
     try {
-      if (!det.exists) await api.selectors.create(value.trim());
+      if (!det.exists) await api.selectors.create(typed);
       router.push(selectorHref(det.id));
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Açılamadı", "error");
+      toast(errText(err, "Seçici açılamadı."), "error");
       setBusy(false);
     }
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3">
-      <label htmlFor="quick-pivot" className="flex items-center gap-2 text-sm font-medium text-foreground">
-        <Crosshair aria-hidden className="h-4 w-4 text-text-tertiary" />
-        Çapraz sorgula
-      </label>
-      <div className="flex gap-2">
-        <Input
-          id="quick-pivot"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && go()}
-          placeholder="alan adı, IP, URL, hash, CVE-…, T1059, AS13335, BTC/ETH adresi, 41.01, 28.97 — zararsızlaştırılmış (defang) yazım da olur"
-          className="font-mono text-xs"
-          autoComplete="off"
-          spellCheck={false}
-        />
-        <Button onClick={go} disabled={!det?.id || busy}>
-          {busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <ArrowRight aria-hidden className="h-4 w-4" />}
+    <form onSubmit={go}>
+      <Label htmlFor="quick-pivot">Elindeki değeri yapıştır</Label>
+      <div className="mt-1.5 flex gap-2">
+        <Input id="quick-pivot" value={value} onChange={(e) => setValue(e.target.value)} placeholder="ornek.com, 203.0.113.7, CVE-2026-1234, AS13335" className="font-mono" autoComplete="off" spellCheck={false} />
+        <Button type="submit" variant="outline" disabled={!det?.id || busy}>
           {det?.exists === false ? "Ekle ve aç" : "Aç"}
         </Button>
       </div>
-      <p className="min-h-4 text-xs text-text-tertiary" aria-live="polite">
-        {value.trim() && det?.kind && (
-          <>
-            {det.label} olarak tanındı: <span className="font-mono text-text-secondary">{det.value}</span>
-            {det.exists ? " · grafta var" : " · yeni"}
-          </>
-        )}
-        {value.trim() && det && !det.kind && "Tür tanınamadı."}
+      <p className="mt-1.5 min-h-5 text-[0.8125rem] text-text-tertiary" aria-live="polite">
+        {!typed && "Alan adı, IP, adres, özet, CVE, ATT&CK tekniği, ASN, kripto adresi ya da koordinat. hxxp ve [.] yazımı da okunur."}
+        {typed && det?.kind && `${det.label} olarak tanındı, ${det.exists ? "kayıtta var" : "kayıtta yok"}: ${det.value}`}
+        {typed && det && !det.kind && "Bu değerin türü tanınamadı."}
+        {typed && now?.failed && "Değer sınanamadı, sunucu yanıt vermiyor."}
       </p>
-    </div>
+    </form>
   );
 }
-

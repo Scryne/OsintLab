@@ -1,336 +1,283 @@
 "use client";
 
-import { entityTypeLabel, entityTypeSuggestions, entityTypeValue } from "@/lib/labels";
-import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Undo2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
+import { errText, fmtInt, matches } from "@/lib/format";
+import { entityTypeLabel, entityTypeSuggestions, entityTypeValue } from "@/lib/labels";
 import { useApi } from "@/lib/use-api";
 import type { ExtractedEntityCandidate } from "@/lib/types";
+import { PageHeader } from "@/components/desk/page";
+import { DetailPane, ListRow, SelectionBar, Workbench, useListKeys, useSelection } from "@/components/desk/workbench";
+import { TypeCombo } from "@/components/forms/type-combo";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
-import { EmptyState, ErrorState } from "@/components/ui/state";
 import { SkeletonRows } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { TypeCombo } from "@/components/forms/type-combo";
+import { EmptyState, ErrorState } from "@/components/ui/state";
+import { TabCount, Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 
-const ENTITY_TYPE_SUGGESTIONS = entityTypeSuggestions([
-  "Organization", "Person", "Company", "Location",
-  "AI Model", "Product", "Domain", "Malware", "Tehdit Aktörü",
-]);
+const TYPES = entityTypeSuggestions(["Organization", "Person", "Company", "Location", "AI Model", "Product", "Domain", "Malware", "Tehdit Aktörü"]);
 
-type Tab = "pending" | "dismissed";
+type Tab = "PENDING" | "DISMISSED" | "PROMOTED";
 
-/** Faz 20 — Entity Adayı Çıkarma (deterministik).
- *
- * Entity'ler bugüne kadar YALNIZCA elle yaratıldı: 5 tane. Oysa claim'ler düzinelerce
- * kurum/kişi/ürün adı içeriyor ve hiçbiri grafa girmiyordu. Faz 18 ve 19 yeni eksenler açtı
- * (olay, ilişki) ama ikisi de mevcut entity'ler üzerinde çalışıyor — girdi dar kaldıkça graf
- * da dar kalır.
- *
- * Liste bir ÖNERİdir. Sistem "bu metinde özel isim gibi duran bir öbek var" der; bunun bir
- * entity olup olmadığına ve türüne kullanıcı karar verir (Design Principle #7). Eleme
- * kalıcıdır ve geri alınabilir: elenen aday listeden kalkar ama silinmez, yoksa aynı gürültü
- * her taramadan sonra yeniden karşına çıkardı (Q17).
- */
+/** Varlık adayları: iddia metinlerinde özel ad gibi duran öbekler. Sistem "burada bir ad var" der;
+ * varlık olup olmadığına ve türüne kullanıcı karar verir. Eleme kalıcıdır ama silmez. */
 export default function EntityCandidatesPage() {
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>("pending");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [tab, setTab] = useState<Tab>("PENDING");
+  const [query, setQuery] = useState("");
+  const [currentKey, setCurrentKey] = useState<string | null>(null);
+  const [opened, setOpened] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // Tek çağrı: aday çıkarma pahalı (her çağrıda bütün claim metinleri yeniden taranıyor) ve
-  // eskiden aynı iş iki kez yapılıyordu — biri bekleyenler, biri karar verilmişler için.
-  const { data: all, error, loading, reload } = useApi(() => api.entities.extractedCandidates(true), []);
-  const pending = useMemo(() => (all ?? []).filter((c) => c.status === "PENDING"), [all]);
+  // Tek çağrı: aday çıkarma her istekte bütün iddia metinlerini tarar.
+  const { data, error, loading, reload } = useApi(() => api.entities.extractedCandidates(true), []);
+  const counts = useMemo(() => {
+    const c = { PENDING: 0, DISMISSED: 0, PROMOTED: 0 };
+    for (const x of data ?? []) c[x.status] += 1;
+    return c;
+  }, [data]);
+  const rows = useMemo(() => (data ?? []).filter((c) => c.status === tab && matches(query, c.name)), [data, tab, query]);
+  const selection = useSelection(tab === "PENDING" ? rows.map((r) => r.key) : []);
+  const found = rows.findIndex((r) => r.key === currentKey);
+  const index = found >= 0 ? found : 0;
+  const current = rows[index] ?? null;
 
-  const dismissed = useMemo(
-    () => (all ?? []).filter((c) => c.status === "DISMISSED"),
-    [all]
-  );
-  const promoted = useMemo(() => (all ?? []).filter((c) => c.status === "PROMOTED"), [all]);
-
-  const shown = pending;
-  // Görünür olmayan bir aday seçili SAYILMAZ — Faz 16 kuyruğunda alınan karar: liste
-  // değiştiğinde ekranda olmayan bir şeyi elemek sürpriz olurdu.
-  const visibleKeys = useMemo(() => new Set(shown.map((c) => c.key)), [shown]);
-  const activeSelection = useMemo(() => selected.filter((k) => visibleKeys.has(k)), [selected, visibleKeys]);
-
-  function reloadBoth() {
-    reload();
+  async function restore(keys: string[]) {
+    try {
+      await api.entities.restoreCandidates(keys);
+      toast(keys.length === 1 ? "Aday listeye döndü." : `${keys.length} aday listeye döndü.`, "success");
+      reload();
+    } catch (err) {
+      toast(errText(err, "Aday geri alınamadı."), "error");
+    }
   }
 
-  async function dismissSelected() {
-    if (activeSelection.length === 0) return;
+  async function dismiss(keys: string[]) {
+    if (!keys.length || busy) return;
     setBusy(true);
     try {
-      const res = await api.entities.dismissCandidates(activeSelection);
-      toast(`${res.dismissed} aday elendi — geri alınabilir`, "success");
-      setSelected([]);
-      reloadBoth();
+      const res = await api.entities.dismissCandidates(keys);
+      const next = rows.slice(index + 1).find((r) => !keys.includes(r.key));
+      setCurrentKey(next?.key ?? null);
+      selection.clear();
+      toast(`${fmtInt(res.dismissed)} aday elendi, bir daha önerilmez.`, "success", { action: { label: "Geri al", onClick: () => restore(keys) } });
+      reload();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Eleme başarısız", "error");
+      toast(errText(err, "Eleme tamamlanamadı."), "error");
     } finally {
       setBusy(false);
     }
   }
 
-  async function restore(key: string) {
-    setBusy(true);
-    try {
-      await api.entities.restoreCandidates([key]);
-      toast("Aday listeye geri alındı", "success");
-      reloadBoth();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Geri alınamadı", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
+  useListKeys({
+    count: rows.length,
+    index,
+    setIndex: (i) => setCurrentKey(rows[i].key),
+    keys: {
+      x: () => tab === "PENDING" && current && selection.toggle(current.key),
+      e: () => tab === "PENDING" && dismiss(selection.some ? selection.selected : current ? [current.key] : []),
+      v: () => {
+        setOpened(true);
+        setTimeout(() => document.getElementById("aday-ad")?.focus(), 30);
+      },
+    },
+  });
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <header>
-        <h1 className="font-display text-[2rem] font-semibold tracking-tight text-balance text-foreground">
-          Varlık Adayları
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-text-secondary">
-          İddia metinlerinde özel isim gibi duran öbekler, kaç farklı kaynakta geçtiğine göre
-          sıralanır. Bu bir öneri listesi: sistem &quot;burada bir ad var&quot; der, bunun bir varlık olup olmadığına ve türüne sen karar verirsin. Elediğin aday bir daha önerilmez —
-          ama silinmez, ikinci sekmeden geri alabilirsin.
-        </p>
-      </header>
-
-      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-surface px-4 py-3 text-sm">
-        <span className="text-text-secondary">
-          <strong className="tabular-nums text-foreground">{shown.length}</strong> bekleyen aday
-        </span>
-        <span className="text-text-secondary">
-          <strong className="tabular-nums text-foreground">{promoted.length}</strong> varlığa çevrildi
-        </span>
-        <span className="text-text-secondary">
-          <strong className="tabular-nums text-foreground">{dismissed.length}</strong> elendi
-        </span>
-      </div>
-
-      <Tabs value={tab} onValueChange={(v) => v && setTab(v as Tab)}>
-        <TabsList>
-          <TabsTrigger value="pending">Bekleyenler{shown.length > 0 ? ` · ${shown.length}` : ""}</TabsTrigger>
-          <TabsTrigger value="dismissed">
-            Elenenler{dismissed.length > 0 ? ` · ${dismissed.length}` : ""}
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {tab === "pending" && (
+    <Workbench
+      listLabel="Varlık adayları"
+      detailTitle={current?.name ?? "Aday"}
+      open={opened && !!current}
+      onClose={() => setOpened(false)}
+      header={
+        <PageHeader
+          title={!data ? "Varlık Adayları" : counts.PENDING ? `${fmtInt(counts.PENDING)} ad varlık olabilir` : "Bekleyen varlık adayı yok"}
+          lead="İddia metinlerinde özel ad gibi duran öbekler, geçtiği kaynak sayısına göre sıralı. Varlık olup olmadığına ve türüne sen karar verirsin."
+        />
+      }
+      toolbar={
         <>
-          {shown.length > 0 && (
-            <div
-              className={
-                activeSelection.length
-                  ? "glass-panel sticky top-3 z-20 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3"
-                  : "flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3"
-              }
-            >
-              <Checkbox
-                checked={activeSelection.length === shown.length && shown.length > 0}
-                indeterminate={activeSelection.length > 0 && activeSelection.length < shown.length}
-                onCheckedChange={(on) => setSelected(on ? shown.map((c) => c.key) : [])}
-                aria-label="Tüm adayları seç"
-              />
-              <span className="text-sm text-text-secondary">
-                {activeSelection.length ? (
-                  <>
-                    <strong className="tabular-nums text-foreground">{activeSelection.length}</strong> aday seçili
-                  </>
-                ) : (
-                  <>Gürültüyü toplu ele, kalanları tek tek varlığa çevir.</>
-                )}
-              </span>
-              <div className="ml-auto">
-                <Button size="sm" variant="outline" onClick={dismissSelected} disabled={busy || activeSelection.length === 0}>
-                  Seçilenleri ele
-                </Button>
-              </div>
+          <Tabs value={tab} onValueChange={(v) => v && setTab(v as Tab)}>
+            <TabsList className="px-4 md:pl-8" aria-label="Aday durumu">
+              <TabsTrigger value="PENDING">
+                Bekleyen <TabCount value={counts.PENDING} />
+              </TabsTrigger>
+              <TabsTrigger value="PROMOTED">
+                Varlık oldu <TabCount value={counts.PROMOTED} />
+              </TabsTrigger>
+              <TabsTrigger value="DISMISSED">
+                Elendi <TabCount value={counts.DISMISSED} />
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <SelectionBar>
+            {tab === "PENDING" && (
+              <Checkbox checked={selection.all} indeterminate={selection.some && !selection.all} onCheckedChange={selection.setAll} aria-label="Görünen bütün adayları seç" />
+            )}
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ad ara" aria-label="Adaylarda ara" className="h-7 min-w-32 flex-1" />
+            {selection.some && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => dismiss(selection.selected)}>
+                {selection.selected.length} adayı ele <Kbd>E</Kbd>
+              </Button>
+            )}
+          </SelectionBar>
+        </>
+      }
+      list={
+        <>
+          {loading && !data && <SkeletonRows count={10} className="px-4 md:pl-8" />}
+          {error && (
+            <div className="p-4 md:pl-8">
+              <ErrorState error={error} onRetry={reload} />
             </div>
           )}
-
-          {loading && <SkeletonRows />}
-          {error && <ErrorState error={error} onRetry={reload} />}
-          {!loading && !error && shown.length === 0 && (
-            <EmptyState
-              title="Bekleyen aday yok"
-              description="Liste eritilmiş. Yeni gözlemler terfi ettirildikçe yeni adaylar burada belirir."
-            />
-          )}
-
-          <div className="flex flex-col gap-2">
-            {shown.map((candidate) => (
-              <CandidateRow
-                key={candidate.key}
-                candidate={candidate}
-                checked={selected.includes(candidate.key)}
-                onToggle={(on) =>
-                  setSelected((prev) =>
-                    on ? [...new Set([...prev, candidate.key])] : prev.filter((k) => k !== candidate.key)
-                  )
-                }
-                onPromoted={reloadBoth}
+          {data && rows.length === 0 && (
+            <div className="px-4 md:pl-8">
+              <EmptyState
+                title={query ? "Bu adla aday yok" : tab === "PENDING" ? "Liste eridi" : "Kayıt yok"}
+                description={query ? "Aramayı gevşet." : tab === "PENDING" ? "Yeni gözlemler terfi ettikçe yeni adaylar burada belirir." : tab === "DISMISSED" ? "Elediğin adaylar burada durur ve geri alınabilir." : "Varlığa çevirdiğin adaylar burada listelenir."}
               />
+            </div>
+          )}
+          <ol>
+            {rows.map((c, i) => (
+              <ListRow
+                key={c.key}
+                id={`aday-${i}`}
+                active={i === index}
+                label={c.name}
+                onOpen={() => {
+                  setCurrentKey(c.key);
+                  setOpened(true);
+                }}
+                lead={tab === "PENDING" ? <Checkbox checked={selection.has(c.key)} onCheckedChange={(on) => selection.toggle(c.key, on)} aria-label={`Adayı seç: ${c.name}`} /> : undefined}
+              >
+                <span className="flex items-baseline justify-between gap-4">
+                  <span className="min-w-0 break-words">{c.name}</span>
+                  <span className="shrink-0 text-[0.8125rem] text-text-tertiary tabular-nums">
+                    {c.source_count} kaynak, {c.claim_count} iddia
+                  </span>
+                </span>
+              </ListRow>
             ))}
-          </div>
+          </ol>
         </>
-      )}
-
-      {tab === "dismissed" && (
-        <>
-          {dismissed.length === 0 ? (
-            <EmptyState title="Elenen aday yok" description="Elediğin adaylar burada durur ve geri alınabilir." />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {dismissed.map((candidate) => (
-                <div
-                  key={candidate.key}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3"
-                >
-                  <span className="text-sm text-text-secondary">{candidate.name}</span>
-                  <Button size="sm" variant="ghost" onClick={() => restore(candidate.key)} disabled={busy}>
-                    <Undo2 aria-hidden className="h-4 w-4" />
-                    Geri al
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {promoted.length > 0 && (
-            <section>
-              <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-text-tertiary">
-                Varlığa çevrilenler ({promoted.length})
-              </h2>
-              <div className="flex flex-wrap gap-1.5">
-                {promoted.map((candidate) =>
-                  candidate.promoted_entity_id ? (
-                    <Link key={candidate.key} href={`/entities/${candidate.promoted_entity_id}`}>
-                      <Badge variant="outline">{candidate.name}</Badge>
-                    </Link>
-                  ) : (
-                    <Badge key={candidate.key} variant="outline">
-                      {candidate.name}
-                    </Badge>
-                  )
-                )}
-              </div>
-            </section>
-          )}
-        </>
-      )}
-    </div>
+      }
+      detail={
+        current ? (
+          <CandidateDetail key={current.key} candidate={current} busy={busy} onDismiss={() => dismiss([current.key])} onRestore={() => restore([current.key])} onPromoted={reload} />
+        ) : (
+          <p className="px-8 py-10 text-text-secondary">{loading ? "Yükleniyor…" : "Gösterilecek aday yok."}</p>
+        )
+      }
+    />
   );
 }
 
-function CandidateRow({
+function CandidateDetail({
   candidate,
-  checked,
-  onToggle,
+  busy,
+  onDismiss,
+  onRestore,
   onPromoted,
 }: {
   candidate: ExtractedEntityCandidate;
-  checked: boolean;
-  onToggle: (on: boolean) => void;
+  busy: boolean;
+  onDismiss: () => void;
+  onRestore: () => void;
   onPromoted: () => void;
 }) {
   const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [showEvidence, setShowEvidence] = useState(false);
   const [name, setName] = useState(candidate.name);
-  const [entityType, setEntityType] = useState(entityTypeLabel("Organization"));
-  const [busy, setBusy] = useState(false);
+  const [type, setType] = useState(entityTypeLabel("Organization"));
+  const [saving, setSaving] = useState(false);
 
-  async function promote() {
-    if (!name.trim() || !entityType.trim()) return;
-    setBusy(true);
+  async function promote(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim() || !type.trim() || saving) return;
+    setSaving(true);
     try {
-      await api.entities.promoteCandidates([
-        { key: candidate.key, name: name.trim(), entity_type: entityTypeValue(entityType) },
-      ]);
-      toast(`"${name.trim()}" varlık olarak eklendi`, "success");
-      setOpen(false);
+      await api.entities.promoteCandidates([{ key: candidate.key, name: name.trim(), entity_type: entityTypeValue(type) }]);
+      toast(`${name.trim()} varlıklara eklendi.`, "success");
       onPromoted();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Eklenemedi", "error");
+      toast(errText(err, "Varlık eklenemedi."), "error");
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
-      <div className="flex flex-wrap items-center gap-3">
-        {/* Erişilebilir isim adayın kendisi: 86 satırda hepsine "Adayı seç" demek, ekran
-            okuyucuda hangi satırda olduğunu yok ederdi. */}
-        <Checkbox checked={checked} onCheckedChange={onToggle} aria-label={`Adayı seç: ${candidate.name}`} />
-        <span className="min-w-0 flex-1 text-sm font-medium text-pretty text-foreground">{candidate.name}</span>
-        <Badge variant="outline">{candidate.source_count} kaynak</Badge>
-        <Badge variant="outline">{candidate.claim_count} claim</Badge>
-        <Button size="sm" variant="outline" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          {open ? "Vazgeç" : "Varlık yap"}
-        </Button>
+    <DetailPane>
+      <div className="max-lg:pr-10">
+        <h2 className="font-display text-xl font-medium break-words">{candidate.name}</h2>
+        <p className="mt-1.5 text-text-secondary">
+          {candidate.source_count} kaynakta, {candidate.claim_count} iddiada geçiyor: {candidate.source_names.join(", ")}
+        </p>
       </div>
-
-      <div className="flex flex-wrap items-center gap-3 pl-7">
-        <button
-          type="button"
-          onClick={() => setShowEvidence((v) => !v)}
-          aria-expanded={showEvidence}
-          className="flex items-center gap-1 text-[11px] font-medium text-text-secondary hover:text-foreground"
-        >
-          {showEvidence ? <ChevronDown aria-hidden className="h-3 w-3" /> : <ChevronRight aria-hidden className="h-3 w-3" />}
-          Nerede geçiyor?
-        </button>
-        <span className="text-[11px] text-text-tertiary">{candidate.source_names.join(", ")}</span>
-      </div>
-
-      {showEvidence && (
-        <ul className="flex flex-col gap-1 pl-7">
-          {candidate.evidence.map((ev) => (
-            <li key={ev.claim_id} className="text-xs leading-relaxed text-pretty text-text-tertiary">
-              {ev.excerpt}
-            </li>
-          ))}
-        </ul>
+      {candidate.status === "PENDING" && (
+        <form onSubmit={promote} className="flex flex-col gap-4 border-y border-line-strong/60 py-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="aday-ad">Varlığın adı</Label>
+              <Input id="aday-ad" value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="aday-tur">Türü</Label>
+              <TypeCombo id="aday-tur" value={type} onChange={setType} suggestions={TYPES} placeholder="Örnek: Şirket" />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={saving || !name.trim() || !type.trim()}>
+              {saving ? "Ekleniyor…" : "Varlık olarak ekle"} <Kbd>V</Kbd>
+            </Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={onDismiss}>
+              Ele <Kbd>E</Kbd>
+            </Button>
+          </div>
+        </form>
       )}
-
-      {open && (
-        <div className="flex flex-wrap items-end gap-2 border-t border-border pt-2 pl-7">
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            {/* Ad düzeltilebilir: çıkarma bir sınır hatası yapmış olabilir. */}
-            <Label htmlFor={`candidate-name-${candidate.key}`}>İsim</Label>
-            <Input
-              id={`candidate-name-${candidate.key}`}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`candidate-type-${candidate.key}`}>Tür</Label>
-            <TypeCombo
-              id={`candidate-type-${candidate.key}`}
-              value={entityType}
-              onChange={setEntityType}
-              suggestions={ENTITY_TYPE_SUGGESTIONS}
-              placeholder="ör. Şirket"
-            />
-          </div>
-          <Button onClick={promote} disabled={busy || !name.trim() || !entityType.trim()}>
-            {busy ? "Ekleniyor…" : "Ekle"}
+      {candidate.status === "DISMISSED" && (
+        <div>
+          <Button variant="outline" onClick={onRestore}>
+            Listeye geri al
           </Button>
         </div>
       )}
-    </div>
+      {candidate.status === "PROMOTED" && candidate.promoted_entity_id && (
+        <Link href={`/entities/${candidate.promoted_entity_id}`} className="link self-start">
+          Varlığa git
+        </Link>
+      )}
+      <section>
+        <h3 className="section-title mb-1">Nerede geçiyor</h3>
+        <ul className="divide-y divide-line">
+          {candidate.evidence.map((ev) => (
+            <li key={ev.claim_id} className="py-2.5 leading-relaxed text-pretty text-text-secondary">
+              <Link href={`/claims/view?id=${encodeURIComponent(ev.claim_id)}`} className="hover:text-foreground hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                <Highlight text={ev.excerpt} term={candidate.name} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </DetailPane>
+  );
+}
+
+function Highlight({ text, term }: { text: string; term: string }) {
+  const i = text.indexOf(term);
+  if (i < 0) return text;
+  return (
+    <>
+      {text.slice(0, i)}
+      <mark className="bg-transparent font-medium text-foreground">{term}</mark>
+      {text.slice(i + term.length)}
+    </>
   );
 }

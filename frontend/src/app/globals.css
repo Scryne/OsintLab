@@ -5,43 +5,28 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * OsintLab design tokens — normatif değerlerin kaydı kökteki DESIGN.md'dir; kontrast
- * ölçümleri ve gerekçeleri docs/Design.md'dedir.
+ * OsintLab design tokens. Normatif kayıt kökteki DESIGN.md'dir.
  *
- * İKİ AYRI renk sistemi var, bilerek birbirinden ayrı tutuluyor (bunlar "chrome" değil,
- * DEĞİŞMEDİ — sadece zemin/glass/tipografi/buton "Frontend-taslak" reposuna göre reskin edildi):
- *   1. Confidence Spectrum (--confidence-*) — knowledge_state'in birebir karşılığı,
- *      soğuktan (belirsiz) sıcağa (yüksek güven) bir "epistemik sıcaklık" rampası.
- *      CONTRADICTED bu rampanın dışında, bilinçli bir kırılma rengi.
- *   2. Priority/Alarm Scale (--priority-*) — sadece Intelligence Inbox'ta, mor-kırmızı
- *      ailesi. Confidence'ın mavi-yeşil-altın ailesiyle KARIŞTIRILMAMALI — ikisi farklı
- *      soruları cevaplıyor ("ne kadar eminiz" vs "ne kadar acil").
- * Marka accent'i (--brand-accent, buton/link/focus) bu iki sistemin de dışında; taslağın
- * indigo/violet ailesine hizalandı — epistemik bir anlamı yok, sadece "bu etkileşimli" demek.
+ * Arayüz renksizdir; renk iki veri sistemine ayrılmıştır ve ikisi karıştırılmaz:
+ *   --confidence-*  "ne kadar eminiz": soğuktan sıcağa rampa, `contradicted` rampanın dışında
+ *   --priority-*    "ne kadar acil": Gelen Kutusu, uyarı, yıkıcı eylem
+ * `-text` hâli metin içindir (yüzey üstünde ≥ 4,5:1), ham hâl nokta ve çizgi içindir (≥ 3:1).
  */
 :root {
-  --bg-base: #090a0c;
-  --surface: rgba(255, 255, 255, 0.045);
-  --surface-raised: rgba(255, 255, 255, 0.065);
-  --surface-border: rgba(255, 255, 255, 0.09);
+  color-scheme: dark;
 
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-tertiary: #86868f;
+  --well: #0b0d0e;
+  --bg-base: #0f1113;
+  --surface: #15181b;
+  --surface-raised: #191d20;
+  --line: #2a2f34;
+  --line-strong: #6b7277;
 
-  --brand-accent: #8b5cf6;
-  --brand-accent-foreground: #14101f;
-  /* Accent'in küçük metin/link üstünde kullanılan hâli — düz #8b5cf6 cam üstünde 4.03,
-     yani `text-xs` için yetersiz. Ton aynı, sadece okunur. Buton ZEMİNİ olarak hâlâ
-     --brand-accent kullanılır (orada metin üstüne gelen renk foreground'dan gelir). */
-  --brand-accent-text: #956af7;
+  --text-primary: #eceae4;
+  --text-secondary: #aeb2b4;
+  --text-tertiary: #8d9397;
+  --ink-foreground: #121416;
 
-  /* #4b5768 idi. Nokta ve `ConfidenceRail`'in renk bloğu olarak cam üstünde 2.32
-     veriyordu — WCAG'ın UI-bileşeni eşiği 3:1'i bile geçmiyordu. Yanında metin
-     etiketi olduğu için teknik olarak muaf, ama görülmeyen bir lejant girdisi bozuk
-     bir lejanttır: rail'in tüm işlevi altı durumu yan yana ayırt edebilmek. Ton ve
-     doygunluk sabit, açıklık 3.05'e yetecek en az miktarda yükseltildi; rampanın
-     luminans sırası (UNKNOWN hâlâ en sönük) korunuyor. */
   --confidence-unknown: #5b697d;
   --confidence-observed: #3e6e93;
   --confidence-reported: #2f8fa6;
@@ -56,86 +41,48 @@
   --priority-high: #dd5a46;
   --priority-critical: #e23a6b;
 
-  /* METİN varyantları — 2026-09-05 kontrast denetimi.
-   *
-   * Yukarıdaki rampalar NOKTA/KENARLIK/RAIL için doğru renkler: dekoratif, `aria-hidden`,
-   * WCAG'ın UI-bileşeni eşiği 3:1 ve hepsi onu geçiyor. Ama badge METNİ `text-xs` (12px),
-   * yani eşik 4.5:1 — ve ölçüldüğünde 7 tanesi kalıyordu. En kötüsü şuydu: en çok
-   * görülmesi gereken iki durum, CONTRADICTED (3.61) ve CRITICAL (4.10), en zor
-   * okunanlar arasındaydı. UNKNOWN (2.32) 3:1'i bile geçmiyordu.
-   *
-   * Çözüm rampanın ANLAMINI bozmuyor: ton (hue) ve doygunluk sabit, sadece açıklık
-   * 4.6:1'i geçecek EN AZ miktarda yükseltildi. Soğuk→sıcak sırası ve CONTRADICTED'ın
-   * rampa dışında durması aynen korunuyor.
-   *
-   * Ölçüm zemini en zor durum: `.glass-panel` (rgba(255,255,255,.075) → #1b1c1e).
-   * Zaten geçen 5 token burada kendi değeriyle tekrar ediliyor — badge component'i
-   * koşulsuz olarak tek bir eşleşme kullansın diye (istisna = ileride kaçırılan token).
-   */
-  --confidence-unknown-text: #76869d; /* 2.32 -> 4.60 */
-  --confidence-observed-text: #528ab6; /* 3.13 -> 4.60 */
-  --confidence-reported-text: #2f8fa6; /* 4.55, değişmedi */
-  --confidence-supported-text: #34a183; /* 5.34, değişmedi */
-  --confidence-corroborated-text: #c99a3e; /* 6.64, değişmedi */
-  --confidence-high_confidence-text: #e8b84b; /* 9.25, değişmedi */
-  --confidence-contradicted-text: #cd6284; /* 3.61 -> 4.61 */
+  --confidence-unknown-text: #76869d;
+  --confidence-observed-text: #528ab6;
+  --confidence-reported-text: #2f8fa6;
+  --confidence-supported-text: #34a183;
+  --confidence-corroborated-text: #c99a3e;
+  --confidence-high_confidence-text: #e8b84b;
+  --confidence-contradicted-text: #cd6284;
 
-  /* DİKKAT — priority metinleri farklı bir zemine karşı ölçüldü. `PriorityBadge`
-   * confidence badge'i gibi saydam değil: kendi rengiyle %22 tint'lenmiş bir pill.
-   * Yani metin, camın değil O TİNT'İN üzerinde duruyor ve zemin renge yaklaştıkça
-   * kontrast düşüyor. Ölçüldüğünde beş durumun HEPSİ kalıyordu (2.91–3.51) — ham renk
-   * kendi tint'i üzerinde hiçbir zaman 4.5'e ulaşmıyor.
-   *
-   * Tint'i düşürmek tek başına çözmüyor (%10'a indirilse bile tavan 4.15), o yüzden
-   * pill tasarımı olduğu gibi bırakıldı ve metin açıldı. Aşağıdaki oranlar
-   * `%22 renk + cam` zemini üzerinedir. */
-  --priority-info-text: #9099ad; /* #6b7690 tint üstünde 2.91 -> 4.62 */
-  --priority-low-text: #9993d1; /* 3.19 -> 4.62 */
-  --priority-medium-text: #cf8b63; /* 3.51 -> 4.60 */
-  --priority-high-text: #e47d6e; /* 3.47 -> 4.60 */
-  --priority-critical-text: #ea6e92; /* 3.26 -> 4.61 */
-
-  --glass-bg: rgba(255, 255, 255, 0.075);
-  --glass-border: rgba(255, 255, 255, 0.15);
-  --glass-bg-fallback: rgba(14, 14, 18, 0.94);
-  /* Dialog/Select popup'ları — Scryne referansı (2026-09-02): tam saydam/cam görünüm.
-     Daha önce burası TAM OPAK yapılmıştı çünkü Select'in alignItemWithTrigger'ı seçili
-     öğeyi tetikleyicinin BİREBİR üstüne oturtuyordu ve saydam popup'ta tetikleyicinin
-     metni arkadan sızıp seçenek metniyle karışıyordu. O ayar artık kapalı (select.tsx,
-     alignItemWithTrigger=false) — popup tetikleyicinin ALTINDA açılıyor, birebir çakışma
-     yok, o yüzden saydamlığa güvenle dönülebildi. Okunabilirlik backdrop-blur ile korunuyor.
-  */
-  --popover-glass: rgba(20, 20, 24, 0.6);
+  --priority-info-text: #9099ad;
+  --priority-low-text: #9993d1;
+  --priority-medium-text: #cf8b63;
+  --priority-high-text: #e47d6e;
+  --priority-critical-text: #ea6e92;
 
   /* shadcn semantik eşleştirmesi */
   --background: var(--bg-base);
   --foreground: var(--text-primary);
   --card: var(--surface);
   --card-foreground: var(--text-primary);
-  --popover: var(--popover-glass);
+  --popover: var(--surface-raised);
   --popover-foreground: var(--text-primary);
   --primary: var(--text-primary);
-  --primary-foreground: var(--bg-base);
+  --primary-foreground: var(--ink-foreground);
   --secondary: var(--surface-raised);
   --secondary-foreground: var(--text-primary);
   --muted: var(--surface-raised);
   --muted-foreground: var(--text-secondary);
-  --accent: var(--surface-raised);
+  --accent: var(--line);
   --accent-foreground: var(--text-primary);
   --destructive: var(--priority-critical);
-  --border: var(--surface-border);
-  --input: rgba(255, 255, 255, 0.1);
-  --ring: rgba(255, 255, 255, 0.35);
-  --radius: 0.75rem;
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--text-primary);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-display: var(--font-sans);
-  --font-mono: var(--font-mono);
+  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
+  --font-display: var(--font-plex-condensed), var(--font-plex-sans), sans-serif;
   --font-heading: var(--font-display);
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -153,19 +100,20 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.75);
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 6px;
 
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
+  --color-well: var(--well);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-text-secondary: var(--text-secondary);
   --color-text-tertiary: var(--text-tertiary);
-  --color-brand-accent: var(--brand-accent);
-  --color-brand-accent-foreground: var(--brand-accent-foreground);
-  --color-brand-accent-text: var(--brand-accent-text);
 
   --color-confidence-unknown: var(--confidence-unknown);
   --color-confidence-observed: var(--confidence-observed);
@@ -181,8 +129,6 @@
   --color-priority-high: var(--priority-high);
   --color-priority-critical: var(--priority-critical);
 
-  /* Metin varyantları — utility olarak da erişilebilsin (`text-priority-critical-text`
-     gibi), badge dışındaki yerlerde de doğru renk kullanılabilsin diye. */
   --color-confidence-unknown-text: var(--confidence-unknown-text);
   --color-confidence-observed-text: var(--confidence-observed-text);
   --color-confidence-reported-text: var(--confidence-reported-text);
@@ -199,79 +145,36 @@
 }
 
 /*
- * z-index ölçeği — 2026-09-06'da belgelendi. Değerler zaten katmanlıydı ama hiçbir yerde
- * yazmıyordu, o yüzden yeni bir katman eklerken doğru sayıyı tahmin etmek gerekiyordu.
- * Yeni bir örtüşme eklerken bu listeye bak, araya sayı uydurma:
- *
- *   z-10   sayfa içi dekoratif katman ve yerel örtüşmeler (wireframe motifleri `-z-10`,
- *          Select'in iç ikon/scroll okları)
- *   z-20   yapışkan çalışma çubukları ve masaüstü kenar çubuğu (içerik üstünde kalır)
- *   z-30   mobil üst bar ve açılan mobil menü (kenar çubuğunun üstünde)
- *   z-50   modal katmanı: Dialog backdrop + popup, Select popup
- *   z-100  toast — her şeyin üstünde, çünkü modal AÇIKKEN de görünmesi gerekiyor
- *          (bir dialog içinde kaydedince sonucu bildiren şey bu)
+ * z-index ölçeği: 10 yerel örtüşme · 20 yapışkan çubuk · 30 gezinme · 50 diyalog ve açılır liste ·
+ * 100 bildirim (diyalog açıkken de görünmeli). Araya sayı uydurma.
  */
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
   }
   html {
     @apply font-sans;
-  }
-  /* İnce özel scrollbar — varsayılan sistem scrollbar'ı koyu temada göze batıyordu. */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
-  }
-  *::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-  *::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  *::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.15);
-    border-radius: 999px;
-    border: 2px solid transparent;
-    background-clip: padding-box;
-  }
-  *::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(255, 255, 255, 0.25);
-    background-clip: padding-box;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     @apply bg-background text-foreground;
-    /* Frontend-taslak'ın zemin imzası: sol-üst mor, sağ-alt mavi radial mesh + ince grid
-       (global kural: ışık kaynağı sol-üst). */
-    /* Scryne geri bildirimi (2026-09-02): renkler fazla canlıydı — referans (sade, neredeyse
-       monokrom koyu panel + tek beyaz vurgu) doğrultusunda glow'lar ciddi kısıldı. */
-    background-image: radial-gradient(circle at 12% 0%, rgba(139, 92, 246, 0.07), transparent 30%),
-      radial-gradient(circle at 92% 80%, rgba(59, 130, 246, 0.05), transparent 32%),
-      linear-gradient(rgba(255, 255, 255, 0.014) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.014) 1px, transparent 1px);
-    background-size: auto, auto, 48px 48px, 48px 48px;
-    background-attachment: fixed;
-    background-color: var(--bg-base);
+    font-size: 0.875rem;
+    line-height: 1.5;
   }
   button:not(:disabled),
-  [role="button"]:not(:disabled) {
+  [role="button"]:not(:disabled),
+  summary {
     cursor: pointer;
   }
-  /* Wireframe motiflerin (globe/burst) çok yavaş dönüşü — video yerine (2026-09-02,
-     "eşsizlik" geri bildirimi): göz yormayacak kadar yavaş, saf CSS transform (GPU'da
-     ucuz), prefers-reduced-motion ile birlikte otomatik durur. */
-  @keyframes wireframe-spin {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
+  :where(a, button, summary, [tabindex="0"], [role="option"]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
-  .animate-wireframe-spin {
-    animation: wireframe-spin 140s linear infinite;
-    transform-origin: center;
+  ::selection {
+    background: var(--text-primary);
+    color: var(--ink-foreground);
   }
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -286,68 +189,25 @@
 }
 
 @layer components {
-  /* "Light-catcher" kenarlık — Scryne'ın referans glassmorphism chip görselleri (2026-09-02):
-     düz tek-renk border yerine üstten parlayıp alta doğru sönümlenen bir gradient rim. Bu,
-     `border`/`border-color` property'sini KULLANMIYOR (Tailwind'in `border-border` utility'siyle
-     cascade çakışması olmasın diye) — bunun yerine mask-composite ile üstte yüzen 1px'lik
-     bağımsız bir halka. Element'in kendi `border` utility'si altta aynen kalır, bu halka
-     tam üstüne oturup görsel olarak onu domine eder.
-  */
-  .glass-panel,
-  .bg-surface,
-  .bg-surface-raised,
-  .glass-ring {
-    position: relative;
+  /* Bölüm başlığı: cümle düzeni, dar kesim. */
+  .section-title {
+    @apply font-display text-[0.9375rem] leading-tight font-semibold text-foreground;
   }
-  .glass-panel::after,
-  .bg-surface::after,
-  .bg-surface-raised::after,
-  .glass-ring::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.5),
-      rgba(255, 255, 255, 0.04) 45%,
-      rgba(255, 255, 255, 0.18)
-    );
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
+  /* Alan etiketi: değerin üstünde ya da solunda. */
+  .field-label {
+    @apply font-display text-[0.8125rem] leading-tight font-medium text-text-tertiary;
   }
+  /* Metin içi bağlantı: renk yok, altı çizili. */
+  .link {
+    @apply underline decoration-line-strong decoration-1 underline-offset-3 transition-colors hover:text-foreground hover:decoration-current;
+  }
+  /* Güvenilmeyen, toplanmış metin (Q22): çukur zemin. Sistemin kendi cümlesi burada yazılmaz. */
+  .untrusted {
+    @apply bg-well text-text-secondary;
+  }
+}
 
-  /* Cam yüzey — SADECE anahtar elementlerde (nav, Inbox paneli, modal, birincil CTA).
-     Diğer her yerde @apply bg-surface kullan. Taslağın .glass-strong tarifine göre: inset
-     highlight + shadow + hover'da hafif border/bg değişimi (blur ASLA anime edilmiyor). */
-  .glass-panel {
-    background: var(--glass-bg);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.38), inset 1px 1px rgba(255, 255, 255, 0.06);
-    transition: background 180ms ease;
-  }
-  .glass-panel:hover::after {
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.06) 45%, rgba(255, 255, 255, 0.28));
-  }
-  @supports not (backdrop-filter: blur(1px)) {
-    .glass-panel {
-      background: var(--glass-bg-fallback);
-    }
-  }
-
-  /* Opak yüzeyler (kart, satır — bkz. Design.md "CAM DEĞİL") blur almıyor ama artık
-     taslağın kart derinliğine yakın bir gölge+üst highlight taşıyor, düz durmasın diye. */
-  .bg-surface,
-  .bg-surface-raised {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), inset 1px 1px rgba(255, 255, 255, 0.05);
-    transition: background 180ms ease, transform 180ms ease, box-shadow 180ms ease;
-  }
-  a.bg-surface:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36), inset 1px 1px rgba(255, 255, 255, 0.06);
-  }
+/* Yan yana duran aç/kapa satırlarından açık olanı tam genişliğe yayılır. */
+.open-wide:has(> [aria-expanded="true"]) {
+  flex-basis: 100%;
 }

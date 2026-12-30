@@ -1,260 +1,199 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { AlertTriangle, BellOff, Clock, Pause, Play, Plus, Trash2, Zap } from "lucide-react";
 import { api } from "@/lib/api";
-import { useApi } from "@/lib/use-api";
+import { errText, fmtDateTime, fmtInt, fmtRelative } from "@/lib/format";
 import type { ScanSchedule } from "@/lib/types";
+import { useApi } from "@/lib/use-api";
+import { Section } from "@/components/desk/page";
+import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
+import { SourcePicker } from "@/components/forms/pickers";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { ErrorState, EmptyState } from "@/components/ui/state";
-import { SkeletonRows } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SearchablePicker } from "@/components/forms/searchable-picker";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state";
 import { useToast } from "@/components/ui/toast";
 
-/** Faz 11'de öğrenilen kullanım desenine göre seçilmiş aralıklar: bir OSINT feed'i saatlik
- * kontrol edilecek bir borsa ekranı değil. Varsayılan 3 saat — "birkaç saat içinde haberim
- * olsun" ihtiyacını karşılayan, yayıncıya karşı da kaba olmayan aralık (bkz. backend
- * `DEFAULT_SCAN_INTERVAL_MINUTES`). */
-const INTERVALS = [
-  { value: "30", label: "30 dakikada bir" },
-  { value: "60", label: "Saatte bir" },
-  { value: "180", label: "3 saatte bir" },
-  { value: "360", label: "6 saatte bir" },
-  { value: "720", label: "12 saatte bir" },
-  { value: "1440", label: "Günde bir" },
-] as const;
+export type CollectorMode = "rss" | "web" | "telegram";
+export const MODE_LABEL: Record<CollectorMode, string> = { rss: "RSS beslemesi", web: "Tek web sayfası", telegram: "Telegram kanalı (herkese açık)" };
+const MODE_SHORT: Record<string, string> = { rss: "RSS", web: "web sayfası", telegram: "Telegram" };
 
-function formatInterval(minutes: number): string {
-  if (minutes < 60) return `${minutes} dk`;
+/** Bir haber beslemesi borsa ekranı değil: varsayılan 3 saat, yayıncıya da kaba olmayan aralık. */
+const INTERVALS: Record<string, string> = {
+  "30": "30 dakikada bir",
+  "60": "Saatte bir",
+  "180": "3 saatte bir",
+  "360": "6 saatte bir",
+  "720": "12 saatte bir",
+  "1440": "Günde bir",
+};
+
+function intervalLabel(minutes: number): string {
+  if (INTERVALS[minutes]) return INTERVALS[minutes].toLocaleLowerCase("tr");
+  if (minutes < 60) return `${minutes} dakikada bir`;
   const hours = minutes / 60;
-  if (hours < 24) return `${Number(hours.toFixed(1))} sa`;
-  return `${Number((hours / 24).toFixed(1))} gün`;
+  return hours < 24 ? `${fmtInt(Math.round(hours * 10) / 10)} saatte bir` : `${fmtInt(Math.round(hours / 2.4) / 10)} günde bir`;
 }
 
-/** Mutlak zaman damgası yerine "2 sa önce / ~40 dk sonra": bir zamanlayıcıda önemli olan
- * an değil, aradaki mesafe. Tam damga `title` olarak duruyor. */
-function relativeTime(iso: string): string {
-  const diffMs = new Date(iso).getTime() - Date.now();
-  const past = diffMs < 0;
-  const mins = Math.round(Math.abs(diffMs) / 60000);
-  const text = mins < 1 ? "az önce" : mins < 60 ? `${mins} dk` : mins < 1440 ? `${Math.round(mins / 60)} sa` : `${Math.round(mins / 1440)} gün`;
-  if (mins < 1) return text;
-  return past ? `${text} önce` : `${text} sonra`;
-}
-
-/** Faz 13: liste formdan ayrıldı — kaynak detay sayfası da aynı satırları (durum, hata,
- * "şimdi tara", duraklat) göstermek zorunda. Aynı bilgiyi iki ayrı yerde ayrı ayrı render
- * etmek, Faz 11'in F19/F43/F46 kalıbıyla aynı tuzak olurdu: unutulan her yer bozuk çıktı. */
-export function ScanScheduleList({ sourceId, emptyText }: { sourceId?: string; emptyText?: string }) {
-  const toast = useToast();
-  const { data: all, error, loading, reload } = useApi(() => api.collectors.schedules(), []);
-  const schedules = sourceId ? all?.filter((s) => s.source_id === sourceId) : all;
-
+export function ModeSelect({ id, value, onChange }: { id: string; value: CollectorMode; onChange: (m: CollectorMode) => void }) {
   return (
-    <div className="flex flex-col gap-2">
-      {loading && <SkeletonRows count={2} />}
-      {error && <ErrorState error={error} onRetry={reload} />}
-      {!loading && !error && schedules?.length === 0 && (
-        <EmptyState
-          title="Zamanlanmış tarama yok"
-          description={
-            emptyText ??
-            "Bir kaynağı periyodik taramaya alırsan, yeni içerik için elle tarama yapmana gerek kalmaz."
-          }
-        />
-      )}
-      {schedules?.map((s) => (
-        <ScheduleRow key={s.id} schedule={s} onChanged={reload} toast={toast} />
-      ))}
-    </div>
+    <Select value={value} items={MODE_LABEL} onValueChange={(v) => v && onChange(v as CollectorMode)}>
+      <SelectTrigger id={id} className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {(Object.keys(MODE_LABEL) as CollectorMode[]).map((m) => (
+          <SelectItem key={m} value={m}>
+            {MODE_LABEL[m]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
+}
+
+/** Bütün taramalar ya da tek kaynağınkiler; ikisi aynı satırı gösterir. */
+export function ScanScheduleList({ sourceId, emptyText }: { sourceId?: string; emptyText?: string }) {
+  const state = useApi(() => api.collectors.schedules(), []);
+  return <ScheduleRows {...state} schedules={sourceId ? state.data?.filter((s) => s.source_id === sourceId) : state.data} emptyText={emptyText} />;
 }
 
 export function ScanSchedules() {
-  const [showForm, setShowForm] = useState(false);
-  // Liste kendi verisini çekiyor; form bir tarama kurunca `key` değiştirilerek yeniden
-  // monte ediliyor (bu kadarı için ayrı bir state paylaşımı kurmaya değmez).
-  const [listKey, setListKey] = useState(0);
-
+  const state = useApi(() => api.collectors.schedules(), [], { pollMs: 60_000 });
+  const failing = state.data?.filter((s) => s.active && s.last_status === "ERROR").length ?? 0;
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-medium uppercase tracking-wide text-text-tertiary">
-            Zamanlanmış Taramalar
-          </h2>
-          <p className="mt-0.5 text-xs text-text-tertiary">
-            Kurulan tarama arka planda kendi çalışır — yeni içerik gözlemlere, izlenen kaynaklarda
-            Gelen Kutusu&apos;na düşer.
-          </p>
-        </div>
-        <Button size="sm" variant={showForm ? "ghost" : "outline"} onClick={() => setShowForm((s) => !s)}>
-          <Plus aria-hidden className="h-4 w-4" />
-          {showForm ? "Vazgeç" : "Yeni"}
-        </Button>
-      </div>
-
-      {showForm && (
-        <ScheduleForm
-          onCreated={() => {
-            setShowForm(false);
-            setListKey((k) => k + 1);
-          }}
-        />
-      )}
-
-      <ScanScheduleList key={listKey} />
-    </section>
+    <Section
+      title="Zamanlanmış taramalar"
+      count={state.data?.length}
+      hint={failing ? `${failing} tarama son denemesinde başarısız oldu. Nedenleri satırlarında yazıyor.` : "Uygulama açıkken arka planda çalışır; yeni içerik kuyruğa, izlenen kaynaklarınki Gelen Kutusu'na da düşer."}
+      aside={
+        <FormDialog trigger={<Button size="sm">Tarama kur</Button>} title="Zamanlanmış tarama" description="Kaynağın beslemesine düzenli aralıklarla bakar, yeni öğeleri gözlem olarak ekler.">
+          <ScheduleForm onCreated={state.reload} />
+        </FormDialog>
+      }
+    >
+      <ScheduleRows {...state} schedules={state.data} />
+    </Section>
   );
 }
 
-function ScheduleRow({
-  schedule,
-  onChanged,
-  toast,
+function ScheduleRows({
+  schedules,
+  data,
+  error,
+  loading,
+  reload,
+  emptyText = "Bir kaynağı düzenli taramaya alırsan yeni içerik için elle çekmene gerek kalmaz.",
 }: {
-  schedule: ScanSchedule;
-  onChanged: () => void;
-  toast: (message: string, variant?: "default" | "success" | "error") => void;
+  schedules: ScanSchedule[] | null | undefined;
+  data: ScanSchedule[] | null;
+  error: Error | null;
+  loading: boolean;
+  reload: () => void;
+  emptyText?: string;
 }) {
-  const [busy, setBusy] = useState(false);
-  const failing = schedule.last_status === "ERROR";
+  if (loading && !data) return <SkeletonRows count={3} />;
+  return (
+    <>
+      {error && <ErrorState error={error} onRetry={reload} />}
+      {schedules?.length === 0 && <EmptyState title="Zamanlanmış tarama yok" description={emptyText} />}
+      <ul className="divide-y divide-line">
+        {schedules?.map((s) => (
+          <ScheduleRow key={s.id} schedule={s} onChanged={reload} />
+        ))}
+      </ul>
+    </>
+  );
+}
 
-  async function act(fn: () => Promise<unknown>, ok: string) {
-    setBusy(true);
+function ScheduleRow({ schedule: s, onChanged }: { schedule: ScanSchedule; onChanged: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<"run" | "toggle" | null>(null);
+  const failing = s.last_status === "ERROR";
+  const name = s.label || s.source_name || "Adsız tarama";
+
+  async function run() {
+    setBusy("run");
     try {
-      await fn();
-      toast(ok, "success");
+      const res = await api.collectors.runSchedule(s.id);
+      // Tarama hatası HTTP hatası olarak gelmez, koşunun kaydında durur.
+      if (res.status === "ERROR") toast(res.error ?? "Tarama başarısız oldu.", "error");
+      else toast(res.observations_created ? `${name}: ${fmtInt(res.observations_created)} yeni gözlem kuyrukta.` : `${name}: yeni içerik yok.`, "success");
       onChanged();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "İşlem başarısız", "error");
+      toast(errText(err, "Tarama başlatılamadı."), "error");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
-  async function runNow() {
-    setBusy(true);
+  async function toggle() {
+    setBusy("toggle");
     try {
-      const res = await api.collectors.runSchedule(schedule.id);
-      // Tarama hatası HTTP hatası değil (koşu kaydedildi) — kullanıcıya yine de hata olarak
-      // gösteriliyor, yoksa "çalıştı" sanır.
-      if (res.status === "ERROR") toast(res.error ?? "Tarama başarısız", "error");
-      else if (res.observations_created === 0) toast("Tarandı — yeni içerik yok", "default");
-      else toast(`${res.observations_created} yeni gözlem`, "success");
+      await api.collectors.updateSchedule(s.id, { active: !s.active });
+      toast(s.active ? `${name} duraklatıldı.` : `${name} yeniden çalışıyor.`, "success");
       onChanged();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Tarama başarısız", "error");
+      toast(errText(err, "Tarama güncellenemedi."), "error");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm font-medium text-foreground">
-              {schedule.label || schedule.source_name || "Adsız tarama"}
+    <li className="py-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-80">
+          <p className="font-medium">
+            {name}
+            <span className="ml-3 text-[0.8125rem] font-normal text-text-secondary">
+              {MODE_SHORT[s.mode] ?? s.mode}, {intervalLabel(s.interval_minutes)}
             </span>
-            <Badge variant="outline" className="uppercase">{schedule.mode}</Badge>
-            <Badge variant="outline">
-              <Clock aria-hidden className="h-3 w-3" />
-              {formatInterval(schedule.interval_minutes)}
-            </Badge>
-            {!schedule.active && <Badge variant="secondary">Duraklatıldı</Badge>}
-            {/* Çalışan ama hiçbir şey söylemeyen bir tarama sessiz bir tuzak — Monitor
-                kapalıysa bunu listede açıkça yazıyoruz. */}
-            {schedule.active && !schedule.monitored && (
-              <Badge variant="secondary" className="text-priority-medium-text">
-                <BellOff aria-hidden className="h-3 w-3" />
-                Gelen Kutusu&apos;na düşmez
-              </Badge>
+          </p>
+          <p className="mt-0.5 font-mono text-xs break-all text-text-tertiary">{s.url}</p>
+          <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-text-secondary tabular-nums">
+            {s.last_run_at ? (
+              <span title={fmtDateTime(s.last_run_at)}>
+                Son tarama {fmtRelative(s.last_run_at)}
+                {s.last_status === "OK" && `, ${s.last_new_count ? `${fmtInt(s.last_new_count)} yeni gözlem` : "yeni içerik yoktu"}`}
+              </span>
+            ) : (
+              <span>Henüz çalışmadı</span>
             )}
-          </div>
-          <p className="mt-1 break-all font-mono text-xs text-text-tertiary">{schedule.url}</p>
-          <StatusLine schedule={schedule} />
+            {!s.active ? <span>Duraklatıldı</span> : s.next_run_at && <span title={fmtDateTime(s.next_run_at)}>{new Date(s.next_run_at) < new Date() ? "Sırası geldi" : `Sıradaki ${fmtRelative(s.next_run_at)}`}</span>}
+            {s.active && !s.monitored && <span className="text-text-tertiary">kaynak izlenmiyor, bildirim düşmez</span>}
+          </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button size="sm" variant="outline" disabled={busy} onClick={runNow} className="h-7 px-2 text-xs">
-            <Zap aria-hidden className="h-3.5 w-3.5" />
-            Şimdi tara
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" disabled={!!busy} onClick={run}>
+            {busy === "run" ? "Taranıyor…" : "Şimdi tara"}
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            className="h-7 px-2 text-xs"
-            onClick={() =>
-              act(
-                () => api.collectors.updateSchedule(schedule.id, { active: !schedule.active }),
-                schedule.active ? "Duraklatıldı" : "Yeniden başlatıldı"
-              )
-            }
-          >
-            {schedule.active ? <Pause aria-hidden className="h-3.5 w-3.5" /> : <Play aria-hidden className="h-3.5 w-3.5" />}
-            {schedule.active ? "Duraklat" : "Sürdür"}
+          <Button size="sm" variant="outline" disabled={!!busy} onClick={toggle}>
+            {s.active ? "Duraklat" : "Sürdür"}
           </Button>
           <ConfirmButton
-            confirmLabel="Bu zamanlanmış tarama duracak"
+            confirmLabel="Bu tarama silinecek, topladığı gözlemler kalacak."
             confirmAction="Taramayı kaldır"
-            onConfirm={() => act(() => api.collectors.deleteSchedule(schedule.id), "Tarama kaldırıldı")}
-            aria-label="Taramayı kaldır"
+            onConfirm={async () => {
+              await api.collectors.deleteSchedule(s.id);
+              toast(`${name} taraması kaldırıldı.`, "success");
+              onChanged();
+            }}
           >
-            <Trash2 aria-hidden className="h-3.5 w-3.5" />
+            Kaldır
           </ConfirmButton>
         </div>
       </div>
-
-      {failing && schedule.last_error && (
-        <div className="mt-3 flex items-start gap-2 rounded-md border border-priority-critical/30 bg-priority-critical/5 p-2.5 text-xs">
-          <AlertTriangle aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-priority-critical-text" />
-          <div className="min-w-0">
-            <p className="text-text-secondary">{schedule.last_error}</p>
-            {schedule.consecutive_failures > 1 && (
-              <p className="mt-1 text-text-tertiary">
-                {schedule.consecutive_failures} kez üst üste — tekrar deneme aralığı otomatik uzatıldı.
-              </p>
-            )}
-          </div>
-        </div>
+      {failing && s.last_error && (
+        <p className="mt-3 max-w-prose border-l-2 border-priority-high pl-3 leading-relaxed text-pretty text-text-secondary">
+          {s.last_error}
+          {s.consecutive_failures > 1 && ` ${fmtInt(s.consecutive_failures)} deneme üst üste başarısız, aralık kendiliğinden uzatıldı.`}
+        </p>
       )}
-    </div>
-  );
-}
-
-function StatusLine({ schedule }: { schedule: ScanSchedule }) {
-  return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-tertiary">
-      {schedule.last_run_at ? (
-        <span title={new Date(schedule.last_run_at).toLocaleString("tr-TR")}>
-          Son koşu {relativeTime(schedule.last_run_at)}
-          {schedule.last_status === "OK" &&
-            ` · ${schedule.last_new_count ?? 0} yeni gözlem`}
-        </span>
-      ) : (
-        <span>Henüz çalışmadı</span>
-      )}
-      {schedule.active && schedule.next_run_at && (
-        <span title={new Date(schedule.next_run_at).toLocaleString("tr-TR")}>
-          Sıradaki {relativeTime(schedule.next_run_at)}
-        </span>
-      )}
-      <Link
-        href="/observations"
-        className="text-text-secondary underline decoration-white/20 underline-offset-2 hover:text-foreground hover:decoration-white/50"
-      >
-        gözlemler →
-      </Link>
-    </div>
+    </li>
   );
 }
 
@@ -263,145 +202,76 @@ function ScheduleForm({ onCreated }: { onCreated: () => void }) {
   const { data: sources } = useApi(() => api.sources.list(), []);
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [url, setUrl] = useState("");
-  const [mode, setMode] = useState<"rss" | "web" | "telegram">("rss");
+  const [mode, setMode] = useState<CollectorMode>("rss");
   const [interval, setInterval] = useState("180");
   const [itemLimit, setItemLimit] = useState("20");
   const [sinceDays, setSinceDays] = useState("7");
   const [watch, setWatch] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-
-  const selectedSource = sources?.find((s) => s.id === sourceId) ?? null;
-
-  async function submit() {
-    if (!sourceId) return;
-    setSubmitting(true);
-    try {
-      await api.collectors.createSchedule({
-        source_id: sourceId,
-        url: url.trim() || null,
-        mode,
-        interval_minutes: Number(interval),
-        item_limit: Number(itemLimit) || 20,
-        since_days: sinceDays.trim() ? Number(sinceDays) : null,
-        watch,
-      });
-      toast("Tarama kuruldu — ilk koşu birkaç dakika içinde", "success");
-      onCreated();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Kurulamadı", "error");
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const own = sources?.find((s) => s.id === sourceId)?.url;
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="scan-schedule-kaynak">Kaynak</Label>
-        {/* Kaynak zorunlu: toplanan gözlemin provenance'ı ve Inbox bildiriminin izlenen
-            hedefi bu. Kaynaksız bir tarama, sonradan promote edilemeyen içerik biriktirirdi. */}
-        <SearchablePicker
-          id="scan-schedule-kaynak"
-          items={(sources ?? []).map((s) => ({ id: s.id, label: s.name, sublabel: s.url ?? undefined }))}
-          value={sourceId}
-          onChange={setSourceId}
-          placeholder="Kaynak ara…"
-          emptyText="Önce Kaynaklar sayfasından bir kaynak ekle"
-        />
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="schedule-url">Taranacak adres</Label>
-        <Input
-          id="schedule-url"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder={selectedSource?.url ? `${selectedSource.url} (kaynağın adresi)` : "https://…/feed/"}
-        />
-        <p className="text-xs text-text-tertiary">
-          Boş bırakılırsa kaynağın kendi adresi kullanılır. Besleme adresi genelde farklıdır (ör.{" "}
-          <span className="font-mono">/feed/</span>). Sunucu adı izin listesinde olmalı.
-        </p>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="scan-schedules-mod-1">Mod</Label>
-          <Select value={mode} items={{ rss: "RSS beslemesi", web: "Tek web sayfası", telegram: "Telegram kanalı (herkese açık)" }} onValueChange={(v) => v && setMode(v as "rss" | "web" | "telegram")}>
-            <SelectTrigger id="scan-schedules-mod-1">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="rss">RSS beslemesi</SelectItem>
-              <SelectItem value="web">Tek web sayfası</SelectItem>
-                <SelectItem value="telegram">Telegram kanalı (herkese açık)</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="scan-schedules-siklik-2">Sıklık</Label>
+    <DialogForm
+      submitLabel="Taramayı kur"
+      busyLabel="Kuruluyor…"
+      ready={!!sourceId && (!!url.trim() || !!own)}
+      onSubmit={async () => {
+        await api.collectors.createSchedule({
+          source_id: sourceId as string,
+          url: url.trim() || null,
+          mode,
+          interval_minutes: Number(interval),
+          item_limit: Number(itemLimit) || 20,
+          since_days: sinceDays.trim() ? Number(sinceDays) : null,
+          watch,
+        });
+        toast("Tarama kuruldu, ilk tarama birkaç dakika içinde.", "success");
+        onCreated();
+      }}
+    >
+      <Field id="tarama-kaynak" label="Kaynak">
+        <SourcePicker id="tarama-kaynak" value={sourceId} onChange={setSourceId} />
+      </Field>
+      <Field id="tarama-adres" label="Besleme adresi" optional={!!own} hint="Besleme adresi çoğu sitede /feed/ ya da /rss ile biter. Sunucu adı izin listesinde olmalı.">
+        <Input id="tarama-adres" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={own ? `${own} (kaynağın adresi)` : "https://…/feed/"} />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="tarama-tur" label="Ne taranacak?">
+          <ModeSelect id="tarama-tur" value={mode} onChange={setMode} />
+        </Field>
+        <Field id="tarama-siklik" label="Ne sıklıkla?">
           <Select value={interval} items={INTERVALS} onValueChange={(v) => v && setInterval(v)}>
-            <SelectTrigger id="scan-schedules-siklik-2">
+            <SelectTrigger id="tarama-siklik" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {INTERVALS.map((i) => (
-                <SelectItem key={i.value} value={i.value}>
-                  {i.label}
-                </SelectItem>
-              ))}
+              {Object.entries(INTERVALS)
+                .sort(([a], [b]) => Number(a) - Number(b))
+                .map(([v, label]) => (
+                  <SelectItem key={v} value={v}>
+                    {label}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
+        {mode !== "web" && (
+          <>
+            <Field id="tarama-sinir" label="Tek seferde en çok">
+              <Input id="tarama-sinir" type="number" min={1} max={500} value={itemLimit} onChange={(e) => setItemLimit(e.target.value)} />
+            </Field>
+            <Field id="tarama-gun" label="Son kaç gün" optional>
+              <Input id="tarama-gun" type="number" min={1} value={sinceDays} onChange={(e) => setSinceDays(e.target.value)} placeholder="hepsi" />
+            </Field>
+          </>
+        )}
       </div>
-
-      {mode !== "web" && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="schedule-limit">Koşu başına en fazla öğe</Label>
-            <Input
-              id="schedule-limit"
-              type="number"
-              min={1}
-              max={500}
-              value={itemLimit}
-              onChange={(e) => setItemLimit(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="schedule-since">Son kaç gün</Label>
-            <Input
-              id="schedule-since"
-              type="number"
-              min={1}
-              value={sinceDays}
-              onChange={(e) => setSinceDays(e.target.value)}
-              placeholder="hepsi"
-            />
-          </div>
-        </div>
-      )}
-
-      <label className="flex items-start gap-2 text-sm text-text-secondary">
-        <input
-          type="checkbox"
-          checked={watch}
-          onChange={(e) => setWatch(e.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded border-border bg-surface accent-white"
-        />
+      <label className="flex items-start gap-3">
+        <Checkbox checked={watch} onCheckedChange={setWatch} aria-label="Kaynağı izle" className="mt-0.5" />
         <span>
-          Bu kaynağı izlemeye al
-          <span className="block text-xs text-text-tertiary">
-            Kapalıysa tarama yine çalışır ama Gelen Kutusu&apos;na hiçbir şey düşmez — yeni içerikleri
-            Gözlemler sayfasından elle kontrol etmen gerekir.
-          </span>
+          Kaynağı izle
+          <span className="block text-[0.8125rem] text-text-tertiary">Kapalıysa tarama yine çalışır ama Gelen Kutusu&apos;na bildirim düşmez.</span>
         </span>
       </label>
-
-      <Button onClick={submit} disabled={submitting || !sourceId} className="self-start">
-        <Clock aria-hidden className="h-4 w-4" />
-        {submitting ? "Kuruluyor…" : "Taramayı kur"}
-      </Button>
-    </div>
+    </DialogForm>
   );
 }

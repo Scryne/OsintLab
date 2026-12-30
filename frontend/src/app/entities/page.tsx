@@ -1,192 +1,161 @@
 "use client";
 
-import { entityTypeLabel, entityTypeSuggestions, entityTypeValue } from "@/lib/labels";
-import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { fmtDate, fmtInt, fmtScore, matches } from "@/lib/format";
+import { entityTypeLabel, entityTypeSuggestions, entityTypeValue } from "@/lib/labels";
 import { useApi } from "@/lib/use-api";
-import type { Entity } from "@/lib/types";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { ErrorState, EmptyState } from "@/components/ui/state";
-import { SkeletonList } from "@/components/ui/skeleton";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+import { Page, PageHeader } from "@/components/desk/page";
+import { CellBar, Table, Td, Th } from "@/components/desk/table";
+import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
 import { TypeCombo } from "@/components/forms/type-combo";
-import { useToast } from "@/components/ui/toast";
-import { WireframeBurst } from "@/components/ui/wireframe-burst";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state";
 
-// Öneri listesi — kural DEĞİL (bkz. TypeCombo). Backend entity_type'ı serbest bırakır.
-const ENTITY_TYPE_SUGGESTIONS = entityTypeSuggestions([
-  "Person", "Organization", "Company", "Location",
-  "AI Model", "Product", "Domain", "Vessel", "Aircraft", "Malware",
-]);
+const TYPES = entityTypeSuggestions(["Person", "Organization", "Company", "Location", "AI Model", "Product", "Domain", "Vessel", "Aircraft", "Malware"]);
+const ALL = "*";
 
 export default function EntitiesPage() {
   const { data: entities, error, loading, reload } = useApi(() => api.entities.list(), []);
+  const { data: claims } = useApi(() => api.claims.list(), []);
   const [query, setQuery] = useState("");
+  const [type, setType] = useState(ALL);
 
-  const filtered = useMemo(() => {
-    if (!entities) return [];
-    const q = query.trim().toLowerCase();
-    if (!q) return entities;
-    return entities.filter(
-      (e) => e.name.toLowerCase().includes(q) || e.aliases.some((a) => a.toLowerCase().includes(q))
-    );
-  }, [entities, query]);
-
-  return (
-    <div className="relative isolate mx-auto flex max-w-4xl flex-col gap-6 overflow-hidden">
-      <WireframeBurst spin className="pointer-events-none absolute -right-10 top-12 -z-10 h-48 w-48 text-white/5" />
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-[2rem] font-semibold tracking-tight text-balance text-foreground">Varlıklar</h1>
-          <p className="text-sm text-text-secondary">Bilinen kişi, kurum ve konumlar.</p>
-        </div>
-        <NewEntityDialog onCreated={reload} existingTypes={entities?.map((e) => e.entity_type) ?? []} />
-      </div>
-
-      <div className="relative">
-        <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-tertiary" />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Ad ya da diğer ad ara…"
-          aria-label="Varlık ara"
-          className="pl-9"
-        />
-      </div>
-
-      {loading && <SkeletonList />}
-      {error && <ErrorState error={error} onRetry={reload} />}
-      {!loading && !error && filtered.length === 0 && (
-        <EmptyState
-          title={query ? "Eşleşen varlık bulunamadı" : "Henüz varlık yok"}
-          description={query ? undefined : "Sağ üstteki düğmeyle ilk varlığını ekle."}
-        />
-      )}
-
-      {!loading && (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {filtered.map((entity) => (
-            <EntityCard key={entity.id} entity={entity} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function EntityCard({ entity }: { entity: Entity }) {
-  return (
-    <Link
-      href={`/entities/${entity.id}`}
-      className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface p-4 transition-colors hover:bg-surface-raised"
-    >
-      <div className="flex items-center justify-between">
-        <span className="font-medium text-foreground">{entity.name}</span>
-        <Badge variant="secondary">{entityTypeLabel(entity.entity_type)}</Badge>
-      </div>
-      {entity.aliases.length > 0 && (
-        <p className="text-xs text-text-tertiary">Diğer adlar: {entity.aliases.join(", ")}</p>
-      )}
-    </Link>
-  );
-}
-
-function NewEntityDialog({ onCreated, existingTypes }: { onCreated: () => void; existingTypes: string[] }) {
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [entityType, setEntityType] = useState(ENTITY_TYPE_SUGGESTIONS[0]);
-  // Faz 11 (F30): `aliases` API'de baştan beri vardı ama formda alan yoktu — pratikte hep
-  // boş kalıyordu, dolayısıyla SAME_AS tespitinin alias yarısı hiç çalışmamıştı.
-  const [aliases, setAliases] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit() {
-    if (!name.trim() || !entityType.trim()) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await api.entities.create({
-        entity_type: entityTypeValue(entityType),
-        name: name.trim(),
-        aliases: aliases.split(",").map((a) => a.trim()).filter(Boolean),
-      });
-      toast(`"${name.trim()}" eklendi`, "success");
-      setName("");
-      setAliases("");
-      setOpen(false);
-      onCreated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Bilinmeyen hata");
-    } finally {
-      setSubmitting(false);
+  const stats = useMemo(() => {
+    const m = new Map<string, { n: number; best: number }>();
+    for (const c of claims ?? []) {
+      if (!c.about_entity_id || c.valid_to) continue;
+      const s = m.get(c.about_entity_id) ?? { n: 0, best: 0 };
+      m.set(c.about_entity_id, { n: s.n + 1, best: Math.max(s.best, c.confidence) });
     }
-  }
+    return m;
+  }, [claims]);
+  const types = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of entities ?? []) m.set(entityTypeLabel(e.entity_type), (m.get(entityTypeLabel(e.entity_type)) ?? 0) + 1);
+    return [...m].sort((a, b) => b[1] - a[1]);
+  }, [entities]);
+  const rows = useMemo(
+    () =>
+      (entities ?? [])
+        .filter((e) => (type === ALL || entityTypeLabel(e.entity_type) === type) && matches(query, e.name, ...e.aliases))
+        .sort((a, b) => (stats.get(b.id)?.n ?? 0) - (stats.get(a.id)?.n ?? 0) || a.name.localeCompare(b.name, "tr")),
+    [entities, type, query, stats]
+  );
+  const most = Math.max(1, ...[...stats.values()].map((s) => s.n));
+  const typeItems = { [ALL]: "Bütün türler", ...Object.fromEntries(types.map(([t, n]) => [t, `${t} (${n})`])) };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <Button size="sm">
-            <Plus aria-hidden className="h-4 w-4" />
-            Yeni Varlık
-          </Button>
+    <Page>
+      <PageHeader
+        title={!entities ? "Varlıklar" : entities.length ? `${fmtInt(entities.length)} varlık` : "Henüz varlık yok"}
+        lead={claims && entities?.length ? `${fmtInt(entities.length - stats.size)} tanesi hakkında henüz bir iddia yok; adı yalnızca başka iddialarda geçiyor.` : undefined}
+        actions={
+          <FormDialog trigger={<Button>Yeni varlık</Button>} title="Yeni varlık" description="Kişi, kurum, ürün ya da konum. Eklediğin andan sonra metinlerde adı aranır.">
+            <NewEntity types={entities?.map((e) => e.entity_type) ?? []} />
+          </FormDialog>
         }
       />
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Yeni varlık ekle</DialogTitle>
-          <DialogDescription>Grafa yeni bir kişi, kurum, ürün ya da konum ekler. Tür serbest metindir; listedekiler öneridir, kural değil.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="entity-name">İsim</Label>
-            <Input id="entity-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="ör. Ahmet Yılmaz" />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="entity-type">Tür</Label>
-            <TypeCombo
-              id="entity-type"
-              value={entityType}
-              onChange={setEntityType}
-              suggestions={[...ENTITY_TYPE_SUGGESTIONS, ...entityTypeSuggestions(existingTypes)]}
-              placeholder="ör. Kurum, Yapay zekâ modeli"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="entity-aliases">Diğer adlar (isteğe bağlı, virgülle ayır)</Label>
-            <Input
-              id="entity-aliases"
-              value={aliases}
-              onChange={(e) => setAliases(e.target.value)}
-              placeholder="ör. INFINITE NIGHTMARE, MSNightmare"
-            />
-            <p className="text-xs text-text-tertiary">
-              Aynı kaydın bilinen diğer isimleri — olası eşleşme tespitine girdi olur.
-            </p>
-          </div>
-          {error && <p className="text-sm text-priority-critical-text">{error}</p>}
-        </div>
-        <DialogFooter>
-          <Button onClick={submit} disabled={submitting || !name.trim()}>
-            {submitting ? "Ekleniyor…" : "Ekle"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <div className="flex flex-wrap gap-2">
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ad ya da diğer ad ara" aria-label="Varlık ara" className="w-full sm:w-80" />
+        <Select value={type} items={typeItems} onValueChange={(v) => v && setType(v)}>
+          <SelectTrigger aria-label="Tür süzgeci" className="w-full sm:w-56">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(typeItems).map(([v, label]) => (
+              <SelectItem key={v} value={v}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {loading && !entities && <SkeletonRows count={8} />}
+      {error && <ErrorState error={error} onRetry={reload} />}
+      {entities && rows.length === 0 && (
+        <EmptyState
+          title={entities.length ? "Eşleşen varlık yok" : "Henüz varlık yok"}
+          description={entities.length ? "Aramayı ya da tür süzgecini gevşet." : "Elle ekleyebilir ya da iddia metinlerinden çıkarılan adayları gözden geçirebilirsin."}
+          action={
+            entities.length ? undefined : (
+              <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/entities/candidates" />}>
+                Varlık adayları
+              </Button>
+            )
+          }
+        />
+      )}
+      {rows.length > 0 && (
+        <Table caption="Varlıklar">
+          <thead>
+            <tr>
+              <Th>Varlık</Th>
+              <Th>Tür</Th>
+              <Th num>İddia</Th>
+              <Th num>En yüksek güven</Th>
+              <Th num>Eklenme</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((e) => {
+              const s = stats.get(e.id);
+              return (
+                <tr key={e.id}>
+                  <Td className="min-w-52">
+                    <Link href={`/entities/${e.id}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                      {e.name}
+                    </Link>
+                    {e.aliases.length > 0 && <span className="block text-[0.8125rem] text-text-tertiary">{e.aliases.join(", ")}</span>}
+                  </Td>
+                  <Td className="whitespace-nowrap text-text-secondary">{entityTypeLabel(e.entity_type)}</Td>
+                  <Td num>
+                    {claims ? fmtInt(s?.n ?? 0) : "–"}
+                    <CellBar value={s?.n ?? 0} max={most} />
+                  </Td>
+                  <Td num>{s ? fmtScore(s.best) : <span className="text-text-tertiary">–</span>}</Td>
+                  <Td num className="text-text-tertiary">
+                    {fmtDate(e.created_at)}
+                  </Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
+      )}
+    </Page>
+  );
+}
+
+function NewEntity({ types }: { types: string[] }) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [type, setType] = useState("");
+  const [aliases, setAliases] = useState("");
+  return (
+    <DialogForm
+      submitLabel="Varlığı ekle"
+      busyLabel="Ekleniyor…"
+      ready={!!name.trim() && !!type.trim()}
+      onSubmit={async () => {
+        const created = await api.entities.create({ entity_type: entityTypeValue(type), name: name.trim(), aliases: aliases.split(",").map((a) => a.trim()).filter(Boolean) });
+        router.push(`/entities/${created.id}`);
+      }}
+    >
+      <Field id="varlik-ad" label="Ad">
+        <Input id="varlik-ad" value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field id="varlik-tur" label="Tür" hint="Listede yoksa kendin yazabilirsin.">
+        <TypeCombo id="varlik-tur" value={type} onChange={setType} suggestions={[...TYPES, ...entityTypeSuggestions(types)]} placeholder="Örnek: Kurum" />
+      </Field>
+      <Field id="varlik-diger" label="Diğer adlar" optional hint="Virgülle ayır. Metinlerde bunlar da aranır.">
+        <Input id="varlik-diger" value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="Örnek: Fancy Bear, Sofacy" />
+      </Field>
+    </DialogForm>
   );
 }

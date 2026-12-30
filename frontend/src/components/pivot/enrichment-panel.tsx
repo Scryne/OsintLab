@@ -1,39 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Eye, FileJson, Loader2, Play, RotateCw, ShieldCheck, ShieldX, Zap } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { api } from "@/lib/api";
+import { errText, fmtDateTime, fmtInt, fmtRelative } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
-import type { EnrichmentModule, EnrichmentRun } from "@/lib/types-pivot";
-import { Button } from "@/components/ui/button";
-import { ConfirmButton } from "@/components/ui/confirm-button";
-import { EmptyState, ErrorState } from "@/components/ui/state";
-import { SkeletonRows } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
+import { relationLabel, type EnrichmentModule, type EnrichmentRun, type SelectorKind } from "@/lib/types-pivot";
 import { OpsecBadge } from "@/components/pivot/opsec-badge";
 import { RunSummary } from "@/components/pivot/run-summary";
 import { SelectorChip } from "@/components/pivot/selector-chip";
+import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state";
+import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
-function ago(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const ms = Date.now() - new Date(iso).getTime();
-  const m = Math.round(ms / 60000);
-  if (m < 1) return "az önce";
-  if (m < 60) return `${m} dk önce`;
-  const h = Math.round(m / 60);
-  if (h < 48) return `${h} sa önce`;
-  return `${Math.round(h / 24)} gün önce`;
-}
+type Start = (m: EnrichmentModule, opts?: { force?: boolean; confirm_active?: boolean }) => void;
 
-/** Faz 30 — bir hedefin (seçici ya da `entity:<id>`) zenginleştirme paneli.
- *
- * Koşu arka planda başlatılır ve RUNNING bir koşu varken panel 2 sn'de bir yoklar: Wayback ve
- * crt.sh gibi kaynaklar ölçümde dakikaları buldu, arayüz bunu donarak beklememeli.
- *
- * OPSEC görünür: her modülün pasif/aktif/yerel sınıfı rozette, aktif modül iki adımlı onay ister,
- * "hepsini çalıştır" yalnızca pasif ve yerel modülleri kapsar. Önbellekteki bir sonuç tekrar
- * sorulmaz — "Yeniden sor" açık bir karar. */
+/** Bir seçicinin ya da `entity:<id>` hedefinin dış kaynaklara sorulması. Koşular arka planda yürür,
+ * biri sürerken panel iki saniyede bir yoklar. Hedefe dokunan modül onay ister ve toplu koşuya girmez;
+ * saklı cevap kendiliğinden yenilenmez. */
 export function EnrichmentPanel({
   targetId,
   onPivotsChanged,
@@ -45,12 +33,13 @@ export function EnrichmentPanel({
 }) {
   const toast = useToast();
   const [polling, setPolling] = useState(false);
+  const [starting, setStarting] = useState(false);
   const { data, error, loading, reload } = useApi(
     async () => {
       const mods = await api.enrichment.forTarget(targetId);
       const running = mods.some((m) => m.last_run?.status === "RUNNING");
       setPolling((was) => {
-        // Bir koşu bittiğinde pivotlar değişmiş olabilir — üst sayfa tazelensin.
+        // Koşu bitince bağlantılar değişmiş olabilir, üst sayfa tazelensin.
         if (was && !running) onPivotsChanged?.();
         return running;
       });
@@ -60,160 +49,134 @@ export function EnrichmentPanel({
     { pollMs: polling ? 2000 : undefined }
   );
 
-  async function start(mod: EnrichmentModule, opts?: { force?: boolean; confirm_active?: boolean }) {
+  const start: Start = async (mod, opts) => {
     try {
       const run = await api.enrichment.run(mod.name, targetId, opts);
-      if (run.cached) toast(`${mod.label}: önbellekteki sonuç gösteriliyor (${ago(run.finished_at)})`, "default");
+      if (run.cached) toast(`${mod.label}: saklanan cevap gösteriliyor (${fmtRelative(run.finished_at)}).`);
       setPolling(true);
       reload();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Başlatılamadı", "error");
+      toast(errText(err, `${mod.label} başlatılamadı.`), "error");
     }
-  }
+  };
 
-  async function runAllPassive() {
-    const mods = (data ?? []).filter((m) => m.enabled && m.opsec !== "ACTIVE" && m.last_run?.status !== "RUNNING");
-    for (const m of mods) {
+  const batch = (data ?? []).filter((m) => m.enabled && m.opsec !== "ACTIVE" && m.last_run?.status !== "RUNNING");
+
+  async function runAll() {
+    setStarting(true);
+    const failed: string[] = [];
+    for (const m of batch) {
       try {
         await api.enrichment.run(m.name, targetId);
       } catch {
-        // Tek tek hata gösterilmez; her modülün kartı kendi sonucunu söyler.
+        failed.push(m.label);
       }
     }
-    toast(`${mods.length} pasif/yerel modül başlatıldı`, "default");
+    setStarting(false);
+    const ok = batch.length - failed.length;
+    toast(failed.length ? `${fmtInt(ok)} modül başladı. Başlatılamayan: ${failed.join(", ")}.` : `${fmtInt(ok)} modül başladı.`, failed.length ? "error" : "success");
     setPolling(true);
     reload();
   }
 
-  if (loading) return <SkeletonRows count={4} />;
-  if (error) return <ErrorState error={error} onRetry={reload} />;
-  if (!data?.length) return <EmptyState title="Bu tür için modül yok" description="Bu seçici türünü zenginleştiren bir kaynak henüz eklenmedi; dış araç bağlantılarını kullan." />;
-
+  if (loading && !data) return <SkeletonRows count={4} />;
+  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
+  if (!data?.length) return <EmptyState title="Bu tür için modül yok" description="Dış araç bağlantılarıyla elle bakabilirsin." />;
   const done = data.filter((m) => m.last_run?.status === "DONE").length;
-  const passiveCount = data.filter((m) => m.enabled && m.opsec !== "ACTIVE").length;
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-text-secondary" aria-live="polite">
-          <span className="tabular-nums text-foreground">{done}</span>/{data.length} modül sonuç verdi.
-          {polling && (
-            <span className="ml-2 inline-flex items-center gap-1 text-text-tertiary">
-              <Loader2 aria-hidden className="h-3 w-3 animate-spin" /> çalışıyor
-            </span>
-          )}
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+        <p className="text-text-secondary" aria-live="polite">
+          {fmtInt(data.length)} modülden {fmtInt(done)} tanesi cevap verdi{polling ? ", bir koşu sürüyor" : ""}.
         </p>
-        <Button size="sm" variant="secondary" onClick={runAllPassive} disabled={passiveCount === 0}>
-          <Zap aria-hidden className="h-3.5 w-3.5" />
-          Pasif modüllerin hepsini çalıştır
-        </Button>
+        {batch.length > 0 && (
+          <Button size="sm" variant="outline" onClick={runAll} disabled={starting}>
+            {starting ? "Başlatılıyor…" : "Hedefe dokunmayanların hepsini çalıştır"}
+          </Button>
+        )}
       </div>
-      <ul className="flex flex-col gap-2">
+      <ul className="divide-y divide-line border-y border-line">
         {data.map((mod) => (
-          <ModuleCard key={mod.name} mod={mod} onStart={start} onPivotsChanged={onPivotsChanged} onSuggest={onSuggest} />
+          <ModuleRow key={mod.name} mod={mod} onStart={start} onPivotsChanged={onPivotsChanged} onSuggest={onSuggest} />
         ))}
       </ul>
     </div>
   );
 }
 
-function ModuleCard({
-  mod,
-  onStart,
-  onPivotsChanged,
-  onSuggest,
-}: {
-  mod: EnrichmentModule;
-  onStart: (m: EnrichmentModule, opts?: { force?: boolean; confirm_active?: boolean }) => void;
-  onPivotsChanged?: () => void;
-  onSuggest?: (kind: string, value: string) => void;
-}) {
+function ModuleRow({ mod, onStart, onPivotsChanged, onSuggest }: { mod: EnrichmentModule; onStart: Start; onPivotsChanged?: () => void; onSuggest?: (kind: string, value: string) => void }) {
   const run = mod.last_run ?? null;
-  const [open, setOpen] = useState(run?.status === "DONE");
   const running = run?.status === "RUNNING";
-  const active = mod.opsec === "ACTIVE";
+  const finished = !!run && !running;
+  const [open, setOpen] = useState(run?.status === "DONE");
 
   return (
-    <li className={cn("rounded-lg border border-border bg-surface", !mod.enabled && "opacity-60")}>
-      <div className="flex flex-wrap items-start gap-3 p-3">
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          disabled={!run}
-          aria-expanded={open}
-          className="flex min-w-0 flex-1 items-start gap-2 text-left disabled:cursor-default"
-        >
-          {run ? (
-            open ? <ChevronDown aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-text-tertiary" /> : <ChevronRight aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-text-tertiary" />
-          ) : (
-            <span className="w-4 shrink-0" />
-          )}
-          <span className="min-w-0">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium text-foreground">{mod.label}</span>
-              <OpsecBadge opsec={mod.opsec} title={mod.opsec_note} />
-              <span className="text-xs text-text-tertiary">{mod.provider}</span>
-            </span>
-            <span className="mt-0.5 block text-xs text-pretty text-text-secondary">{mod.description}</span>
-            {run && (
-              <span className="mt-1 flex items-center gap-1.5 text-[11px] text-text-tertiary">
-                {run.status === "DONE" && <ShieldCheck aria-hidden className="h-3 w-3 text-confidence-supported-text" />}
-                {run.status === "FAILED" && <ShieldX aria-hidden className="h-3 w-3 text-priority-critical-text" />}
-                {running ? "çalışıyor…" : run.status === "FAILED" ? `başarısız · ${ago(run.finished_at)}` : `${ago(run.finished_at)}`}
-                {run.pivots && run.pivots.length > 0 && ` · ${run.pivots.length} bağlantı`}
-              </span>
+    <li className="py-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <div className="min-w-0 flex-1 basis-64">
+          <div className="flex flex-wrap items-center gap-x-3">
+            {finished ? (
+              <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="-ml-1 inline-flex min-h-6 items-center gap-1 text-left font-medium">
+                <ChevronRight aria-hidden className={cn("size-3.5 text-text-tertiary transition-transform", open && "rotate-90")} />
+                {mod.label}
+              </button>
+            ) : (
+              <span className="font-medium">{mod.label}</span>
             )}
-          </span>
-        </button>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {!mod.enabled ? (
-            <span className="text-xs text-text-tertiary">Kapalı — Zenginleştirme ayarları</span>
-          ) : running ? (
-            <Button size="sm" variant="outline" disabled>
-              <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
-              Çalışıyor
-            </Button>
-          ) : active ? (
-            <ConfirmButton
-              onConfirm={() => onStart(mod, { confirm_active: true, force: !!run })}
-              confirmLabel="Hedefin sunucusuna istek atılacak."
-              confirmAction="İsteği gönder"
-            >
-              <Play aria-hidden className="h-3.5 w-3.5" />
-              {run ? "Yeniden" : "Çalıştır"}
-            </ConfirmButton>
-          ) : run ? (
-            <Button size="sm" variant="ghost" onClick={() => onStart(mod, { force: true })} title="Önbelleği yok sayıp kaynağa yeniden sor">
-              <RotateCw aria-hidden className="h-3.5 w-3.5" />
-              Yeniden sor
-            </Button>
-          ) : (
-            <Button size="sm" variant="outline" onClick={() => onStart(mod)}>
-              <Play aria-hidden className="h-3.5 w-3.5" />
-              Çalıştır
-            </Button>
-          )}
+            <OpsecBadge opsec={mod.opsec} title={mod.opsec_note} />
+          </div>
+          <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-pretty text-text-secondary">{mod.description}</p>
+          <p className="mt-0.5 text-[0.8125rem] text-text-tertiary">
+            {mod.provider}
+            {finished && (
+              <>
+                {", "}
+                <span className={run.status === "FAILED" ? "text-priority-critical-text" : undefined}>
+                  {run.status === "FAILED" ? "cevap alınamadı" : "cevap verdi"}, {fmtRelative(run.finished_at)}
+                </span>
+                {!!run.pivots?.length && `, ${fmtInt(run.pivots.length)} bağlantı`}
+              </>
+            )}
+          </p>
         </div>
+        {!mod.enabled ? (
+          <Link href="/enrichment" className="link text-[0.8125rem] text-text-secondary">
+            Kapalı, ayarlardan aç
+          </Link>
+        ) : running ? (
+          <span role="status" className="text-[0.8125rem] text-text-secondary">
+            Çalışıyor…
+          </span>
+        ) : mod.opsec === "ACTIVE" ? (
+          <ConfirmButton confirmLabel="Hedefin sunucusuna istek gidecek." confirmAction="İsteği gönder" onConfirm={() => onStart(mod, { confirm_active: true, force: !!run })}>
+            {run ? "Yeniden sor" : "Çalıştır"}
+          </ConfirmButton>
+        ) : (
+          <Button size="sm" variant={run ? "ghost" : "outline"} onClick={() => onStart(mod, run ? { force: true } : undefined)}>
+            {run ? "Yeniden sor" : "Çalıştır"}
+          </Button>
+        )}
       </div>
-      {open && run && run.status !== "RUNNING" && (
-        <div className="flex flex-col gap-3 border-t border-border p-3">
+      {open && finished && (
+        <div className="mt-3 flex flex-col gap-4 border-l border-line pl-4">
           <RunSummary run={run} onSuggest={onSuggest} />
-          {run.pivots && run.pivots.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <h4 className="text-[11px] font-medium uppercase tracking-wide text-text-tertiary">Bu koşunun açtığı bağlantılar</h4>
-              <div className="flex flex-wrap gap-1.5">
-                {run.pivots.slice(0, 40).map((p) => {
-                  const otherId = p.to_id === run.target_id ? p.from_id : p.to_id;
-                  const otherValue = p.to_id === run.target_id ? p.from_value : p.to_value;
-                  const otherKind = otherId.split(":")[0] as typeof p.to_kind;
-                  return (
-                    <span key={`${p.from_id}-${p.to_id}-${p.relation}`} className="inline-flex items-center gap-1">
-                      <span className="text-[10px] text-text-tertiary">{p.relation}</span>
-                      <SelectorChip id={otherId} kind={otherKind} value={otherValue} />
-                    </span>
-                  );
-                })}
-              </div>
+          {!!run.pivots?.length && (
+            <div>
+              <h4 className="field-label mb-1.5">Bu cevaptan çıkan bağlantılar</h4>
+              <dl className="flex flex-col gap-3">
+                {groupPivots(run).map(([label, items]) => (
+                  <div key={label}>
+                    <dt className="mb-1 text-[0.8125rem] text-text-tertiary">{label}</dt>
+                    <dd className="flex flex-wrap gap-1.5">
+                      {items.map((p) => (
+                        <SelectorChip key={p.id} id={p.id} kind={p.id.split(":")[0] as SelectorKind} value={p.value} />
+                      ))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {run.pivots.length > 40 && <p className="mt-1.5 text-[0.8125rem] text-text-tertiary">İlk 40 tanesi gösteriliyor, toplam {fmtInt(run.pivots.length)}.</p>}
             </div>
           )}
           <RunFooter run={run} onConverted={onPivotsChanged} />
@@ -223,17 +186,29 @@ function ModuleCard({
   );
 }
 
-function RunFooter({ run, onConverted }: { run: EnrichmentRun; onConverted?: () => void }) {
+/** Yanıttan çıkan bağlantılar ilişkiye göre: ad bir kez yazılır, değerler altında durur. */
+function groupPivots(run: EnrichmentRun) {
+  const groups = new Map<string, { id: string; value: string }[]>();
+  for (const p of (run.pivots ?? []).slice(0, 40)) {
+    const inbound = p.to_id === run.target_id;
+    const label = relationLabel(p.relation, inbound ? "in" : "out");
+    groups.set(label, [...(groups.get(label) ?? []), inbound ? { id: p.from_id, value: p.from_value } : { id: p.to_id, value: p.to_value }]);
+  }
+  return [...groups];
+}
+
+export function RunFooter({ run, onConverted }: { run: EnrichmentRun; onConverted?: () => void }) {
   const toast = useToast();
   const [raw, setRaw] = useState<{ integrity_ok: boolean; record: Record<string, unknown> } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [converted, setConverted] = useState(false);
 
-  async function showRaw() {
+  async function toggleRaw() {
     if (raw) return setRaw(null);
     try {
       setRaw(await api.enrichment.raw(run.id));
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Ham kayıt okunamadı", "error");
+      toast(errText(err, "Ham kayıt okunamadı."), "error");
     }
   }
 
@@ -241,10 +216,11 @@ function RunFooter({ run, onConverted }: { run: EnrichmentRun; onConverted?: () 
     setBusy(true);
     try {
       await api.enrichment.toObservation(run.id);
-      toast("Gözlem oluşturuldu — Terfi Kuyruğu'nda değerlendirilebilir", "success");
+      setConverted(true);
+      toast("Cevap gözlem oldu, terfi kuyruğunda bekliyor.", "success");
       onConverted?.();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Gözleme çevrilemedi", "error");
+      toast(errText(err, "Gözleme çevrilemedi."), "error");
     } finally {
       setBusy(false);
     }
@@ -252,33 +228,31 @@ function RunFooter({ run, onConverted }: { run: EnrichmentRun; onConverted?: () 
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-tertiary">
-        <span>{new Date(run.finished_at ?? run.started_at).toLocaleString("tr-TR")}</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-text-tertiary">
+        <span>{fmtDateTime(run.finished_at ?? run.started_at)}</span>
         {run.raw_sha256 && (
-          <span className="font-mono" title="Ham yanıt dosyasının SHA-256'sı">
-            sha256 {run.raw_sha256.slice(0, 16)}…
+          <span className="font-mono text-xs" title={`Ham yanıt dosyasının SHA-256 özeti: ${run.raw_sha256}`}>
+            sha256 {run.raw_sha256.slice(0, 16)}
           </span>
         )}
-        <button type="button" onClick={showRaw} className="inline-flex items-center gap-1 hover:text-foreground">
-          <FileJson aria-hidden className="h-3 w-3" />
+        <Button size="xs" variant="ghost" aria-expanded={!!raw} onClick={toggleRaw}>
           {raw ? "Ham kaydı gizle" : "Ham kayıt"}
-        </button>
+        </Button>
         {run.status === "DONE" && (
-          <button type="button" onClick={toObservation} disabled={busy} className="inline-flex items-center gap-1 hover:text-foreground disabled:opacity-50">
-            <Eye aria-hidden className="h-3 w-3" />
-            Gözleme çevir
-          </button>
+          <Button size="xs" variant="ghost" onClick={toObservation} disabled={busy || converted}>
+            {converted ? "Gözleme çevrildi" : "Gözleme çevir"}
+          </Button>
         )}
       </div>
       {raw && (
-        <div className="flex flex-col gap-1">
-          <p className={cn("text-xs", raw.integrity_ok ? "text-confidence-supported-text" : "text-priority-critical-text")}>
-            {raw.integrity_ok ? "Bütünlük doğrulandı: dosya koşudan beri değişmemiş." : "Bütünlük BOZUK: dosya koşudan sonra değişmiş."}
+        <>
+          <p className={cn("text-[0.8125rem]", raw.integrity_ok ? "text-text-secondary" : "text-priority-critical-text")}>
+            {raw.integrity_ok ? "Dosya koşudan beri değişmemiş." : "Dosya koşudan sonra değişmiş, bu kayda güvenme."}
           </p>
-          <pre className="max-h-80 overflow-auto rounded-md border border-border bg-black/40 p-2 font-mono text-[11px] leading-relaxed text-text-secondary">
+          <pre tabIndex={0} aria-label="Ham kayıt" className="untrusted max-h-80 overflow-auto rounded-md border border-line p-3 font-mono text-xs leading-relaxed text-text-secondary">
             {JSON.stringify(raw.record, null, 2)}
           </pre>
-        </div>
+        </>
       )}
     </div>
   );

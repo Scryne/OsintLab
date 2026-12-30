@@ -1,39 +1,21 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Maximize2, Minus, Plus, RotateCcw } from "lucide-react";
+import { Minus, Plus, RotateCcw } from "lucide-react";
 import type { EntityGraphData, GraphEdge, GraphNode } from "@/lib/types";
 import { CONFIDENCE_COLOR_VAR } from "@/components/provenance/confidence";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { entityTypeLabel } from "@/lib/labels";
 
 /**
- * Faz 22 — graf görünümü. Bağımlılık EKLENMEDİ, yerleşim burada hesaplanıyor.
+ * Graf görünümü. Bağımlılık yok: yerleşim burada, Fruchterman-Reingold ile hesaplanır.
  *
- * Gerekçe: bu proje tek kullanıcılı ve local-first; bir çizim kütüphanesi (d3-force,
- * cytoscape) paketin boyutunu ve bakım yüzeyini, çözdüğü problemden fazla büyütürdü.
- * Kuvvet simülasyonu basit bir Fruchterman-Reingold: itme (her düğüm çifti) + çekme
- * (kenarlar) + merkeze doğru hafif bir yerçekimi.
+ * Yerleşim deterministiktir: başlangıç konumu düğüm kimliğinden türer, aynı graf her açılışta aynı
+ * yerde durur. Tuval düğüm sayısıyla büyür, simülasyondan sonra çizilen yarıçaplara göre çakışma
+ * çözülür, kalan örtüşmeyi kullanıcı sürükleyerek ayırır.
  *
- * **Yerleşim DETERMİNİSTİK.** Başlangıç konumları rastgele değil, düğüm id'sinin hash'inden
- * türetiliyor. Sebep pratik: aynı graf her açılışta farklı yerleşseydi, kullanıcı "dün burada
- * duruyordu" diye hatırladığı düğümü bulamazdı — ve iki ekran görüntüsü karşılaştırılamazdı.
- *
- * **2026-09-09 — üç düzeltme (gerçek kullanımda bulundu).** Graf 5 düğümden 78'e çıkınca
- * çizim okunmaz hale geldi: düğümler üst üste biniyordu ve yapılabilecek hiçbir şey yoktu.
- *   1. **Tuval düğüm sayısıyla büyüyor.** Sabit 900×620, 64 düğüm için tasarlanmıştı; 78
- *      düğüm ve 80 ilişki kenarı aynı alana sıkışınca çekme kuvveti kümeyi bir noktaya
- *      topluyordu. Alan artık düğüm başına sabit bir paya göre hesaplanıyor.
- *   2. **Çakışma çözme pası.** Kuvvet simülasyonu düğümleri "yaklaşık" ayırır ama iki
- *      düğümün ÇİZİLDİĞİ yarıçapı bilmez. Simülasyondan sonra gelen birkaç geçiş, birbirine
- *      yarıçapları toplamından yakın duran çiftleri iterek üst üste binmeyi bitiriyor.
- *   3. **Sürükleme + pan + zoom.** Otomatik yerleşim ne kadar iyi olursa olsun bazı çiftler
- *      örtüşür; kullanıcı elle ayırabilmeli. Sürüklenen düğüm o oturum boyunca sabitlenir
- *      (pin) — determinizm bozulmaz, çünkü başlangıç yerleşimi hâlâ hash'ten türüyor.
- *
- * Erişilebilirlik: SVG dekoratif değil, veri taşıyor. Her düğümün `<title>`ı var, tamamı
- * klavyeyle gezilebiliyor (`tabIndex`) ve graf'ın altında aynı veriyi taşıyan bir metin
- * listesi duruyor — görsel yerleşim tek erişim yolu olmamalı.
+ * Erişilebilirlik: düğümler odaklanabilir düğmelerdir; aynı veri sayfada liste olarak da durur.
  */
 
 // Düğüm başına ayrılan alan. 64 düğümlük eski sabit tuval (900×620 = 558.000 px²) düğüm
@@ -96,7 +78,8 @@ function layout(nodes: GraphNode[], edges: GraphEdge[]): Positioned[] {
     .map((e) => ({ s: index.get(e.source), t: index.get(e.target) }))
     .filter((l): l is { s: number; t: number } => l.s !== undefined && l.t !== undefined);
 
-  const k = Math.sqrt((W * H) / points.length);
+  // İtme alanın tamamını doldurursa yıldız biçimli bir grafın uçları kenara yığılır; pay bırakılır.
+  const k = 0.62 * Math.sqrt((W * H) / points.length);
   let temperature = W / 8;
 
   for (let step = 0; step < ITERATIONS; step++) {
@@ -137,8 +120,8 @@ function layout(nodes: GraphNode[], edges: GraphEdge[]): Positioned[] {
 
     for (let i = 0; i < points.length; i++) {
       // Hafif merkez çekimi: bağlantısız düğümler kenara savrulup görünmez olmasın.
-      dx[i] += (W / 2 - points[i].x) * 0.012;
-      dy[i] += (H / 2 - points[i].y) * 0.012;
+      dx[i] += (W / 2 - points[i].x) * 0.03;
+      dy[i] += (H / 2 - points[i].y) * 0.05;
 
       const disp = Math.max(0.01, Math.hypot(dx[i], dy[i]));
       const limit = Math.min(disp, temperature);
@@ -185,13 +168,45 @@ function layout(nodes: GraphNode[], edges: GraphEdge[]): Positioned[] {
   return points;
 }
 
+type LabelSpot = { x: number; y: number; anchor: "start" | "end" | "middle" };
+const LABEL_MAX = 26;
+const labelText = (n: GraphNode) => (n.label.length > LABEL_MAX ? `${n.label.slice(0, LABEL_MAX).trimEnd()}…` : n.label);
+
+/** Etiketleri çakışmadan yerleştirir: çok bağlı düğüm önce seçer, dört yönden boş olanı alır. Hiç yer
+ * bulamayan etiket yazılmaz, düğümün üzerine gelince görünür. */
+function placeLabels(nodes: Positioned[], W: number, H: number): Map<string, LabelSpot> {
+  type Box = [number, number, number, number];
+  const boxes: Box[] = nodes.map((n) => {
+    const r = nodeRadius(n);
+    return [n.x - r, n.y - r, n.x + r, n.y + r];
+  });
+  const hits = (a: Box, skip: number) => boxes.some((b, i) => i !== skip && a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
+  const spots = new Map<string, LabelSpot>();
+  const order = nodes.map((n, i) => ({ n, i })).filter(({ n }) => n.degree > 0).sort((a, b) => b.n.degree - a.n.degree || a.n.id.localeCompare(b.n.id));
+  for (const { n, i } of order) {
+    const r = nodeRadius(n);
+    const w = labelText(n).length * 6.6;
+    const options: [LabelSpot, Box][] = [
+      [{ x: n.x + r + 4, y: n.y + 4, anchor: "start" }, [n.x + r + 3, n.y - 8, n.x + r + 5 + w, n.y + 8]],
+      [{ x: n.x - r - 4, y: n.y + 4, anchor: "end" }, [n.x - r - 5 - w, n.y - 8, n.x - r - 3, n.y + 8]],
+      [{ x: n.x, y: n.y + r + 14, anchor: "middle" }, [n.x - w / 2, n.y + r + 2, n.x + w / 2, n.y + r + 18]],
+      [{ x: n.x, y: n.y - r - 5, anchor: "middle" }, [n.x - w / 2, n.y - r - 18, n.x + w / 2, n.y - r - 2]],
+    ];
+    const free = options.find(([, b]) => b[0] > 2 && b[2] < W - 2 && b[1] > 2 && b[3] < H - 2 && !hits(b, i));
+    if (!free) continue;
+    spots.set(n.id, free[0]);
+    boxes.push(free[1]);
+  }
+  return spots;
+}
+
 const EDGE_STYLE: Record<GraphEdge["kind"], { stroke: string; dash?: string }> = {
   // İlişki türü kullanıcının kurduğu bağ — en belirgin çizgi.
-  relation: { stroke: "rgba(255,255,255,0.45)" },
+  relation: { stroke: "var(--text-secondary)" },
   // Olaya karışma otomatik türetilebilen bir bağ; daha soluk.
-  involved_in: { stroke: "rgba(255,255,255,0.18)" },
+  involved_in: { stroke: "var(--line-strong)" },
   // Aynılık bir ilişki DEĞİL; kesik çizgi bunu görsel olarak da ayırıyor.
-  same_as: { stroke: "rgba(255,255,255,0.3)", dash: "4 4" },
+  same_as: { stroke: "var(--text-tertiary)", dash: "4 4" },
 };
 
 // Bir işaretçi hareketinin "sürükleme" sayılması için gereken en az mesafe (ekran pikseli).
@@ -231,6 +246,7 @@ export function ForceGraph({
     () => computed.map((p) => (pinned[p.id] ? { ...p, ...pinned[p.id] } : p)),
     [computed, pinned]
   );
+  const labels = useMemo(() => placeLabels(positions, W, H), [positions, W, H]);
   const byId = useMemo(() => new Map(positions.map((p) => [p.id, p])), [positions]);
 
   const [zoom, setZoom] = useState(1);
@@ -317,8 +333,12 @@ export function ForceGraph({
     return hovered !== id && !neighbours.get(hovered)?.has(id);
   }
 
+  /** Görünen alanın ortası yerinde kalır; aksi halde çizim sol üst köşeye doğru kayar. */
   function zoomBy(factor: number) {
-    setZoom((z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z * factor)));
+    const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom * factor));
+    const k = next / zoom;
+    setZoom(next);
+    setPan({ x: W / 2 - (W / 2 - pan.x) * k, y: H / 2 - (H / 2 - pan.y) * k });
   }
 
   function resetView() {
@@ -334,11 +354,11 @@ export function ForceGraph({
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full touch-none rounded-xl border border-border bg-surface"
+        className="w-full touch-none border border-line bg-well"
         // `img` değil `group`: img rolü alt öğeleri sunumsal yapar ve odaklanabilir düğüm
         // düğmeleri ekran okuyucuya hiç ulaşmıyordu.
         role="group"
-        aria-label={`Bilgi grafı: ${data.nodes.length} düğüm, ${data.edges.length} kenar`}
+        aria-label={`Graf: ${data.nodes.length} kayıt, ${data.edges.length} bağ`}
         onPointerDown={startPan}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -370,7 +390,7 @@ export function ForceGraph({
                       x={(s.x + t.x) / 2}
                       y={(s.y + t.y) / 2 - 4}
                       textAnchor="middle"
-                      className="fill-text-secondary text-[10px]"
+                      className="fill-text-secondary text-xs"
                     >
                       {edge.label}
                     </text>
@@ -382,19 +402,21 @@ export function ForceGraph({
           <g>
             {positions.map((node) => {
               const radius = nodeRadius(node);
+              const spot = labels.get(node.id);
+              const at: LabelSpot = spot ?? (node.x > W * 0.7 ? { x: node.x - radius - 4, y: node.y + 4, anchor: "end" } : { x: node.x + radius + 4, y: node.y + 4, anchor: "start" });
               const color =
                 node.kind === "event"
                   ? CONFIDENCE_COLOR_VAR[node.knowledge_state ?? "OBSERVED"]
                   : node.degree > 0
-                    ? "var(--brand-accent)"
-                    : "rgba(255,255,255,0.35)";
+                    ? "var(--text-secondary)"
+                    : "var(--line-strong)";
               return (
                 <g
                   key={node.id}
                   opacity={dimmed(node.id) ? 0.2 : 1}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${node.label} — ${node.kind === "event" ? "olay" : entityTypeLabel(node.entity_type)}, ${node.degree} bağ`}
+                  aria-label={`${node.label}, ${node.kind === "event" ? "olay" : entityTypeLabel(node.entity_type)}, ${node.degree} bağ`}
                   onMouseEnter={() => setHovered(node.id)}
                   onMouseLeave={() => setHovered(null)}
                   onFocus={() => setHovered(node.id)}
@@ -427,8 +449,8 @@ export function ForceGraph({
                       height={radius * 2}
                       rx={2}
                       fill={color}
-                      fillOpacity={0.85}
-                      stroke={pinned[node.id] ? "var(--brand-accent)" : "rgba(0,0,0,0.4)"}
+                      stroke={pinned[node.id] ? "var(--foreground)" : "var(--background)"}
+                      strokeWidth={pinned[node.id] ? 2 : 1}
                     />
                   ) : (
                     <circle
@@ -436,25 +458,22 @@ export function ForceGraph({
                       cy={node.y}
                       r={radius}
                       fill={color}
-                      fillOpacity={0.85}
-                      stroke={pinned[node.id] ? "var(--brand-accent)" : "rgba(0,0,0,0.4)"}
+                      stroke={pinned[node.id] ? "var(--foreground)" : "var(--background)"}
+                      strokeWidth={pinned[node.id] ? 2 : 1}
                     />
                   )}
-                  {/* Etiket yalnızca bağlantısı olan ya da üzerine gelinen düğümlerde:
-                      tüm etiketleri birden basmak çizimi okunmaz yapıyordu. */}
-                  {(node.degree > 0 || hovered === node.id) && (
-                    // Sağ kenara yakın düğümün etiketi sola yazılır: düğümler W-30'a kadar
-                    // yerleşebiliyor, sağa yazılan etiket tuvalin dışında kesiliyordu ("Ordi…").
+                  {(spot || hovered === node.id) && (
                     <text
-                      x={node.x > W * 0.7 ? node.x - radius - 4 : node.x + radius + 4}
-                      y={node.y + 3.5}
-                      textAnchor={node.x > W * 0.7 ? "end" : "start"}
-                      className={cn(
-                        "pointer-events-none text-[10px]",
-                        hovered === node.id ? "fill-foreground" : "fill-text-secondary"
-                      )}
+                      x={at.x}
+                      y={at.y}
+                      textAnchor={at.anchor}
+                      paintOrder="stroke"
+                      stroke="var(--well)"
+                      strokeWidth={4}
+                      strokeLinejoin="round"
+                      className={cn("pointer-events-none text-xs", hovered === node.id ? "fill-foreground font-medium" : "fill-text-secondary")}
                     >
-                      {node.label.length > 26 ? `${node.label.slice(0, 26)}…` : node.label}
+                      {hovered === node.id ? node.label : labelText(node)}
                     </text>
                   )}
                 </g>
@@ -464,42 +483,22 @@ export function ForceGraph({
         </g>
       </svg>
 
-      <div className="absolute right-3 top-3 flex items-center gap-1 rounded-lg border border-border bg-surface/90 p-1 backdrop-blur">
-        <button
-          type="button"
-          onClick={() => zoomBy(1 / ZOOM_STEP)}
-          aria-label="Uzaklaştır"
-          className="rounded p-1.5 text-text-secondary hover:bg-white/10 hover:text-foreground"
-        >
-          <Minus className="h-4 w-4" />
-        </button>
-        <span className="min-w-10 text-center text-[11px] tabular-nums text-text-tertiary">
-          {Math.round(zoom * 100)}%
-        </span>
-        <button
-          type="button"
-          onClick={() => zoomBy(ZOOM_STEP)}
-          aria-label="Yakınlaştır"
-          className="rounded p-1.5 text-text-secondary hover:bg-white/10 hover:text-foreground"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={resetView}
-          aria-label="Görünümü ve taşınan düğümleri sıfırla"
-          title="Görünümü ve taşınan düğümleri sıfırla"
-          className="rounded p-1.5 text-text-secondary hover:bg-white/10 hover:text-foreground"
-        >
-          {pinnedCount > 0 ? <RotateCcw className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-        </button>
+      <div className="absolute top-2 right-2 flex items-center border border-line bg-surface-raised">
+        <Button size="icon-sm" variant="ghost" onClick={() => zoomBy(1 / ZOOM_STEP)} disabled={zoom <= ZOOM_MIN} aria-label="Uzaklaştır">
+          <Minus aria-hidden />
+        </Button>
+        <span className="min-w-11 text-center font-display text-[0.8125rem] text-text-secondary tabular-nums">%{Math.round(zoom * 100)}</span>
+        <Button size="icon-sm" variant="ghost" onClick={() => zoomBy(ZOOM_STEP)} disabled={zoom >= ZOOM_MAX} aria-label="Yakınlaştır">
+          <Plus aria-hidden />
+        </Button>
+        <Button size="icon-sm" variant="ghost" onClick={resetView} aria-label="Görünümü ve taşınan kayıtları sıfırla" title="Sıfırla">
+          <RotateCcw aria-hidden />
+        </Button>
       </div>
 
-      <p className="mt-2 text-xs text-text-tertiary">
-        Düğümleri sürükleyerek ayırabilirsin; boş alanı sürüklemek grafı kaydırır.
-        Taşınan düğüm vurgulu kenarlıkla işaretlenir ve yerinde kalır
-        {pinnedCount > 0 ? ` (${pinnedCount} düğüm taşındı)` : ""}. Bir düğüme gitmek için
-        tıkla — taşıdığın düğüm için satırın altındaki listeyi kullan.
+      <p className="mt-2 text-[0.8125rem] text-text-tertiary">
+        Kaydı sürükleyip ayırabilir, boş alanı sürükleyip çizimi kaydırabilirsin. Bir kayda tıklamak sayfasını açar.
+        {pinnedCount > 0 && ` ${pinnedCount} kayıt taşındı.`}
       </p>
     </div>
   );

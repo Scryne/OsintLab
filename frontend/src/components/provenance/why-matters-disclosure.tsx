@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { api } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
+import { Disclosure } from "@/components/ui/disclosure";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/state";
 import type { WhyMattersReason } from "@/lib/types";
 import { ProvenanceBlock } from "@/components/provenance/provenance-label";
 
@@ -21,62 +24,37 @@ function contradictingClaims(reason: WhyMattersReason): { id: string; excerpt: s
   );
 }
 
-export function WhyMattersDisclosure({ claimId }: { claimId: string }) {
-  const [open, setOpen] = useState(false);
-  const [reasons, setReasons] = useState<WhyMattersReason[] | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // Panel ÖNCE açılır (bkz. ConfidenceExplainDisclosure): "Hesaplanıyor…" görünür olsun ve
-  // yavaş istekte ikinci tıklama ikinci isteği başlatmasın. Hata artık yutulmuyor.
-  async function toggle() {
-    const next = !open;
-    setOpen(next);
-    if (!next || reasons !== null || loading) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.claims.whyMatters(claimId);
-      setReasons(res.reasons);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gerekçe alınamadı");
-    } finally {
-      setLoading(false);
-    }
-  }
-
+export function WhyMatters({ claimId }: { claimId: string }) {
+  const { data, error, loading, reload } = useApi(() => api.claims.whyMatters(claimId), [claimId]);
+  if (loading && !data) return <Skeleton className="h-12 w-full" />;
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (!data?.reasons.length) return <p className="text-text-secondary">Bu iddiayı öne çıkaran bir gerekçe yok.</p>;
   return (
-    <div className="mt-2">
-      <button
-        type="button"
-        onClick={toggle}
-        aria-expanded={open}
-        className="flex items-center gap-1 text-[11px] font-medium text-text-secondary hover:text-foreground"
-      >
-        {open ? <ChevronDown aria-hidden className="h-3 w-3" /> : <ChevronRight aria-hidden className="h-3 w-3" />}
-        Neden önemli?
-      </button>
-      {open && (
-        <div className="mt-1.5">
-          {loading && <p className="text-xs text-text-tertiary">Hesaplanıyor…</p>}
-          {error && <p className="text-xs text-priority-critical-text">{error}</p>}
-          {reasons?.map((reason, i) => (
-            <ProvenanceBlock key={i} type="SYSTEM_INFERENCE" className="mb-1.5">
-              {reason.text}
-              {/* Faz 11 (F27): "neyle çelişiyor" araştırmanın asıl sorusu — çelişen
-                  claim'lerin metni burada listeleniyor. Link VERİLMEDİ: tek bir claim'in
-                  detay sayfası (`/claims/[id]`) henüz yok, link kırık olurdu (bkz. F20). */}
-              {reason.code === "CONTRADICTED" && contradictingClaims(reason).length > 0 && (
-                <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-4 text-[11px] text-text-secondary">
-                  {contradictingClaims(reason).map((c) => (
-                    <li key={c.id}>{c.excerpt}</li>
-                  ))}
-                </ul>
-              )}
-            </ProvenanceBlock>
-          ))}
-        </div>
-      )}
+    <div className="flex flex-col gap-3">
+      {data.reasons.map((reason) => (
+        <ProvenanceBlock key={`${reason.code}-${reason.text}`} type="SYSTEM_INFERENCE">
+          {reason.text}
+          {reason.code === "CONTRADICTED" && contradictingClaims(reason).length > 0 && (
+            <ul className="mt-1.5 flex flex-col gap-1 text-[0.8125rem]">
+              {contradictingClaims(reason).map((c) => (
+                <li key={c.id}>
+                  <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="link text-text-secondary">
+                    {c.excerpt}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ProvenanceBlock>
+      ))}
     </div>
+  );
+}
+
+export function WhyMattersDisclosure({ claimId }: { claimId: string }) {
+  return (
+    <Disclosure label="Neden önemli?">
+      <WhyMatters claimId={claimId} />
+    </Disclosure>
   );
 }

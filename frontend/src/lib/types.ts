@@ -220,6 +220,7 @@ export interface Observation {
   dismissed: boolean;
   dismissed_at: string | null;
   dismiss_reason: string | null;
+  restored_at?: string | null;
   /** Faz 15.2 — gözlem bir belgeden geldiyse hangi belgenin hangi sayfalarından geldiği.
    * Collector'dan gelen gözlemlerde null (onların provenance'ı `source_url`). Belge tabanlı
    * gözlemlerin URL'i YOKTUR; `source_url`'e uydurma bir değer yazmak yerine ayrı alan. */
@@ -236,6 +237,14 @@ export interface Observation {
   /** Faz 15.4 — gözlemin metni OCR'dan geldiyse işaret onunla birlikte seyahat eder:
    * promote kararı bu gözlem üzerinde veriliyor. */
   text_source: "extracted" | "ocr" | null;
+}
+
+export type ObservationStatus = "all" | "pending" | "claimed" | "dismissed";
+
+export interface ObservationPage {
+  total: number;
+  counts: Record<ObservationStatus, number>;
+  items: Observation[];
 }
 
 export interface Monitor {
@@ -487,6 +496,12 @@ export interface QueueItem extends Observation {
   suggested_entity_id: string | null;
   host: string | null;
   age_days: number;
+  /** Aynı haberin kaydı: temsilci + aynı haberi veren diğer gözlemler. */
+  story_id: string | null;
+  story_ids: string[];
+  story_hosts: string[];
+  /** Aynı adresin önceki sürümü için verilmiş karar. */
+  prior_decision: "DISMISSED" | "KEPT" | null;
 }
 
 export interface QueueHostBucket {
@@ -511,6 +526,8 @@ export interface QueueStats {
   aging_high_signal_days: number | null;
   aging_last_run_at: string | null;
   aging_last_dismissed: number;
+  stories: number;
+  shortlist: number;
 }
 
 export interface ObservationQueue {

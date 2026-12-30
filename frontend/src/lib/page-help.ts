@@ -1,287 +1,242 @@
-/**
- * Sayfa başına kullanım rehberi — sağ üstteki (?) düğmesinin içeriği.
+/** Sayfa rehberi: sağ üstteki soru işaretinin içeriği.
  *
- * **Neden var.** Nav 17 satıra çıktı ve sayfaların çoğu tek başına anlaşılır bir liste
- * değil, bir iş akışının bir adımı: "aday" ile "karar", "arşiv" ile "kanıt", "eleme" ile
- * "silme" arasındaki farkları bilmeyen biri ekranı yanlış kullanır. Bu araç tek kullanıcılı
- * ve aylarca ara verilebiliyor; üç ay sonra kendi aracına dönen biri için bu metinler
- * dokümantasyondan daha erişilebilir bir yerde durmalı.
- *
- * **Sayfa başlığındaki paragrafı TEKRAR ETMEZ.** Başlıktaki metin "bu sayfa nedir" sorusunu
- * cevaplıyor; buradaki metin "nasıl kullanılır" ve "hangi tuzak var" sorularını. İkisi aynı
- * şeyi söylerse ikisi de okunmaz olur.
- *
- * `dikkat` maddeleri özellikle kıymetli: her biri gerçek kullanımda yaşanmış bir yanlış
- * anlamadan ya da roadmap'te alınmış bir karardan geliyor.
- */
+ * Başlıktaki metin sayfanın durumunu söyler; buradaki metin "nasıl kullanılır" ve "hangi tuzak var"
+ * sorularını cevaplar, başlığı yinelemez. `warnings` maddeleri gerçek kullanımda yaşanmış bir yanlış
+ * anlamadan ya da yol haritasında alınmış bir karardan gelir. */
 export interface PageHelp {
   title: string;
-  /** Sırayla yapılacak işler. Numaralı liste olarak gösterilir. */
+  /** Sırayla yapılacak işler. */
   steps: string[];
-  /** Tuzaklar ve bilinmesi gereken kararlar. */
   warnings?: string[];
 }
 
-/**
- * Anahtar = sayfanın pathname'i. Eşleşme en uzun önekle yapılır (`/entities/candidates`,
- * `/entities`ten önce gelir), böylece detay sayfaları da üst sayfanın rehberini alır.
- */
+/** Anahtar sayfanın yoludur; en uzun önek eşleşir, detay sayfaları üst sayfanın rehberini alır. */
 export const PAGE_HELP: Record<string, PageHelp> = {
   "/": {
-    title: "Ana Çalışma Alanı",
+    title: "Masa",
     steps: [
-      "Üstteki sayaçlar sistemin nabzı: bekleyen gözlem, açık aday kuyrukları ve iddia durumları.",
-      "Bir sayı beklenmedik biçimde büyüdüyse o kuyruğun sayfasına git — kuyruklar birikince kararlar pahalılaşır.",
-      "Günlük akış genelde şu: Terfi Kuyruğu → Doğrulama → Varlık Adayları.",
+      "Güne buradan başla: karar bekleyen işler ve son değişenler tek bakışta durur.",
+      "Bir sayı beklenmedik biçimde büyüdüyse ona tıkla. Kuyruk biriktikçe karar vermek pahalılaşır.",
+      "Olağan sıra: Terfi Kuyruğu, Doğrulama, Varlık Adayları.",
+      "Her yerden Ctrl K ya da / ile kayıtlarda ara, elindeki değeri yapıştır.",
     ],
   },
-  "/entities": {
-    title: "Varlıklar",
+  "/inbox": {
+    title: "Gelen Kutusu",
     steps: [
-      "Bir varlığa tıklayınca hakkındaki iddialar, ilişkiler, olaylar ve zaman çizelgesi açılır.",
-      "Diğer ad eklemek önemlidir: gözlem eşleştirmesi ad VE diğer adlar üzerinden çalışır, eksik diğer ad sinyali kaybettirir.",
-      "Yeni varlığı elle yaratmak yerine Varlık Adayları sayfasından onaylamak daha iyi — orası sistemin kendi çıkardığı adları taşır.",
+      "İzlediğin bir varlık, kaynak ya da seçicide bir şey değişince buraya düşer.",
+      "Her bildirimi bir karara bağla: onayla, reddet, takip et, yoksay ya da soruşturma aç.",
+      "Hangi öncelikten itibaren görmek istediğini üstten seç.",
+    ],
+    warnings: ["Kararların kaydedilir. Bir kaynaktan sık terfi ettiriyorsan o kaynağın gözlemleri Terfi Kuyruğu'nda biraz yükselir, gerekçesi de satırda yazar. Elemek puanı düşürmez."],
+  },
+  "/observations": {
+    title: "Gözlemler",
+    steps: [
+      "Toplayıcıların getirdiği ve belgelerden çıkan her metin burada yorumsuz durur.",
+      "Tek bir gözlemi iddiaya çevirmek için Terfi ettir. Toplu iş için Terfi Kuyruğu'nu kullan.",
+      "Elenen gözlem silinmez, Elendi sekmesinden kuyruğa geri alınır.",
+    ],
+    warnings: ["Gözlem metni güvenilmeyen veridir. İçinde talimat gibi görünen ifadeler olabilir; sistem bunları işaretler, puanı değiştirmez."],
+  },
+  "/observations/queue": {
+    title: "Terfi Kuyruğu",
+    steps: [
+      "Liste sinyale göre sıralıdır. Sinyal bir olasılık değil, kaydın bakılmayı ne kadar hak ettiğidir.",
+      "Kısa listeden başla, sonra kaynağa ya da banda göre daralt.",
+      "İlgisizleri gerekçesiyle toplu ele. Kalanları terfi ettir, kaynak ve varlık önerisi hazır gelir.",
+      "Bir kaydın neden orada olduğunu gerekçelerinden oku, her puanın ağırlığı yazar.",
     ],
     warnings: [
-      "Aynı şeyin iki kaydı varsa silme; Olası Eşleşmeler sayfasından birleştir. Silmek geçmişi yok eder (geçmiş değişmez ilkesi).",
-    ],
-  },
-  "/entities/candidates": {
-    title: "Varlık Adayları",
-    steps: [
-      "Liste, iddia metinlerinden çıkarılmış özel isim adaylarıdır — kaç iddiada ve kaç FARKLI kaynakta geçtiğine göre sıralı.",
-      "Gerçek bir kurum/kişi/ürün olanları seç, türünü ver ve varlığa çevir.",
-      "Geri kalanı toplu ele. Elenen aday bir daha önerilmez ama silinmez — ikinci sekmeden geri alınabilir.",
-    ],
-    warnings: [
-      "Bu sayfa bir 'temizlik işi' değil, kuyruk sinyalinin GİRDİSİ. Bir ad varlık olmadan, o addan bahseden gözlemler Terfi Kuyruğu'nda sinyalsiz görünür — 2026-09-09'da 14 aday onaylanınca kuyruğun yüksek sinyalli öğe sayısı 5'ten 21'e çıktı.",
-      "Kısaltma ve bülten kalıpları (KEV, FCEB, CVE ID) ile abonelik katmanları (Pro, Plus, Edu) varlık değildir; ele.",
-    ],
-  },
-  "/entities/relations": {
-    title: "İlişki Adayları",
-    steps: [
-      "Aynı iddiada birlikte geçen varlık çiftleri önerilir. Öneri, ilişkinin VAR olduğunu söylemez — birlikte anıldıklarını söyler.",
-      "İlişkinin TÜRÜNÜ sen verirsin (satın aldı, ortak, rakip…); sistem tür tahmin etmez.",
-      "İlişkisiz olduğuna karar verdiklerini ele — o çift bir daha önerilmez.",
-    ],
-  },
-  "/entities/same-as": {
-    title: "Olası Eşleşmeler",
-    steps: [
-      "Aynı şeyin iki ayrı kaydı olabilecek varlık çiftleri gösterilir (ad benzerliği + ortak bağlam).",
-      "Gerçekten aynıysa birleştir; değilse ele.",
-    ],
-    warnings: [
-      "Birleştirme kayıt silmez, bir aynılık bağı kurar. İki kaydın geçmişi de durmaya devam eder.",
-    ],
-  },
-  "/events": {
-    title: "Olaylar",
-    steps: [
-      "Olaylar, birden çok iddianın anlattığı tek bir gerçek dünya olayıdır (bir sızıntı, bir duyuru, bir dava).",
-      "\"Olay adayı\" sekmesi, birbirini doğrulayan iddia kümelerinden türetilir — hazır bir olay önerisidir.",
-      "Bir olaya iddia bağlamak, o iddianın güven skorunu olaya taşır.",
-    ],
-    warnings: [
-      "Bir iddia ya bir varlık ya bir olay hakkındadır, ikisi birden değil. İddiayı olaya bağlamak varlık bağını siler; sistem varlığı olaya katılımcı olarak bağlayarak bunu telafi eder.",
-      "Olayın güven skoru elle girilmez — en iyi desteklenen iddiasından türetilir.",
+      "Önerilen varlık metinde ilk geçen addır, yanlış olabilir. Terfi ettirmeden önce bak: yanlış bağ kalıcı bir yanlış atıftır.",
+      "Elemek silmek değildir. Kayıt “değerlendirildi, iddiaya dönmedi” diye işaretlenir ve geri alınabilir.",
     ],
   },
   "/sources": {
     title: "Kaynaklar",
     steps: [
-      "Her kaynağın bir güvenilirlik değeri var ve güven skorunun %40'ı doğrudan buradan gelir.",
-      "Bir kaynak başka bir kaynaktan türüyorsa (içerik paylaşımı, ajans) bunu köken olarak işaretle.",
+      "Her kaynağın bir güvenilirlik puanı vardır. Güven puanının en çok 0,40'ı buradan gelir.",
+      "Bir kaynak başka birinden türüyorsa (ajans haberi, içerik paylaşımı) köken bağı kur.",
+    ],
+    warnings: ["Aynı köke inen iki kaynak bağımsız sayılmaz. İşaretlenmemiş bir türetme güven puanını haksız yere yükseltir."],
+  },
+  "/collectors": {
+    title: "Toplayıcılar",
+    steps: [
+      "Önce sunucu adını izin listesine ekle. Listede olmayan hiçbir adrese istek atılmaz.",
+      "Bir kerelik toplama için adresi ve okuma biçimini ver, sürekli izlemek için zamanlanmış tarama kur.",
+      "Her taramanın son çalışması, hatası ve getirdiği içerik satırında yazar.",
     ],
     warnings: [
-      "Köken kozmetik değil: aynı köke inen iki kaynak bağımsız doğrulama SAYILMAZ. İşaretlenmemiş bir türetme güven skorunu sahte yükseltir.",
+      "RSS bir beslemenin kayıtlarını, web tek bir sayfayı okur. Besleme adresini web diye okutursan bütün sayfa tek gözlem olur.",
+      "Zamanlanmış tarama yalnız OsintLab'ın sunucusu açıkken çalışır.",
+      "Bir sitenin robots.txt dosyası toplamayı yasaklıyorsa istek atılmaz ve tarama bunu söyler.",
     ],
   },
-  "/observations": {
-    title: "Gözlemler",
+  "/entities": {
+    title: "Varlıklar",
     steps: [
-      "Ham veri katmanı: toplayıcıların getirdiği ve belgelerden çıkarılan her şey burada, hiçbir yorum katılmadan.",
-      "Bir gözlemi bilgiye çevirmek için terfi ettir; toplu iş için Terfi Kuyruğu'nu kullan.",
+      "Bir varlığı açınca hakkındaki iddialar, ilişkileri, olayları ve zaman çizelgesi gelir.",
+      "Diğer adlarını ekle. Gözlemler ada ve diğer adlara göre eşleşir, eksik ad sinyal kaybettirir.",
+      "Yeni varlığı elle açmak yerine Varlık Adayları'ndan onaylamak çoğu zaman daha doğrudur.",
+    ],
+    warnings: ["Aynı şeyin iki kaydı varsa silme, Olası Eşleşmeler'den aynı olduklarını onayla. Silmek geçmişi yok eder."],
+  },
+  "/entities/candidates": {
+    title: "Varlık Adayları",
+    steps: [
+      "Liste iddia metinlerinden çıkan özel adlardır. Kaç iddiada ve kaç ayrı kaynakta geçtiğine göre sıralanır.",
+      "Gerçek kişi, kurum ve ürünleri seç, türünü ver ve varlığa çevir.",
+      "Geri kalanı toplu ele. Elenen ad bir daha önerilmez, Elendi sekmesinden geri alınır.",
     ],
     warnings: [
-      "Gözlem metni GÜVENİLMEYEN veridir. İçinde talimat gibi görünen ifadeler olabilir; sistem bunları işaretler ama puanı yükseltmez.",
+      "Bu liste kuyruğun girdisidir. Bir ad varlık olmadan, ondan söz eden gözlemler Terfi Kuyruğu'nda sinyalsiz görünür.",
+      "Kısaltma ve bülten kalıpları (KEV, FCEB, CVE ID) ile abonelik adları (Pro, Plus, Edu) varlık değildir.",
     ],
   },
-  "/observations/queue": {
-    title: "Terfi Kuyruğu",
+  "/entities/relations": {
+    title: "İlişki Adayları",
     steps: [
-      "Bekleyen gözlemler sinyale göre sıralıdır. Sinyal bir olasılık değil, 'insan bakışını ne kadar hak ediyor' sıralamasıdır.",
-      "Önce bandı ve kaynağı daralt (üstteki filtreler), sonra görünenleri toplu seç.",
-      "İlgisizleri gerekçesiyle toplu ele; kalanları terfi ettir — öneriler (kaynak, varlık) hazır gelir.",
-      "\"Neden bu sırada?\" satırını aç: her puan gerekçesini ve ağırlığını taşır.",
-    ],
-    warnings: [
-      "Önerilen varlık, metinde İLK geçen addır ve yanlış olabilir. Yanlış 'hakkında' bağı kalıcı bir yanlış atıftır — terfi ettirmeden önce kontrol et.",
-      "Eleme silme değildir: 'değerlendirildi, bilgiye dönüştürülmedi' işaretidir ve 'Geri al' ile dönülebilir.",
+      "Aynı iddiada birlikte geçen varlık çiftleri önerilir. Birlikte anılmak ilişki olduğu anlamına gelmez.",
+      "İlişkinin türünü sen verirsin (satın aldı, ortak, rakip), sistem tahmin etmez.",
+      "İlişkisiz çifti ele, bir daha önerilmez.",
     ],
   },
-  "/corroboration": {
-    title: "Doğrulama",
-    steps: [
-      "\"Doğrulama adayları\": bağımsız iki kaynağın aynı olayı anlattığı iddia çiftleri. Bağlarsan ikisinin de güven skoru yükselir.",
-      "\"Gözlemden doğrulama\": doğrulayan henüz iddia değil, hâlâ ham gözlem. Terfi + bağlama tek adımda yapılır.",
-      "\"Uyarılar\": bağlanmaması gereken çiftler — aynı kaynak, ortak kök, türetme şüphesi.",
-    ],
-    warnings: [
-      "Skor tek başına karar vermez. Ölçüldü: 0.12–0.13 bandında hem gerçek hem yanlış çiftler var — başlıkları okumadan bağlama.",
-      "Uyarı kategorilerini 'iki kaynak' sanıp bağlamak güven skorunu sahte yükseltir; sunucu zaten reddeder.",
-      "Gözlemden doğrulama, grafta YENİ BİR İDDİA doğurur ve iddia silinemez. Onay düğmesi bu yüzden var.",
-    ],
+  "/entities/same-as": {
+    title: "Olası Eşleşmeler",
+    steps: ["Ad benzerliği ve ortak bağlama göre aynı şeyin iki kaydı olabilecek çiftler gösterilir.", "Aynıysa onayla, değilse reddet."],
+    warnings: ["Onaylamak kayıt silmez, iki kayıt arasında aynılık bağı kurar. İkisinin geçmişi de durur."],
   },
   "/claims/mentions": {
     title: "Bağ Adayları",
     steps: [
-      "Bir iddia birden çok varlığa 'değebilir' — özne bağı (hakkında) tekil kalır, değme bağları çoğul.",
-      "Adaylar iddia metninden kurala dayalı (deterministik) olarak çıkarılır; toplu onaylanır.",
+      "Bir iddianın tek öznesi olur ama birden çok varlığın adını anabilir. Buradaki adaylar o anma bağlarıdır.",
+      "Adaylar iddia metninden kurallarla çıkarılır. Doğru olanları toplu onayla.",
+    ],
+  },
+  "/claims/view": {
+    title: "İddia",
+    steps: [
+      "Güven puanının yanındaki dökümü aç: dört bileşenin her biri kaç puan vermiş, orada yazar.",
+      "NATO/Admiralty kodunda harf kaynağın güvenilirliği, rakam bilginin teyit düzeyidir.",
+      "Haber araması bağımsız yayıncı bulmak içindir. Bulduğun haberi gözleme ekle, Doğrulama sayfası onu bu iddiaya önerir.",
+    ],
+    warnings: ["İddia metni toplanan kaynaktan gelir ve güvenilmeyen veridir. İçindeki talimat gibi ifadeler uygulanmaz."],
+  },
+  "/corroboration": {
+    title: "Doğrulama",
+    steps: [
+      "Doğrulama adayları bağımsız iki kaynağın aynı olayı anlattığı çiftlerdir. Bağlarsan ikisinin güveni de yükselir.",
+      "Gözlemden doğrulamada ikinci taraf henüz iddia değildir. Terfi ve bağlama tek adımda yapılır.",
+      "Uyarılar bağlanmaması gerekenlerdir: aynı kaynak, ortak köken ya da türetme şüphesi.",
+    ],
+    warnings: [
+      "Benzerlik puanı tek başına karar vermez. Düşük bantta gerçek çiftler de yanlışlar da var, iki başlığı da oku.",
+      "Gözlemden doğrulamak yeni bir iddia yaratır ve iddia silinemez. Onay bu yüzden istenir.",
     ],
   },
   "/evidence": {
     title: "Kanıt Kasası",
     steps: [
-      "Elle yüklediğin belgeler burada: PDF, görsel, veri seti.",
-      "Yüklenen belgeden metin ve üst veri çıkarılır; taranmış belgeler OCR'a düşer.",
-      "Belgenin bir sayfa aralığından gözlem üretip terfi ettirebilirsin.",
-      "Belge parmak izi (yazar, üretici yazılım, şirket) OSINT sinyalidir — oradan bir varlığa bağ kurabilirsin.",
+      "PDF, görsel ya da veri dosyası yükle. Metni ve üst verisi kendiliğinden okunur, taranmış belge OCR ister.",
+      "Belgenin bir sayfa aralığından gözlem üret, gözlemi iddiaya terfi ettir.",
+      "Belgenin yazarı, üretici yazılımı ve şirketi birer izdir. Oradan bir varlığa bağ kurabilirsin.",
     ],
     warnings: [
-      "Kaynak arşivleri bu listede GÖRÜNMEZ. Kasa senin eklediğin kanıtın yeri; arşivler her terfide kendiliğinden oluşur ve Kaynak Arşivi sayfasında durur.",
-      "OCR metni tahmindir, belgenin kendi metin katmanıyla aynı güvenilirlikte değildir; sistem bunu işaretler.",
+      "Kaynak sayfaların kopyaları burada görünmez, Kaynak Arşivi'nde durur.",
+      "OCR metni tahmindir. Belgenin kendi metni kadar güvenilir değildir ve işaretlenir.",
     ],
   },
   "/archive": {
     title: "Kaynak Arşivi",
     steps: [
-      "Her iddia terfi ettirilirken dayandığı metnin kopyası (hash + URL + zaman) otomatik saklanır. Bu ağ kullanmaz.",
-      "\"Doğrula\" düğmesi kaynak sayfayı yeniden indirir ve arşivin başlığının hâlâ orada olup olmadığına bakar.",
-      "Durum filtreleriyle hangi kaynakların ayakta, hangilerinin değiştiğini gör.",
+      "Bir gözlem iddiaya dönerken dayandığı metnin kopyası kendiliğinden alınır. Bu iş ağ kullanmaz.",
+      "“Kaynağa bak” sayfayı yeniden indirir ve arşivdeki başlığın hâlâ orada olup olmadığını sınar.",
+      "Üstteki süzgeçle hangi kaynağın yerinde, hangisinin değişmiş olduğunu gör.",
     ],
     warnings: [
-      "Arşiv bir KAYIT, doğrulama bir KANITTIR. Arşivin varlığı güven skoruna dokunmaz; skora ancak canlı sayfaya karşı doğrulanınca girer.",
-      "\"Değişmiş\" bir arıza değil, bulgudur: kaynak yazıyı düzenlemiş ya da geri çekmiş demektir ve orijinal metnin tek kaydı artık senin arşivin.",
-      "Doğrulama her kayıt için bir dış istek atar; onlarca kayıt dakikalar sürer.",
+      "Kopyanın varlığı güven puanına dokunmaz. Puana ancak canlı sayfayla karşılaştırılınca girer.",
+      "“Kaynak değişmiş” arıza değil bulgudur: yazı düzenlenmiş ya da geri çekilmiştir, özgün metin artık yalnız sende olabilir.",
     ],
   },
-  "/collectors": {
-    title: "Toplayıcılar",
+  "/events": {
+    title: "Olaylar",
     steps: [
-      "Önce sunucu adını izin listesine ekle — izin listesi dışındaki hiçbir adrese istek atılmaz.",
-      "Tek seferlik toplama için adres + mod (rss/web) ver; sürekli izleme için zamanlanmış tarama kur.",
-      "Tarama durumunu (son çalışma, hata, yeni içerik) buradan izle.",
+      "Olay, birden çok iddianın anlattığı tek bir gerçek olaydır: bir sızıntı, bir duyuru, bir dava.",
+      "Olay adayları birbirini doğrulayan iddia kümelerinden türer.",
+      "Olayın güveni elle girilmez, en iyi desteklenen iddiasından gelir.",
     ],
-    warnings: [
-      "'rss' besleme getirir, 'web' tek bir sayfayı okur. Bir besleme adresine 'web' demek sayfanın tamamını tek bir gözleme çevirir.",
-      "Zamanlanmış tarama yalnızca backend ayaktayken çalışır.",
-    ],
+    warnings: ["Bir iddianın öznesi ya bir varlık ya bir olaydır. İddiayı olaya bağlayınca varlık bağı kalkar, varlık olaya katılımcı olarak eklenir."],
   },
   "/graph": {
     title: "Graf",
     steps: [
-      "Daireler varlık, kareler olay. Boyut bağ sayısıyla, renk olayın durumuyla değişir.",
-      "Bir düğümün üzerine gel: komşuları vurgulanır, ilişki etiketleri görünür.",
-      "Düğümleri sürükleyerek ayırabilirsin; boş alanı sürüklemek grafı kaydırır, sağ üstteki düğmeler yakınlaştırır.",
-      "Bir düğüme tıklamak onun sayfasına götürür.",
+      "Daireler varlık, kareler olay. Boyut bağ sayısını, karenin rengi olayın güvenini gösterir.",
+      "Bir kaydın üzerine gelince komşuları öne çıkar ve ilişki adları görünür.",
+      "Kaydı sürükleyip ayır, boş alanı sürükleyip çizimi kaydır, sağ üstten yakınlaştır.",
+      "Klavyeyle Tab ile gez, Enter ya da Boşluk ile kaydı aç. Aynı bağlar altta liste olarak da durur.",
     ],
-    warnings: [
-      "Yerleşim deterministiktir: aynı graf her açılışta aynı yerleşir, böylece 'dün burada duruyordu' işe yarar. Taşıdığın düğümler o oturuma özeldir; sıfırlama düğmesi geri alır.",
-      "Soluk gri düğümler hiçbir bağı olmayanlardır — İlişki Adayları sayfası onları azaltmanın yeri.",
-    ],
-  },
-  "/investigations": {
-    title: "Soruşturmalar",
-    steps: [
-      "Bir araştırma sorusuyla başlar, kapsam (varlık/olay) seçilir, hipotezler kurulur.",
-      "Bulgular iddia olarak eklenir, kanıtlar hipotezleri destekler ya da çürütür.",
-      "Sonuçta analiz ve vargı yazılır — soruyu cevaplamadan kapatma.",
-      "İki ya da daha fazla hipotez ve kanıt olunca ACH (rakip hipotezler analizi) matrisi açılır: en olası hipotez en az tutarsız olandır; boş hücreleri doldur.",
-      "Rapor: TLP etiketini seç, yazdırılabilir raporu aç (tarayıcıdan PDF'e) ya da Markdown indir.",
-    ],
-    warnings: ["Rapor deterministiktir; yorum yalnızca senin Analiz ve Sonuç metnindir — orada kaynağın söylediğiyle kendi çıkarımını ayır."],
+    warnings: ["Aynı graf her açılışta aynı yerleşir. Taşıdığın kayıtlar sayfadan ayrılınca yerine döner."],
   },
   "/selectors": {
     title: "Seçiciler",
     steps: [
-      "Üstteki Çapraz sorgula kutusuna herhangi bir değer yapıştır: alan adı, IP, hash, CVE, ATT&CK tekniği, kripto adresi ya da 'enlem, boylam'. Türü kendisi tanır.",
-      "Toplanan her gözlem ve yüklenen her belge kendiliğinden taranır; liste en çok görülenden başlar.",
-      "Bir türü seçince 'Bu türün hepsine uygula' çıkar: ör. bütün CVE'lere KEV ve EPSS'i tek seferde uygulamak için.",
-      "'Bir metinden seçici çıkar' grafa yazmadan önce ne bulunduğunu gösterir — bir güvenlik bültenini yapıştırıp göstergelerini toplamanın yolu.",
+      "Üstteki alana alan adı, IP, özet, CVE, ATT&CK tekniği, kripto adresi ya da “enlem, boylam” yapıştır. Türünü kendisi tanır.",
+      "Toplanan her gözlem ve yüklenen her belge kendiliğinden taranır.",
+      "Bir tür seçince o türün tamamını bir modüle sorabilirsin. Örnek: bütün CVE kayıtlarını KEV ve EPSS'e sormak.",
+      "“Metinden çıkar” bir bülteni yapıştırıp göstergelerini toplamanın yoludur, seçmediğin değer kaydedilmez.",
     ],
     warnings: [
-      "Düz yazılmış dörtlü sayılar çoğu zaman sürüm numarasıdır; sürüm bağlamındakiler IP sayılmaz. Zararsızlaştırılmış yazım (1.2.3[.]4) her zaman gösterge sayılır.",
-      "Yanlış pozitif silinmez, 'yanlış pozitif' olarak işaretlenir — yeniden taramada geri gelmesin diye.",
+      "Düz yazılmış dörtlü sayılar çoğu zaman sürüm numarasıdır ve IP sayılmaz. Zararsızlaştırılmış yazım (1.2.3[.]4) her zaman gösterge sayılır.",
+      "Yanlış eşleşme silinmez, listeden çıkarılır. Böylece yeniden taramada geri gelmez.",
     ],
   },
   "/selectors/view": {
     title: "Seçici",
     steps: [
-      "Zenginleştirme sekmesinde 'Pasif modüllerin hepsini çalıştır' hedefe dokunmadan bilinen her şeyi toplar.",
-      "Bir modülün bulduğu yeni seçiciler (IP, alt alan adı, ad sunucusu…) Bağlantılar sekmesinde ve grafta belirir; tıklayıp devam et.",
-      "Görüldüğü yerler sekmesi bu değerin hangi kaynakta, hangi cümlede geçtiğini gösterir — bağımsız kaynak sayısı burada.",
-      "Dış araçlar sekmesi değeri 100'ü aşkın araçta ve arama operatörleriyle açar.",
-      "Bir sonucu iddiaya çevirmek istersen koşunun altındaki 'Gözleme çevir' onu Terfi Kuyruğu'na sokar.",
+      "Zenginleştirme sekmesindeki toplu düğme hedefe dokunmadan bilinen her şeyi toplar.",
+      "Bulunan yeni seçiciler (IP, alt alan adı, ad sunucusu) Bağlantılar sekmesinde ve grafta belirir.",
+      "Görüldüğü yerler bu değerin hangi kaynakta, hangi cümlede geçtiğini gösterir.",
+      "Bir sonucu iddiaya çevirmek için sonucun altındaki düğmeyle gözlem yap, Terfi Kuyruğu'na düşer.",
     ],
     warnings: [
-      "Aktif modüller (HTTP parmak izi) hedefin sunucusuna istek atar ve iki adımlı onay ister.",
-      "Önbellekteki sonuç tekrar sorulmaz; 'Yeniden sor' bir OPSEC kararıdır — her sorgu ilgini o servise yeniden gösterir.",
-      "Varlık bağı bir iddiadır: 'bu altyapı şu kuruma ait'. Zenginleştirme bunu kendisi kurmaz.",
+      "Aktif modül hedefin sunucusuna istek atar ve ayrıca onay ister.",
+      "Saklanan yanıt yeniden sorulmaz. “Yeniden sor” ilgini o servise bir kez daha gösterir.",
     ],
+  },
+  "/investigations": {
+    title: "Soruşturmalar",
+    steps: [
+      "Cevaplanacak bir soru yaz, kapsamındaki varlık ve olayları seç, hipotezlerini kur.",
+      "İddiaları bulgu olarak ekle, kanıtların hangi hipotezi desteklediğini ya da çürüttüğünü işaretle.",
+      "En az iki hipotez ve bir kanıt olunca ACH matrisi açılır. En olası hipotez en az tutarsızlığı olandır.",
+      "Analizi ve sonucu yaz, TLP etiketini seç, raporu yazdır ya da Markdown olarak indir.",
+    ],
+    warnings: ["Rapora sistem yorum katmaz. Kendi çıkarımını Analiz ve Sonuç bölümünde kaynağın söylediğinden ayrı yaz."],
   },
   "/enrichment": {
     title: "Zenginleştirme",
     steps: [
-      "Modül tablosundan hangi kaynaklara sorulacağını seç; kapattığın modül hiçbir yerde çalışmaz.",
-      "Yerel veri setleri (KEV, ATT&CK, OFAC) bir kez indirilir ve bilgisayarında aranır — sorgu dışarı çıkmaz.",
-      "Son koşular listesi hangi değerin hangi servise ne zaman sorulduğunun kaydıdır.",
+      "Hangi kaynaklara sorulacağını seç. Kapattığın modül hiçbir yerde çalışmaz.",
+      "Yerel listeler (KEV, ATT&CK, OFAC) bir kez indirilir ve bu bilgisayarda aranır.",
+      "Son sorgular, hangi değerin hangi servise ne zaman sorulduğunun kaydıdır.",
     ],
-    warnings: [
-      "ATT&CK veri seti 55 MB; ilk indirme bir dakikayı bulabilir.",
-      "Yaptırım eşleşmesi ad eşleşmesidir, kimlik değildir.",
-    ],
+    warnings: ["ATT&CK listesi yaklaşık 55 MB'tır, ilk indirme sürebilir.", "Yaptırım eşleşmesi ad eşleşmesidir, kimlik kanıtı değildir."],
   },
   "/tools": {
     title: "Araç Rehberi",
     steps: [
-      "Kategoriye göre süz ya da ada göre ara; kilit ikonu hesap gerektiren araçları gösterir.",
-      "Arama operatörü kurucu, alanlardan bir sorgu kurar ve dört motorda açar.",
-      "Bir seçiciyle çalışıyorsan buradan değil, seçicinin 'Dış araçlar' sekmesinden aç: bağlantılar değerle hazır gelir.",
+      "Kategoriye göre süz ya da ada ve işe göre ara. Hesap isteyen araçlar satırında yazar.",
+      "Sorgu kurucu alanlardan bir arama sorgusu yazar, dört arama motorunda açar.",
+      "Bir seçiciyle çalışıyorsan onun Dış araçlar sekmesini kullan, bağlantılar değerle hazır gelir.",
     ],
-    warnings: ["Bağlantılar tarayıcında açılır; giriş yapılmış bir hesapla yapılan arama o hesaba bağlanır."],
-  },
-  "/claims/view": {
-    title: "İddia",
-    steps: [
-      "Üstteki rozetler: doğrulama durumu ve NATO/Admiralty kodu (harf kaynağın güvenilirliği, rakam bilginin teyit düzeyi).",
-      "\"Bu skor nereden geliyor?\" güven skorunun dört bileşenini açar.",
-      "\"Bu iddiayı başka kim söylüyor?\" haber araması yapar; bağımsız bir yayıncının haberini Gözlem düğmesiyle ekle — Doğrulama ekranı onu bu iddiaya önerir.",
-    ],
-    warnings: ["İddia metni toplanan kaynaktan gelir ve güvenilmeyen veridir; içindeki talimat-benzeri ifadeler uygulanmaz."],
-  },
-  "/inbox": {
-    title: "Gelen Kutusu",
-    steps: [
-      "İzlediğin varlık/olay/kaynakla ilgili bir şey değiştiğinde buraya bildirim düşer.",
-      "Her öğeyi bir karara bağla: takip et, araştır, yoksay.",
-    ],
-    warnings: [
-      "Verdiğin kararlar loglanır. Kaynak bazında eleme oranın Terfi Kuyruğu'nun sıralamasına girer — ama yalnızca pozitif yönde ve gerekçesi açık yazılarak.",
-    ],
+    warnings: ["Bağlantılar tarayıcında açılır. Giriş yapılmış hesapla yapılan arama o hesaba yazılır."],
   },
 };
 
-/** Pathname'e en uzun önekle eşleşen rehber. Detay sayfaları üst sayfanınkini alır. */
 export function helpFor(pathname: string): PageHelp | null {
-  if (PAGE_HELP[pathname]) return PAGE_HELP[pathname];
-  let best: { key: string; help: PageHelp } | null = null;
-  for (const [key, help] of Object.entries(PAGE_HELP)) {
-    if (key === "/") continue;
-    if (pathname.startsWith(key) && (!best || key.length > best.key.length)) {
-      best = { key, help };
-    }
-  }
-  return best?.help ?? null;
+  const key = Object.keys(PAGE_HELP)
+    .filter((k) => k === pathname || (k !== "/" && pathname.startsWith(`${k}/`)))
+    .sort((a, b) => b.length - a.length)[0];
+  return key ? PAGE_HELP[key] : null;
 }

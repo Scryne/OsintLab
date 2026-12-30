@@ -1,210 +1,99 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, Search } from "lucide-react";
+import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
+import { fmtInt, fmtScore, hostOf, matches } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
-import type { Source } from "@/lib/types";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { ErrorState, EmptyState } from "@/components/ui/state";
-import { SkeletonList } from "@/components/ui/skeleton";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { LineageDialog } from "@/components/forms/lineage-dialog";
-import { TypeCombo } from "@/components/forms/type-combo";
-import { useToast } from "@/components/ui/toast";
+import { Page, PageHeader } from "@/components/desk/page";
+import { CellBar, Table, Td, Th } from "@/components/desk/table";
 import { LineageDetectDialog } from "@/components/forms/lineage-detect-dialog";
-
-// Öneri listesi — kural DEĞİL (bkz. TypeCombo).
-const SOURCE_TYPE_SUGGESTIONS = [
-  "haber sitesi", "resmi açıklama", "sosyal medya", "blog", "akademik yayın", "kamu kaydı",
-];
+import { NewSourceDialog } from "@/components/forms/new-source-dialog";
+import { Input } from "@/components/ui/input";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state";
 
 export default function SourcesPage() {
   const { data: sources, error, loading, reload } = useApi(() => api.sources.list(), []);
+  const { data: claims } = useApi(() => api.claims.list(), []);
+  const { data: schedules } = useApi(() => api.collectors.schedules(), []);
   const [query, setQuery] = useState("");
 
-  const filtered = useMemo(() => {
-    if (!sources) return [];
-    const q = query.trim().toLowerCase();
-    if (!q) return sources;
-    return sources.filter((s) => s.name.toLowerCase().includes(q) || s.source_type.toLowerCase().includes(q));
-  }, [sources, query]);
-
-  return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-[2rem] font-semibold tracking-tight text-balance text-foreground">Kaynaklar</h1>
-          <p className="text-sm text-text-secondary">İddia ve olayların dayandığı bilgi kaynakları.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* F37: Faz 6'nın otomatik türetme tespiti arayüzden hiç tetiklenemiyordu. */}
-          <LineageDetectDialog onDetected={reload} />
-          <NewSourceDialog onCreated={reload} existingTypes={sources?.map((s2) => s2.source_type) ?? []} />
-        </div>
-      </div>
-
-      <div className="relative">
-        <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-tertiary" />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="İsim veya tür ara…"
-          aria-label="Kaynak ara"
-          className="pl-9"
-        />
-      </div>
-
-      {loading && <SkeletonList />}
-      {error && <ErrorState error={error} onRetry={reload} />}
-      {!loading && !error && filtered.length === 0 && (
-        <EmptyState
-          title={query ? "Eşleşen kaynak bulunamadı" : "Henüz kaynak yok"}
-          description={query ? undefined : "Sağ üstteki butonla ilk kaynağı ekle."}
-        />
-      )}
-
-      {!loading && (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {filtered.map((source) => (
-            <SourceCard key={source.id} source={source} allSources={sources ?? []} />
-          ))}
-        </div>
-      )}
-    </div>
+  const claimCount = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of claims ?? []) m.set(c.source_id, (m.get(c.source_id) ?? 0) + 1);
+    return m;
+  }, [claims]);
+  const scanned = useMemo(() => new Set((schedules ?? []).filter((s) => s.active).map((s) => s.source_id)), [schedules]);
+  const rows = useMemo(
+    () =>
+      (sources ?? [])
+        .filter((s) => matches(query, s.name, s.source_type, s.url))
+        .sort((a, b) => (claimCount.get(b.id) ?? 0) - (claimCount.get(a.id) ?? 0) || a.name.localeCompare(b.name, "tr")),
+    [sources, query, claimCount]
   );
-}
+  const most = Math.max(1, ...claimCount.values());
 
-function SourceCard({ source, allSources }: { source: Source; allSources: Source[] }) {
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface p-4">
-      <div className="flex items-center justify-between gap-2">
-        {/* Faz 13: kartlar artık detay sayfasına açılıyor — lineage zinciri, kaynağın
-            claim'leri ve otomatik taraması orada. */}
-        <Link
-          href={`/sources/${source.id}`}
-          className="min-w-0 truncate font-medium text-foreground underline decoration-transparent underline-offset-4 transition-colors hover:decoration-white/40"
-        >
-          {source.name}
-        </Link>
-        <Badge variant="secondary" className="shrink-0">{source.source_type}</Badge>
-      </div>
-      <p className="font-mono text-xs text-text-tertiary">
-        <span className="tabular-nums">güvenilirlik %{Math.round(source.reliability * 100)}</span>
-        {source.url && (
+    <Page>
+      <PageHeader
+        title={!sources ? "Kaynaklar" : sources.length ? `${fmtInt(sources.length)} kaynak, ${fmtInt(claims?.length)} iddia` : "Henüz kaynak yok"}
+        lead="Aynı köke dayanan kaynaklar birbirini doğrulamaz. Bir kaynağın haberi nereden aldığını biliyorsan sayfasından köken bağını kur."
+        actions={
           <>
-            {" · "}
-            <a href={source.url} target="_blank" rel="noreferrer" className="text-text-secondary underline decoration-white/20 underline-offset-2 hover:text-foreground hover:decoration-white/50">
-              {source.url}
-            </a>
+            <LineageDetectDialog onDetected={reload} />
+            <NewSourceDialog onCreated={reload} existingTypes={sources?.map((s) => s.source_type) ?? []} />
           </>
-        )}
-      </p>
-      <LineageDialog source={source} allSources={allSources} />
-    </div>
-  );
-}
-
-export function NewSourceDialog({ onCreated, existingTypes = [] }: { onCreated: () => void; existingTypes?: string[] }) {
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [sourceType, setSourceType] = useState(SOURCE_TYPE_SUGGESTIONS[0]);
-  const [url, setUrl] = useState("");
-  const [reliability, setReliability] = useState("0.5");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit() {
-    if (!name.trim()) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await api.sources.create({
-        name: name.trim(),
-        source_type: sourceType,
-        url: url.trim() || null,
-        reliability: Number(reliability),
-      });
-      toast(`"${name.trim()}" eklendi`, "success");
-      setName("");
-      setUrl("");
-      setReliability("0.5");
-      setOpen(false);
-      onCreated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Bilinmeyen hata");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <Button size="sm">
-            <Plus aria-hidden className="h-4 w-4" />
-            Yeni kaynak
-          </Button>
         }
       />
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Yeni kaynak ekle</DialogTitle>
-          <DialogDescription>Toplama yapılabilecek yeni bir kaynak tanımlar. Güvenilirlik değeri güven hesabına doğrudan girer.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="source-name">İsim</Label>
-            <Input id="source-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="ör. Anadolu Ajansı" />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="source-type">Tür</Label>
-            <TypeCombo
-              id="source-type"
-              value={sourceType}
-              onChange={setSourceType}
-              suggestions={[...SOURCE_TYPE_SUGGESTIONS, ...existingTypes]}
-              placeholder="ör. haber sitesi, resmi açıklama"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="source-url">URL (isteğe bağlı)</Label>
-            <Input id="source-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="source-reliability">Güvenilirlik (0–1)</Label>
-            <Input
-              id="source-reliability"
-              type="number"
-              min={0}
-              max={1}
-              step={0.05}
-              value={reliability}
-              onChange={(e) => setReliability(e.target.value)}
-            />
-          </div>
-          {error && <p className="text-sm text-priority-critical-text">{error}</p>}
-        </div>
-        <DialogFooter>
-          <Button onClick={submit} disabled={submitting || !name.trim()}>
-            {submitting ? "Ekleniyor…" : "Ekle"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ad, tür ya da adres ara" aria-label="Kaynak ara" className="max-w-sm" />
+      {loading && !sources && <SkeletonRows count={6} />}
+      {error && <ErrorState error={error} onRetry={reload} />}
+      {sources && rows.length === 0 && (
+        <EmptyState title={query ? "Eşleşen kaynak yok" : "Henüz kaynak yok"} description={query ? "Aramayı gevşet." : "İlk kaynağı eklediğinde ona dayanan iddialar burada sayılır."} />
+      )}
+      {rows.length > 0 && (
+        <Table caption="Kaynaklar">
+          <thead>
+            <tr>
+              <Th>Kaynak</Th>
+              <Th>Tür</Th>
+              <Th>Adres</Th>
+              <Th>Tarama</Th>
+              <Th num>Güvenilirlik</Th>
+              <Th num>İddia</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((s) => (
+              <tr key={s.id}>
+                <Td>
+                  <Link href={`/sources/${s.id}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                    {s.name}
+                  </Link>
+                </Td>
+                <Td className="text-text-secondary">{s.source_type}</Td>
+                <Td>
+                  {s.url && (
+                    <a href={s.url} target="_blank" rel="noreferrer noopener" title={s.url} className="text-text-secondary hover:text-foreground hover:underline">
+                      {hostOf(s.url)}
+                    </a>
+                  )}
+                </Td>
+                <Td className="text-text-tertiary">{scanned.has(s.id) ? <span className="text-text-secondary">otomatik</span> : "yok"}</Td>
+                <Td num>
+                  {fmtScore(s.reliability)}
+                  <CellBar value={s.reliability} max={1} />
+                </Td>
+                <Td num>
+                  {claims ? fmtInt(claimCount.get(s.id) ?? 0) : "–"}
+                  <CellBar value={claimCount.get(s.id) ?? 0} max={most} />
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+    </Page>
   );
 }

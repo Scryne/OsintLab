@@ -2,126 +2,140 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Sun } from "lucide-react";
 import { api } from "@/lib/api";
+import { errText } from "@/lib/format";
 import type { ChronoWindow, SunResult } from "@/lib/types-pivot";
+import { Facts, Section } from "@/components/desk/page";
+import { Table, Td, Th } from "@/components/desk/table";
+import { Field } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 
-function utcTime(iso: string | null): string {
-  return iso ? iso.slice(11, 16) : "—";
-}
+const utc = (iso: string | null) => (iso ? iso.slice(11, 16) : "yok");
+const num = (v: number, d = 1) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+/** "1,4" de "1.4" de geçerlidir; boş ya da sayı olmayan alan null. */
+const parse = (v: string) => {
+  const n = Number(v.trim().replace(",", "."));
+  return v.trim() === "" || !Number.isFinite(n) ? null : n;
+};
 
-/** Faz 34 — güneş konumu ve kronolokasyon. Hesap yerelde (NOAA algoritması, astral ile ±0,01°
- * doğrulandı); hiçbir değer dışarı gönderilmez.
- *
- * Kullanım: fotoğraftaki dik bir nesnenin gölgesinin yönünü (kuzeyden saat yönünde) ve/veya
- * gölge boyunun nesne boyuna oranını ölç; konum ve tarih verilince bu geometrinin oluştuğu saat
- * aralıkları çıkar. Bir fotoğrafın iddia edilen saatini sınamanın standart yolu. */
+/** Güneşin konumu ve gölgeden saat bulma: bir fotoğrafın iddia edilen saatini sınar. Hesap yereldir. */
 export function SunTool() {
   const params = useSearchParams();
   const toast = useToast();
-  const initialAt = params.get("at") ?? "";
+  const at = params.get("at") ?? "";
   const [lat, setLat] = useState(params.get("lat") ?? "");
   const [lon, setLon] = useState(params.get("lon") ?? "");
-  const [day, setDay] = useState(initialAt ? initialAt.slice(0, 10) : new Date().toISOString().slice(0, 10));
-  const [time, setTime] = useState(initialAt ? initialAt.slice(11, 16) : "12:00");
+  const [day, setDay] = useState(at ? at.slice(0, 10) : new Date().toISOString().slice(0, 10));
+  const [time, setTime] = useState(at ? at.slice(11, 16) : "12:00");
   const [dir, setDir] = useState("");
   const [ratio, setRatio] = useState("");
   const [sun, setSun] = useState<SunResult | null>(null);
   const [windows, setWindows] = useState<ChronoWindow[] | null>(null);
 
-  const latN = Number(lat);
-  const lonN = Number(lon);
-  const valid = lat.trim() !== "" && lon.trim() !== "" && Number.isFinite(latN) && Number.isFinite(lonN) && Math.abs(latN) <= 90 && Math.abs(lonN) <= 180;
+  const [latN, lonN, dirN, ratioN] = [lat, lon, dir, ratio].map(parse);
+  const badLat = lat.trim() !== "" && (latN === null || Math.abs(latN) > 90);
+  const badLon = lon.trim() !== "" && (lonN === null || Math.abs(lonN) > 180);
+  const badDir = dir.trim() !== "" && (dirN === null || dirN < 0 || dirN > 360);
+  const badRatio = ratio.trim() !== "" && (ratioN === null || ratioN <= 0);
+  const placed = latN !== null && lonN !== null && !badLat && !badLon && !!day;
 
-  async function compute() {
+  async function compute(e: React.FormEvent) {
+    e.preventDefault();
+    if (!placed || !time) return;
     try {
       setSun(await api.sun(latN, lonN, { at: `${day}T${time}:00Z`, day }));
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Hesaplanamadı", "error");
+      toast(errText(err, "Güneşin konumu hesaplanamadı."), "error");
     }
   }
 
-  async function locate() {
+  async function locate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!placed || badDir || badRatio || (dirN === null && ratioN === null)) return;
     try {
-      const res = await api.chronolocate({
-        lat: latN,
-        lon: lonN,
-        day,
-        shadow_direction: dir.trim() ? Number(dir) : null,
-        length_ratio: ratio.trim() ? Number(ratio) : null,
-      });
-      setWindows(res.windows);
+      setWindows((await api.chronolocate({ lat: latN, lon: lonN, day, shadow_direction: dirN, length_ratio: ratioN })).windows);
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Hesaplanamadı", "error");
+      toast(errText(err, "Saat aralığı hesaplanamadı."), "error");
     }
   }
-
-  const field = (id: string, label: string, value: string, set: (v: string) => void, props: React.ComponentProps<typeof Input> = {}) => (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={id} className="text-xs text-text-secondary">{label}</Label>
-      <Input id={id} value={value} onChange={(e) => set(e.target.value)} className="h-8 font-mono text-xs" {...props} />
-    </div>
-  );
 
   return (
-    <section id="gunes" className="flex scroll-mt-6 flex-col gap-3 rounded-xl border border-border bg-surface p-4">
-      <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
-        <Sun aria-hidden className="h-4 w-4 text-text-tertiary" />
-        Güneş konumu ve kronolokasyon
-      </h2>
-      <p className="max-w-2xl text-xs text-pretty text-text-secondary">
-        Konum ve tarih ver: güneşin o anki yönü/yüksekliği ve dik bir nesnenin gölgesi hesaplanır. Fotoğraftaki gölgenin
-        yönünü ya da boy oranını girersen, o gün bu gölgenin oluştuğu saatler bulunur. Hesap yerelde yapılır. Saatler UTC.
-      </p>
-      <div className="grid gap-3 sm:grid-cols-4">
-        {field("sun-lat", "Enlem", lat, setLat, { placeholder: "41.0082", inputMode: "decimal" })}
-        {field("sun-lon", "Boylam", lon, setLon, { placeholder: "28.9784", inputMode: "decimal" })}
-        {field("sun-day", "Tarih", day, setDay, { type: "date" })}
-        {field("sun-time", "Saat (UTC)", time, setTime, { type: "time" })}
-      </div>
-      <Button size="sm" className="self-start" onClick={compute} disabled={!valid}>Güneşi hesapla</Button>
+    <Section id="gunes" title="Gölgeden saat" hint="Bir fotoğrafın söylenen saatte çekilip çekilmediğini gölgesinden sına. Hesap bu bilgisayarda yapılır, saatler UTC.">
+      <form onSubmit={compute} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+        <Field id="sun-lat" label="Enlem">
+          <Input id="sun-lat" value={lat} onChange={(e) => setLat(e.target.value)} inputMode="decimal" placeholder="41,0082" aria-invalid={badLat} />
+        </Field>
+        <Field id="sun-lon" label="Boylam">
+          <Input id="sun-lon" value={lon} onChange={(e) => setLon(e.target.value)} inputMode="decimal" placeholder="28,9784" aria-invalid={badLon} />
+        </Field>
+        <Field id="sun-day" label="Tarih">
+          <Input id="sun-day" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+        </Field>
+        <Field id="sun-time" label="Saat (UTC)">
+          <Input id="sun-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+        </Field>
+        <Button type="submit" variant="outline" disabled={!placed || !time}>
+          Güneşi hesapla
+        </Button>
+      </form>
+      {(badLat || badLon) && <p className="mt-2 text-[0.8125rem] text-priority-critical-text">Enlem −90 ile 90, boylam −180 ile 180 arasında olmalı.</p>}
       {sun && (
-        <div className="flex flex-col gap-2 rounded-md border border-border p-3 text-sm">
-          <p className="text-foreground">
-            Azimut <strong className="font-mono">{sun.position.azimuth.toFixed(1)}°</strong> · yükseklik{" "}
-            <strong className="font-mono">{sun.position.elevation.toFixed(1)}°</strong>
-            {sun.shadow ? (
-              <>
-                {" "}· gölge yönü <strong className="font-mono">{sun.shadow.direction.toFixed(1)}°</strong>, boy oranı{" "}
-                <strong className="font-mono">{sun.shadow.length_ratio.toFixed(2)}</strong>
-              </>
-            ) : (
-              " · güneş ufkun altında, gölge yok"
-            )}
-          </p>
-          <p className="font-mono text-xs text-text-tertiary">
-            doğuş {utcTime(sun.day.sunrise_utc)} · öğle {utcTime(sun.day.solar_noon_utc)} (en yüksek {sun.day.max_elevation}°) · batış {utcTime(sun.day.sunset_utc)} UTC
-          </p>
-        </div>
+        <Facts
+          className="mt-5"
+          items={[
+            { label: "Güneşin yönü", value: `${num(sun.position.azimuth)}°` },
+            { label: "Yüksekliği", value: `${num(sun.position.elevation)}°` },
+            { label: "Gölgenin yönü", value: sun.shadow ? `${num(sun.shadow.direction)}°` : "güneş ufkun altında" },
+            ...(sun.shadow ? [{ label: "Gölge boyu / nesne boyu", value: num(sun.shadow.length_ratio, 2) }] : []),
+            { label: "Doğuş", value: utc(sun.day.sunrise_utc) },
+            { label: "En yüksek an", value: `${utc(sun.day.solar_noon_utc)}, ${num(sun.day.max_elevation)}°` },
+            { label: "Batış", value: utc(sun.day.sunset_utc) },
+          ]}
+        />
       )}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {field("sun-dir", "Ölçülen gölge yönü (°, kuzeyden)", dir, setDir, { placeholder: "örn. 315", inputMode: "decimal" })}
-        {field("sun-ratio", "Gölge boyu / nesne boyu", ratio, setRatio, { placeholder: "örn. 1.4", inputMode: "decimal" })}
-        <div className="flex items-end">
-          <Button size="sm" variant="outline" onClick={locate} disabled={!valid || (!dir.trim() && !ratio.trim())}>Saati bul</Button>
-        </div>
-      </div>
-      {windows && windows.length === 0 && <p className="text-sm text-text-tertiary">Bu gün bu geometriyle eşleşen saat yok — yönü, oranı ya da tarihi kontrol et.</p>}
+      <form onSubmit={locate} className="mt-6 grid items-end gap-3 border-t border-line pt-5 sm:grid-cols-2 lg:grid-cols-[repeat(2,minmax(0,16rem))_auto]">
+        <Field id="sun-dir" label="Ölçülen gölge yönü (kuzeyden derece)">
+          <Input id="sun-dir" value={dir} onChange={(e) => setDir(e.target.value)} inputMode="decimal" placeholder="315" aria-invalid={badDir} />
+        </Field>
+        <Field id="sun-ratio" label="Gölge boyu / nesne boyu">
+          <Input id="sun-ratio" value={ratio} onChange={(e) => setRatio(e.target.value)} inputMode="decimal" placeholder="1,4" aria-invalid={badRatio} />
+        </Field>
+        <Button type="submit" variant="outline" className="justify-self-start" disabled={!placed || badDir || badRatio || (dirN === null && ratioN === null)}>
+          Saati bul
+        </Button>
+      </form>
+      {(badDir || badRatio) && <p className="mt-2 text-[0.8125rem] text-priority-critical-text">Yön 0 ile 360 arasında, oran sıfırdan büyük olmalı.</p>}
+      {windows?.length === 0 && <p className="mt-4 text-text-secondary">O gün hiçbir saatte böyle bir gölge oluşmuyor. Ölçümü ya da tarihi kontrol et.</p>}
       {windows && windows.length > 0 && (
-        <ul className="flex flex-col gap-1 text-sm">
-          {windows.map((w) => (
-            <li key={w.best_utc} className="flex flex-wrap gap-x-3 rounded-md border border-border px-3 py-1.5 font-mono text-xs">
-              <span className="text-foreground">{utcTime(w.from_utc)}–{utcTime(w.to_utc)} UTC</span>
-              <span className="text-text-secondary">en iyi {utcTime(w.best_utc)}</span>
-              <span className="text-text-tertiary">güneş {w.sun.azimuth.toFixed(0)}° / {w.sun.elevation.toFixed(0)}° · gölge {w.shadow.direction.toFixed(0)}°, ×{w.shadow.length_ratio.toFixed(2)}</span>
-            </li>
-          ))}
-        </ul>
+        <Table caption="Bu gölgenin oluştuğu saat aralıkları" className="mt-4">
+          <thead>
+            <tr>
+              <Th>Aralık (UTC)</Th>
+              <Th num>En uygun an</Th>
+              <Th num>Güneşin yönü</Th>
+              <Th num>Yüksekliği</Th>
+              <Th num>Gölgenin yönü</Th>
+              <Th num>Boy oranı</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {windows.map((w) => (
+              <tr key={w.best_utc}>
+                <Td className="tabular-nums">
+                  {utc(w.from_utc)}–{utc(w.to_utc)}
+                </Td>
+                <Td num>{utc(w.best_utc)}</Td>
+                <Td num>{num(w.sun.azimuth, 0)}°</Td>
+                <Td num>{num(w.sun.elevation, 0)}°</Td>
+                <Td num>{num(w.shadow.direction, 0)}°</Td>
+                <Td num>{num(w.shadow.length_ratio, 2)}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
       )}
-    </section>
+    </Section>
   );
 }

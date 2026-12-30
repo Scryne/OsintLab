@@ -1,123 +1,131 @@
 "use client";
 
-import Link from "next/link";
-import { Database, Download, ExternalLink, Loader2, ShieldCheck, ShieldX } from "lucide-react";
 import { useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api";
+import { errText, fmtDateTime, fmtInt, fmtRelative } from "@/lib/format";
+import { selectorHref, type EnrichmentModule, type EnrichmentRun } from "@/lib/types-pivot";
 import { useApi } from "@/lib/use-api";
-import { selectorHref, type EnrichmentModule } from "@/lib/types-pivot";
+import { cn } from "@/lib/utils";
+import { Page, PageHeader, Section } from "@/components/desk/page";
+import { Table, Td, Th } from "@/components/desk/table";
+import { OpsecBadge } from "@/components/pivot/opsec-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { EmptyState, ErrorState } from "@/components/ui/state";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state";
 import { useToast } from "@/components/ui/toast";
-import { OpsecBadge } from "@/components/pivot/opsec-badge";
 
-function size(bytes?: number): string {
-  if (!bytes) return "—";
-  return bytes > 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.round(bytes / 1000)} KB`;
-}
+const size = (bytes?: number) =>
+  !bytes ? "–" : bytes >= 1_000_000 ? `${(bytes / 1_000_000).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} MB` : `${fmtInt(Math.max(1, Math.round(bytes / 1000)))} KB`;
+const cache = (hours: number) => (hours >= 24 && hours % 24 === 0 ? `${hours / 24} gün` : hours >= 1 ? `${fmtInt(hours)} saat` : `${Math.round(hours * 60)} dakika`);
+const targets = (m: EnrichmentModule) => (m.target === "entity" ? "Varlık" : m.target === "claim" ? "İddia" : m.kind_labels.join(", "));
 
-/** Faz 30 — zenginleştirme ayarları, yerel veri setleri ve koşu geçmişi.
- *
- * Bu sayfanın varlık sebebi OPSEC: her modül bir üçüncü tarafa "şununla ilgileniyorum" der.
- * Hangisinin açık olduğu, hangi host'a gittiği ve ne zaman sorulduğu tek yerde görünmeli. */
+/** Zenginleştirme ayarları. Her modül üçüncü bir tarafa neyle ilgilendiğini söyler; hangisinin açık olduğu,
+ * nereye gittiği ve ne sorulduğu burada tek yerde görünür. */
 export default function EnrichmentPage() {
+  const { data, error, loading, reload } = useApi(() => api.enrichment.modules(), []);
+  const on = (data ?? []).filter((m) => m.enabled);
+  const active = on.filter((m) => m.opsec === "ACTIVE").length;
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-8">
-      <header>
-        <h1 className="font-display text-[2rem] font-semibold tracking-tight text-balance text-foreground">Zenginleştirme</h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-pretty text-text-secondary">
-          Seçicileri ve kurumları anahtarsız, herkese açık kaynaklarla zenginleştiren modüller. Pasif modüller üçüncü taraf bir
-          veritabanına sorar, hedefe dokunmaz — ama sorgu o servise ilgini gösterir. Aktif modüller hedefin kendi sunucusuna
-          istek atar ve varsayılan olarak kapalıdır. Her koşunun ham yanıtı SHA-256 ile saklanır.
-        </p>
-      </header>
-      <Modules />
+    <Page>
+      <PageHeader
+        title={!data ? "Zenginleştirme" : `${fmtInt(data.length)} modülün ${fmtInt(on.length)} tanesi açık${active ? `, ${fmtInt(active)} tanesi hedefe istek atıyor` : ", hiçbiri hedefe istek atmıyor"}`}
+        lead="Pasif modül üçüncü bir veritabanına sorar: hedef görmez, sorduğun servis görür. Aktif modül hedefin kendi sunucusuna istek atar ve sen açana kadar kapalıdır. Her yanıt SHA-256 özetiyle saklanır."
+      />
+      <Section title="Modüller" count={data?.length ?? null}>
+        {loading && !data && <SkeletonRows count={6} />}
+        {error && <ErrorState error={error} onRetry={reload} />}
+        {data && <Modules rows={data} reload={reload} />}
+      </Section>
       <Datasets />
       <RecentRuns />
-    </div>
+    </Page>
   );
 }
 
-function Modules() {
+function Modules({ rows, reload }: { rows: EnrichmentModule[]; reload: () => void }) {
   const toast = useToast();
-  const { data, error, loading, reload } = useApi(() => api.enrichment.modules(), []);
-
-  async function toggle(m: EnrichmentModule, enabled: boolean) {
+  const [busy, setBusy] = useState<string | null>(null);
+  async function act(name: string, run: () => Promise<unknown>, fallback: string) {
+    setBusy(name);
     try {
-      await api.enrichment.toggle(m.name, enabled);
+      await run();
       reload();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Değiştirilemedi", "error");
+      toast(errText(err, fallback), "error");
+    } finally {
+      setBusy(null);
     }
   }
-
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium uppercase tracking-wide text-text-tertiary">Modüller</h2>
-      {loading && <SkeletonRows count={6} />}
-      {error && <ErrorState error={error} onRetry={reload} />}
-      {data && (
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-white/[0.03] text-xs text-text-tertiary">
-              <tr>
-                <th className="px-3 py-2 font-medium">Açık</th>
-                <th className="px-3 py-2 font-medium">Modül</th>
-                <th className="hidden px-3 py-2 font-medium sm:table-cell">Hedef</th>
-                <th className="px-3 py-2 font-medium">OPSEC</th>
-                <th className="hidden px-3 py-2 font-medium md:table-cell">Gittiği host</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((m) => (
-                <tr key={m.name} className="border-t border-border align-top">
-                  <td className="px-3 py-2">
-                    <Checkbox checked={m.enabled} onCheckedChange={(v) => toggle(m, !!v)} aria-label={`${m.label} modülünü ${m.enabled ? "kapat" : "aç"}`} />
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="font-medium text-foreground">{m.label}</div>
-                    <div className="text-xs text-text-tertiary">{m.provider}</div>
-                    <div className="mt-0.5 max-w-md text-xs text-pretty text-text-secondary">{m.description}</div>
-                    {m.terms_note && <div className="mt-0.5 max-w-md text-[11px] text-priority-medium-text">{m.terms_note}</div>}
-                    {m.target === "entity" && m.enabled && m.opsec !== "ACTIVE" && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            await api.enrichment.bulk(m.name, "entity");
-                            toast(`${m.label} bütün varlıklarda arka planda çalışıyor (yalnız eksikler)`, "default");
-                          } catch (err) {
-                            toast(err instanceof Error ? err.message : "Başlatılamadı", "error");
-                          }
-                        }}
-                        className="mt-1 text-[11px] text-brand-accent-text hover:underline"
-                      >
-                        Bütün varlıklara uygula
-                      </button>
-                    )}
-                  </td>
-                  <td className="hidden px-3 py-2 text-xs text-text-secondary sm:table-cell">{m.target === "entity" ? "Kurum (varlık)" : m.target === "claim" ? "İddia" : m.kind_labels.join(", ")}</td>
-                  <td className="px-3 py-2">
-                    <OpsecBadge opsec={m.opsec} title={m.opsec_note} />
-                    <div className="mt-1 text-[11px] text-text-tertiary">önbellek {m.cache_hours >= 1 ? `${m.cache_hours} sa` : `${Math.round(m.cache_hours * 60)} dk`}</div>
-                  </td>
-                  <td className="hidden px-3 py-2 font-mono text-[11px] text-text-secondary md:table-cell">
-                    {m.hosts.length ? m.hosts.join(", ") : m.opsec === "LOCAL" ? "— (yerel)" : "hedefin kendisi"}
-                    {m.docs_url && (
-                      <a href={m.docs_url} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1 font-sans text-text-tertiary hover:text-foreground">
-                        belge <ExternalLink aria-hidden className="h-3 w-3" />
-                      </a>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+    <Table caption="Zenginleştirme modülleri" className="-mt-3">
+      <thead>
+        <tr>
+          <Th>Açık</Th>
+          <Th>Modül</Th>
+          <Th>Neyi sorar</Th>
+          <Th>Görünürlük</Th>
+          <Th>Nereye gider</Th>
+          <Th num>Yanıtı saklar</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((m) => (
+          <tr key={m.name}>
+            <Td>
+              <Checkbox
+                checked={m.enabled}
+                onCheckedChange={(v) => act(m.name, () => api.enrichment.toggle(m.name, v), "Modül değiştirilemedi.")}
+                aria-label={`${m.label} modülünü ${m.enabled ? "kapat" : "aç"}`}
+                className="mt-0.5"
+              />
+            </Td>
+            <Td className="min-w-72">
+              <span className={cn("font-medium", !m.enabled && "text-text-secondary")}>{m.label}</span>
+              {m.docs_url && (
+                <a href={m.docs_url} target="_blank" rel="noopener noreferrer" className="link ml-3 text-[0.8125rem]" aria-label={`${m.label} belgesi`}>
+                  {m.provider}
+                </a>
+              )}
+              {!m.docs_url && <span className="ml-3 text-[0.8125rem] text-text-tertiary">{m.provider}</span>}
+              <span className="mt-0.5 block max-w-lg text-[0.8125rem] leading-relaxed text-pretty text-text-secondary">{m.description}</span>
+              {m.terms_note && <span className="mt-0.5 block max-w-lg text-[0.8125rem] leading-relaxed text-pretty text-text-tertiary">Kullanım koşulu: {m.terms_note}</span>}
+              {m.target === "entity" && m.enabled && m.opsec !== "ACTIVE" && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  className="mt-2"
+                  disabled={busy === m.name}
+                  onClick={() =>
+                    act(
+                      m.name,
+                      async () => {
+                        await api.enrichment.bulk(m.name, "entity");
+                        toast(`${m.label} sorulmamış varlıklar için arka planda çalışıyor.`, "success");
+                      },
+                      "Toplu iş başlatılamadı."
+                    )
+                  }
+                >
+                  Bütün varlıklara sor
+                </Button>
+              )}
+            </Td>
+            <Td className="min-w-36 text-text-secondary">{targets(m)}</Td>
+            <Td>
+              <OpsecBadge opsec={m.opsec} title={m.opsec_note} />
+            </Td>
+            <Td className="min-w-40 font-mono text-xs leading-5 break-words text-text-secondary">
+              {m.hosts.length ? m.hosts.join(", ") : <span className="font-sans text-sm">{m.opsec === "LOCAL" ? "Dışarı çıkmaz" : "Hedefin sunucusu"}</span>}
+            </Td>
+            <Td num className="text-text-secondary">
+              {cache(m.cache_hours)}
+            </Td>
+          </tr>
+        ))}
+      </tbody>
+    </Table>
   );
 }
 
@@ -140,91 +148,105 @@ function Datasets() {
       setPolling(true);
       reload();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "İndirilemedi", "error");
+      toast(errText(err, "Liste indirilemedi."), "error");
     }
   }
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium uppercase tracking-wide text-text-tertiary">Yerel veri setleri</h2>
-      <p className="max-w-2xl text-sm text-pretty text-text-secondary">
-        Bu listeler bir kez indirilip bilgisayarında aranır: &quot;bu CVE sömürülüyor mu&quot; ya da &quot;bu kurum yaptırım listesinde
-        mi&quot; sorusu hiçbir servise gönderilmez. İndirilen dosyanın hash&apos;i saklanır; bir sonuç hangi tarihli listeyle bakıldığını söyler.
-      </p>
-      {loading && <SkeletonRows count={3} />}
+    <Section title="Yerel listeler" count={data?.length ?? null} hint="Bir kez indirilir ve bu bilgisayarda aranır. “Bu açık sömürülüyor mu” ya da “bu kurum yaptırım listesinde mi” sorusu hiçbir servise gitmez.">
+      {loading && !data && <SkeletonRows count={3} />}
       {error && <ErrorState error={error} onRetry={reload} />}
-      <ul className="grid gap-2 md:grid-cols-3">
+      <ul className="divide-y divide-line border-t border-line">
         {data?.map((d) => (
-          <li key={d.name} className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <Database aria-hidden className="h-4 w-4 text-text-tertiary" />
-              {d.label}
+          <li key={d.name} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3">
+            <div className="min-w-0">
+              <p>
+                <span className="font-medium">{d.label}</span>
+                <span className="ml-3 text-[0.8125rem] text-text-tertiary">
+                  {d.provider}, {d.license}
+                </span>
+              </p>
+              <p className="mt-0.5 text-[0.8125rem] text-text-secondary tabular-nums">
+                {d.downloaded ? (
+                  <>
+                    {fmtInt(d.records)} kayıt, {size(d.bytes)}, {fmtDateTime(d.downloaded_at)} indirildi
+                    {d.stale && <span className="text-priority-medium-text">. Eskimiş, yenile</span>}
+                  </>
+                ) : (
+                  "Henüz indirilmedi. İlgili modül ilk çalıştığında kendisi indirir."
+                )}
+              </p>
+              {d.last_error && <p className="mt-0.5 text-[0.8125rem] text-priority-critical-text">{d.last_error}</p>}
             </div>
-            <div className="text-xs text-text-tertiary">{d.provider} · {d.license}</div>
-            {d.downloaded ? (
-              <div className="font-mono text-[11px] text-text-secondary">
-                {d.records?.toLocaleString("tr-TR")} kayıt · {size(d.bytes)}
-                <br />
-                {d.downloaded_at && new Date(d.downloaded_at).toLocaleString("tr-TR")}
-                {d.stale && <span className="text-priority-medium-text"> · eskimiş</span>}
-              </div>
-            ) : (
-              <div className="text-xs text-text-secondary">Henüz indirilmedi — ilgili modül ilk çalıştığında kendisi indirir.</div>
-            )}
-            {d.last_error && <div className="text-xs text-priority-critical-text">{d.last_error}</div>}
-            <Button size="sm" variant="outline" className="mt-auto self-start" onClick={() => download(d.name)} disabled={d.downloading}>
-              {d.downloading ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> : <Download aria-hidden className="h-3.5 w-3.5" />}
+            <Button size="sm" variant="outline" onClick={() => download(d.name)} disabled={d.downloading} aria-label={`${d.label}: ${d.downloaded ? "yenile" : "indir"}`}>
               {d.downloading ? "İndiriliyor…" : d.downloaded ? "Yenile" : "İndir"}
             </Button>
           </li>
         ))}
       </ul>
-    </section>
+    </Section>
   );
+}
+
+const RUN_STATUS: Record<EnrichmentRun["status"], { label: string; cls: string }> = {
+  DONE: { label: "Tamamlandı", cls: "text-text-secondary" },
+  FAILED: { label: "Başarısız", cls: "text-priority-critical-text" },
+  RUNNING: { label: "Çalışıyor", cls: "text-foreground" },
+};
+
+function runTarget(r: EnrichmentRun) {
+  if (r.target_type === "claim") return { href: `/claims/view?id=${r.target_id.replace(/^claim:/, "")}`, label: "Bir iddia", mono: false };
+  if (r.target_type === "entity") return { href: `/entities/${r.target_id.replace(/^entity:/, "")}`, label: "Bir varlık", mono: false };
+  return { href: selectorHref(r.target_id), label: r.target_id.slice(r.target_id.indexOf(":") + 1), mono: true };
 }
 
 function RecentRuns() {
   const { data, error, loading, reload } = useApi(() => api.enrichment.recent(60), []);
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium uppercase tracking-wide text-text-tertiary">Son koşular</h2>
-      {loading && <SkeletonRows count={4} />}
+    <Section title="Son sorgular" count={data?.length ?? null}>
+      {loading && !data && <SkeletonRows count={4} />}
       {error && <ErrorState error={error} onRetry={reload} />}
-      {data && data.length === 0 && (
-        <EmptyState title="Henüz koşu yok" description="Bir seçicinin sayfasındaki Zenginleştirme sekmesinden bir modül çalıştır." />
+      {data?.length === 0 && <EmptyState title="Henüz sorgu yok" description="Bir seçicinin sayfasındaki Zenginleştirme sekmesinden bir modül çalıştır." />}
+      {!!data?.length && (
+        <Table caption="Son sorgular" className="-mt-3">
+          <thead>
+            <tr>
+              <Th>Modül</Th>
+              <Th>Neyi sordu</Th>
+              <Th>Görünürlük</Th>
+              <Th>Sonuç</Th>
+              <Th num>Zaman</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((r) => {
+              const t = runTarget(r);
+              return (
+                <tr key={r.id}>
+                  <Td>{r.module_label}</Td>
+                  <Td className="max-w-sm min-w-48">
+                    <Link href={t.href} className={cn("break-all hover:underline", t.mono && "font-mono text-xs")}>
+                      {t.label}
+                    </Link>
+                  </Td>
+                  <Td>
+                    <OpsecBadge opsec={r.opsec} />
+                  </Td>
+                  <Td className={RUN_STATUS[r.status].cls}>
+                    {RUN_STATUS[r.status].label}
+                    {r.error && <span className="mt-0.5 block max-w-sm text-[0.8125rem]">{r.error}</span>}
+                  </Td>
+                  <Td num className="text-text-secondary">
+                    <time dateTime={r.started_at} title={fmtDateTime(r.started_at)}>
+                      {fmtRelative(r.started_at)}
+                    </time>
+                  </Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
       )}
-      {data && data.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
-          {data.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
-              {r.status === "DONE" ? (
-                <ShieldCheck aria-label="başarılı" className="h-4 w-4 text-confidence-supported-text" />
-              ) : r.status === "FAILED" ? (
-                <ShieldX aria-label="başarısız" className="h-4 w-4 text-priority-critical-text" />
-              ) : (
-                <Loader2 aria-label="çalışıyor" className="h-4 w-4 animate-spin text-text-tertiary" />
-              )}
-              <span className="text-foreground">{r.module_label}</span>
-              <OpsecBadge opsec={r.opsec} />
-              {r.target_type === "selector" ? (
-                <Link href={selectorHref(r.target_id)} className="min-w-0 truncate font-mono text-xs text-text-secondary hover:text-foreground">
-                  {r.target_id}
-                </Link>
-              ) : r.target_type === "claim" ? (
-                <Link href={`/claims/view?id=${r.target_id.slice(6)}`} className="text-xs text-text-secondary hover:text-foreground">
-                  claim
-                </Link>
-              ) : (
-                <Link href={`/entities/${r.target_id.slice(7)}`} className="text-xs text-text-secondary hover:text-foreground">
-                  entity
-                </Link>
-              )}
-              <span className="ml-auto font-mono text-[11px] text-text-tertiary">{new Date(r.started_at).toLocaleString("tr-TR")}</span>
-              {r.error && <span className="w-full text-xs text-priority-critical-text">{r.error}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    </Section>
   );
 }

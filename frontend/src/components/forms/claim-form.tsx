@@ -1,166 +1,86 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
 import { api } from "@/lib/api";
-import { useApi } from "@/lib/use-api";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { firstLine } from "@/lib/format";
+import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
+import { SourcePicker } from "@/components/forms/pickers";
 import { SearchablePicker } from "@/components/forms/searchable-picker";
+import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 
-interface RelatedClaim {
-  id: string;
-  text: string;
-}
-
-/** Entity/Event sayfalarından "Yeni iddia" — source seçimi + corroborates/contradicts/
- * supersedes ilişkilendirmesi dahil (Faz 10 B3). `relatedClaims`, çağıran sayfanın recall'undan
- * gelir (о entity/event'e ait claim'lerle sınırlı — tüm claim listesini çekmek gereksiz). */
-export function NewClaimDialog({
-  aboutEntityId,
-  aboutEventId,
-  relatedClaims,
-  onCreated,
-}: {
+type Props = {
   aboutEntityId?: string;
   aboutEventId?: string;
-  relatedClaims: RelatedClaim[];
+  /** Aynı kaydın iddiaları: doğrulama, çelişki ve yerine geçme bunlar arasından seçilir. */
+  relatedClaims: { id: string; text: string }[];
   onCreated: () => void;
-}) {
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const { data: sources } = useApi(() => (open ? api.sources.list() : Promise.resolve([])), [open]);
+};
 
+export function NewClaimDialog(props: Props) {
+  return (
+    <FormDialog
+      wide
+      trigger={<Button size="sm">Yeni iddia</Button>}
+      title="Yeni iddia"
+      description="Güven puanını sen girmezsin; kaynağın güvenilirliğinden, doğrulayan iddialardan ve kanıttan hesaplanır."
+    >
+      <Body {...props} />
+    </FormDialog>
+  );
+}
+
+function Body({ aboutEntityId, aboutEventId, relatedClaims, onCreated }: Props) {
+  const toast = useToast();
   const [text, setText] = useState("");
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [corroborates, setCorroborates] = useState<string[]>([]);
   const [contradicts, setContradicts] = useState<string[]>([]);
   const [supersedes, setSupersedes] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const sourceItems = (sources ?? []).map((s) => ({ id: s.id, label: s.name, sublabel: s.source_type }));
-  const claimItems = relatedClaims.map((c) => ({ id: c.id, label: c.text.slice(0, 60) }));
-
-  function reset() {
-    setText("");
-    setSourceId(null);
-    setCorroborates([]);
-    setContradicts([]);
-    setSupersedes(null);
-    setError(null);
-  }
-
-  async function submit() {
-    if (!text.trim() || !sourceId) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await api.claims.create({
-        text: text.trim(),
-        source_id: sourceId,
-        about_entity_id: aboutEntityId ?? null,
-        about_event_id: aboutEventId ?? null,
-        corroborates,
-        contradicts,
-        supersedes,
-      });
-      toast("İddia eklendi", "success");
-      reset();
-      setOpen(false);
-      onCreated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Bilinmeyen hata");
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const items = relatedClaims.map((c) => ({ id: c.id, label: firstLine(c.text, 140) }));
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) reset();
+    <DialogForm
+      submitLabel="İddiayı ekle"
+      busyLabel="Ekleniyor…"
+      ready={!!text.trim() && !!sourceId}
+      onSubmit={async () => {
+        await api.claims.create({
+          text: text.trim(),
+          source_id: sourceId as string,
+          about_entity_id: aboutEntityId ?? null,
+          about_event_id: aboutEventId ?? null,
+          corroborates,
+          contradicts,
+          supersedes,
+        });
+        toast("İddia eklendi.", "success");
+        onCreated();
       }}
     >
-      <DialogTrigger
-        render={
-          <Button size="sm" variant="outline">
-            <Plus aria-hidden className="h-4 w-4" />
-            Yeni iddia
-          </Button>
-        }
-      />
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Yeni iddia ekle</DialogTitle>
-          <DialogDescription>Bir kaynağa dayanan yeni bir iddia kaydeder. Güven skoru, kaynağın güvenilirliğinden ve kurulan bağlardan hesaplanır.</DialogDescription>
-        </DialogHeader>
-        <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto pr-1">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="claim-text">Metin</Label>
-            <Textarea
-              id="claim-text"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="İddia edilen bilgi…"
-              rows={3}
-            />
+      <Field id="iddia-metin" label="Ne iddia ediliyor?">
+        <Textarea id="iddia-metin" value={text} onChange={(e) => setText(e.target.value)} rows={3} />
+      </Field>
+      <Field id="iddia-kaynak" label="Kim söylüyor?">
+        <SourcePicker id="iddia-kaynak" value={sourceId} onChange={setSourceId} />
+      </Field>
+      {items.length > 0 && (
+        <Disclosure label="Var olan iddialarla ilişkisi">
+          <div className="flex flex-col gap-4 pt-3">
+            <Field id="iddia-dogrular" label="Doğruladığı iddialar" optional>
+              <SearchablePicker id="iddia-dogrular" multiple items={items} value={corroborates} onChange={setCorroborates} placeholder="İddia ara" />
+            </Field>
+            <Field id="iddia-celisir" label="Çeliştiği iddialar" optional>
+              <SearchablePicker id="iddia-celisir" multiple items={items} value={contradicts} onChange={setContradicts} placeholder="İddia ara" />
+            </Field>
+            <Field id="iddia-yerine" label="Yerini aldığı iddia" optional hint="Eski iddia silinmez, geçerlilik aralığı kapanır.">
+              <SearchablePicker id="iddia-yerine" items={items} value={supersedes} onChange={setSupersedes} placeholder="İddia ara" />
+            </Field>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="claim-form-kaynak-1">Kaynak</Label>
-            <SearchablePicker id="claim-form-kaynak-1" items={sourceItems} value={sourceId} onChange={setSourceId} placeholder="Kaynak ara…" />
-          </div>
-          {claimItems.length > 0 && (
-            <>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="claim-form-dog-ruladig-i-claimler-corro-2">Doğruladığı iddialar</Label>
-                <SearchablePicker
-                  id="claim-form-dog-ruladig-i-claimler-corro-2"
-                  items={claimItems}
-                  value={corroborates}
-                  onChange={setCorroborates}
-                  multiple
-                  placeholder="İddia ara…"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="claim-form-c-elis-tig-i-claimler-contra-3">Çeliştiği iddialar</Label>
-                <SearchablePicker
-                  id="claim-form-c-elis-tig-i-claimler-contra-3"
-                  items={claimItems}
-                  value={contradicts}
-                  onChange={setContradicts}
-                  multiple
-                  placeholder="İddia ara…"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="claim-form-yerini-aldig-i-claim-superse-4">Yerini aldığı iddia</Label>
-                <SearchablePicker id="claim-form-yerini-aldig-i-claim-superse-4" items={claimItems} value={supersedes} onChange={setSupersedes} placeholder="İddia ara…" />
-              </div>
-            </>
-          )}
-          {error && <p className="text-sm text-priority-critical-text">{error}</p>}
-        </div>
-        <DialogFooter>
-          <Button onClick={submit} disabled={submitting || !text.trim() || !sourceId}>
-            {submitting ? "Ekleniyor…" : "Ekle"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </Disclosure>
+      )}
+    </DialogForm>
   );
 }

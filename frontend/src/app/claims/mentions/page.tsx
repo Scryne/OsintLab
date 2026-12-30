@@ -1,243 +1,197 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, X } from "lucide-react";
+import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
-import { useApi } from "@/lib/use-api";
-import type { ClaimMentionGroup } from "@/lib/types";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { EmptyState, ErrorState } from "@/components/ui/state";
-import { SkeletonRows } from "@/components/ui/skeleton";
-import { ConfidenceBadge } from "@/components/provenance/confidence";
-import { useToast } from "@/components/ui/toast";
+import { errText, firstLine, fmtInt, matches, restLines } from "@/lib/format";
 import { entityTypeLabel } from "@/lib/labels";
-
-type Decision = { claim_id: string; entity_id: string; action: "CONFIRM" | "REJECT"; matched_on: string };
+import { useApi } from "@/lib/use-api";
+import { PageHeader, RawText } from "@/components/desk/page";
+import { DetailPane, ListRow, SelectionBar, Workbench, useListKeys, useSelection } from "@/components/desk/workbench";
+import { ConfidenceBadge } from "@/components/provenance/confidence";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state";
+import { useToast } from "@/components/ui/toast";
 
 const pairKey = (claimId: string, entityId: string) => `${claimId}::${entityId}`;
 
-/** Faz 21 — Claim ↔ Entity çoklu bağ.
- *
- * Ölçüm (2026-09-08): 58 entity'nin 52'si claim metinlerinde geçiyordu ve hiçbirinin bir
- * claim bağı yoktu. Sebep ilgisizlik değil, `ABOUT_ENTITY`nin tekil kullanılması: bir claim
- * yalnızca tek bir şey "hakkında" olabiliyordu, oysa gerçek bir claim ortalama 2.48
- * entity'ye değiyor. Ölçülen 134 değmenin en fazla 54'ü graf'a girebiliyordu.
- *
- * Bu ekran o farkı kapatıyor. Karar claim ekseninde gruplu, çünkü orada ucuz: metne bir kez
- * bakıp "evet bu üçü de geçiyor" demek, aynı üç çifti üç ayrı satırda değerlendirmekten
- * hızlıdır (Faz 16'nın dersi).
- */
+/** Bağ adayları: bir iddia tek bir şey hakkındadır ama birden çok varlığa değer. Karar iddia
+ * ekseninde gruplu, çünkü metne bir kez bakıp bütün adları işaretlemek orada ucuz. */
 export default function MentionsPage() {
   const toast = useToast();
   const { data, error, loading, reload } = useApi(() => api.claims.mentionCandidates(), []);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [opened, setOpened] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const groups = useMemo(() => data ?? [], [data]);
-  const allPairs = useMemo(
-    () => groups.flatMap((g) => g.candidates.map((c) => pairKey(g.claim_id, c.entity_id))),
-    [groups]
-  );
-  const visible = useMemo(() => new Set(allPairs), [allPairs]);
-  const activeSelection = useMemo(() => selected.filter((k) => visible.has(k)), [selected, visible]);
-
-  const pairIndex = useMemo(() => {
-    const map = new Map<string, Decision>();
-    for (const g of groups) {
-      for (const c of g.candidates) {
-        map.set(pairKey(g.claim_id, c.entity_id), {
-          claim_id: g.claim_id,
-          entity_id: c.entity_id,
-          action: "CONFIRM",
-          matched_on: c.matched_on,
-        });
-      }
-    }
-    return map;
-  }, [groups]);
+  const groups = useMemo(() => (data ?? []).filter((g) => matches(query, g.text, ...g.candidates.map((c) => c.name))), [data, query]);
+  const matchedOn = useMemo(() => new Map(groups.flatMap((g) => g.candidates.map((c) => [pairKey(g.claim_id, c.entity_id), c.matched_on] as const))), [groups]);
+  const total = (data ?? []).reduce((n, g) => n + g.candidates.length, 0);
+  const selection = useSelection([...matchedOn.keys()]);
+  const found = groups.findIndex((g) => g.claim_id === currentId);
+  const index = found >= 0 ? found : 0;
+  const current = groups[index] ?? null;
+  const keysOf = (g: (typeof groups)[number]) => g.candidates.map((c) => pairKey(g.claim_id, c.entity_id));
 
   async function decide(keys: string[], action: "CONFIRM" | "REJECT") {
-    if (keys.length === 0) return;
-    const decisions = keys
-      .map((k) => pairIndex.get(k))
-      .filter((d): d is Decision => Boolean(d))
-      .map((d) => ({ ...d, action }));
+    if (!keys.length || busy) return;
     setBusy(true);
     try {
-      const res = await api.claims.decideMentions(decisions);
-      toast(
-        action === "CONFIRM" ? `${res.confirmed} bağ kuruldu` : `${res.rejected} öneri reddedildi`,
-        "success"
+      const res = await api.claims.decideMentions(
+        keys.map((k) => {
+          const [claim_id, entity_id] = k.split("::");
+          return { claim_id, entity_id, action, matched_on: matchedOn.get(k) };
+        })
       );
-      setSelected([]);
+      if (current && keysOf(current).every((k) => keys.includes(k))) setCurrentId(groups[index + 1]?.claim_id ?? null);
+      selection.clear();
+      toast(action === "CONFIRM" ? `${fmtInt(res.confirmed)} bağ kuruldu.` : `${fmtInt(res.rejected)} öneri reddedildi.`, "success");
       reload();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "İşlem başarısız", "error");
+      toast(errText(err, "Karar kaydedilemedi."), "error");
     } finally {
       setBusy(false);
     }
   }
 
-  const pairCount = allPairs.length;
+  /** Bölmede işaretli varsa yalnız onlar, yoksa iddianın bütün adayları. */
+  const scope = current ? (keysOf(current).some(selection.has) ? keysOf(current).filter(selection.has) : keysOf(current)) : [];
+  useListKeys({
+    count: groups.length,
+    index,
+    setIndex: (i) => setCurrentId(groups[i].claim_id),
+    keys: { b: () => decide(scope, "CONFIRM"), r: () => decide(scope, "REJECT") },
+  });
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <header>
-        <h1 className="font-display text-[2rem] font-semibold tracking-tight text-balance text-foreground">
-          Bağ Adayları
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-text-secondary">
-          Bir iddia yalnızca tek bir şey <em>hakkında</em> olabilir, ama birden çok şeye
-          <em> değebilir</em>. Aşağıdaki adaylar iddia metninde adı geçen varlıklar. Onaylananlar o varlığın sayfasında ve vault notunda görünür — ama iddianın
-          öznesi olarak değil, adı geçen kayıt olarak.
-        </p>
-      </header>
-
-      {pairCount > 0 && (
-        <div
-          className={
-            activeSelection.length
-              ? "glass-panel sticky top-3 z-20 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3"
-              : "flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3"
-          }
-        >
-          <Checkbox
-            checked={activeSelection.length === pairCount && pairCount > 0}
-            indeterminate={activeSelection.length > 0 && activeSelection.length < pairCount}
-            onCheckedChange={(on) => setSelected(on ? allPairs : [])}
-            aria-label="Tüm bağ adaylarını seç"
-          />
-          <span className="text-sm text-text-secondary">
-            {activeSelection.length ? (
-              <>
-                <strong className="tabular-nums text-foreground">{activeSelection.length}</strong> bağ seçili
-              </>
-            ) : (
-              <>
-                <span className="tabular-nums text-foreground">{pairCount}</span> aday bağ ·{" "}
-                {groups.length} claim
-              </>
-            )}
-          </span>
-          <div className="ml-auto flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => decide(activeSelection, "REJECT")}
-              disabled={busy || activeSelection.length === 0}
-            >
-              <X aria-hidden className="h-4 w-4" />
-              Reddet
-            </Button>
-            <Button size="sm" onClick={() => decide(activeSelection, "CONFIRM")} disabled={busy || activeSelection.length === 0}>
-              <Check aria-hidden className="h-4 w-4" />
-              Bağla
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {loading && <SkeletonRows />}
-      {error && <ErrorState error={error} onRetry={reload} />}
-      {!loading && !error && pairCount === 0 && (
-        <EmptyState
-          title="Bekleyen bağ adayı yok"
-          description="Liste eritilmiş. Yeni iddialar eklendikçe ya da yeni varlıklar onaylandıkça yeni adaylar burada belirir."
+    <Workbench
+      listLabel="Bağ adayı olan iddialar"
+      detailTitle={current ? firstLine(current.text, 80) : "İddia"}
+      open={opened && !!current}
+      onClose={() => setOpened(false)}
+      header={
+        <PageHeader
+          title={!data ? "Bağ Adayları" : total ? `${fmtInt(data.length)} iddiada ${fmtInt(total)} varlık bağı bekliyor` : "Bekleyen bağ adayı yok"}
+          lead="Bağladığın iddia o varlığın sayfasında ve Obsidian notunda görünür; öznesi olarak değil, adı geçen kayıt olarak."
         />
-      )}
-
-      <div className="flex flex-col gap-3">
-        {groups.map((group) => (
-          <ClaimGroup
-            key={group.claim_id}
-            group={group}
-            selected={selected}
-            onToggle={(key, on) =>
-              setSelected((prev) => (on ? [...new Set([...prev, key])] : prev.filter((k) => k !== key)))
+      }
+      toolbar={
+        <SelectionBar>
+          <Checkbox checked={selection.all} indeterminate={selection.some && !selection.all} onCheckedChange={selection.setAll} aria-label="Görünen bütün bağ adaylarını seç" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Metin ya da varlık ara" aria-label="Bağ adaylarında ara" className="h-7 min-w-32 flex-1" />
+          {selection.some && (
+            <>
+              <span className="text-[0.8125rem] tabular-nums">{fmtInt(selection.selected.length)} bağ seçili</span>
+              <Button size="sm" disabled={busy} onClick={() => decide(selection.selected, "CONFIRM")}>
+                Bağla
+              </Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => decide(selection.selected, "REJECT")}>
+                Reddet
+              </Button>
+            </>
+          )}
+        </SelectionBar>
+      }
+      list={
+        <>
+          {loading && !data && <SkeletonRows count={8} className="px-4 md:pl-8" />}
+          {error && (
+            <div className="p-4 md:pl-8">
+              <ErrorState error={error} onRetry={reload} />
+            </div>
+          )}
+          {data && groups.length === 0 && (
+            <div className="px-4 md:pl-8">
+              <EmptyState title={query ? "Bu aramada aday yok" : "Liste eridi"} description={query ? "Aramayı gevşet." : "Yeni iddia ya da varlık eklendikçe adaylar burada belirir."} />
+            </div>
+          )}
+          <ol>
+            {groups.map((g, i) => {
+              const n = keysOf(g).filter(selection.has).length;
+              return (
+                <ListRow
+                  key={g.claim_id}
+                  id={`iddia-${g.claim_id}`}
+                  active={i === index}
+                  label={firstLine(g.text)}
+                  onOpen={() => {
+                    setCurrentId(g.claim_id);
+                    setOpened(true);
+                  }}
+                  lead={
+                    <Checkbox
+                      checked={n === g.candidates.length}
+                      indeterminate={n > 0 && n < g.candidates.length}
+                      onCheckedChange={(on) => keysOf(g).forEach((k) => selection.toggle(k, on))}
+                      aria-label={`Bu iddianın bütün adaylarını seç: ${firstLine(g.text, 60)}`}
+                    />
+                  }
+                >
+                  <span className="line-clamp-2 leading-snug break-words">{firstLine(g.text)}</span>
+                  <span className="mt-1 block text-[0.8125rem] text-text-secondary">{g.candidates.map((c) => c.name).join(", ")}</span>
+                </ListRow>
+              );
+            })}
+          </ol>
+        </>
+      }
+      detail={
+        current ? (
+          <DetailPane
+            key={current.claim_id}
+            actions={
+              <>
+                <Button disabled={busy} onClick={() => decide(scope, "CONFIRM")}>
+                  {scope.length === current.candidates.length ? "Hepsini bağla" : `${scope.length} varlığı bağla`} <Kbd>B</Kbd>
+                </Button>
+                <Button variant="outline" disabled={busy} onClick={() => decide(scope, "REJECT")}>
+                  {scope.length === current.candidates.length ? "Hepsini reddet" : `${scope.length} öneriyi reddet`} <Kbd>R</Kbd>
+                </Button>
+              </>
             }
-            onDecide={decide}
-            busy={busy}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ClaimGroup({
-  group,
-  selected,
-  onToggle,
-  onDecide,
-  busy,
-}: {
-  group: ClaimMentionGroup;
-  selected: string[];
-  onToggle: (key: string, on: boolean) => void;
-  onDecide: (keys: string[], action: "CONFIRM" | "REJECT") => void;
-  busy: boolean;
-}) {
-  const keys = group.candidates.map((c) => pairKey(group.claim_id, c.entity_id));
-  const lines = group.text.split("\n").filter((l) => l.trim());
-
-  return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ConfidenceBadge state={group.knowledge_state} confidence={group.confidence} />
-          {group.source_name && <span className="text-xs text-text-tertiary">{group.source_name}</span>}
-          {/* Öznesi olmayan claim'ler Faz 18'de olaya bağlananlar; bunu söylemek şart,
-              yoksa "özne yok" bir eksiklik gibi okunur. */}
-          <span className="text-xs text-text-tertiary">
-            {group.subject_name ? `öznesi: ${group.subject_name}` : "öznesi bir olay"}
-          </span>
-        </div>
-        {/* Q22: toplanan içerik veri, talimat değil — burada yalnızca okunuyor. */}
-        <p className="mt-1.5 text-sm font-medium text-pretty text-foreground">{lines[0]}</p>
-        {lines[1] && <p className="mt-1 text-xs leading-relaxed text-pretty text-text-tertiary">{lines[1]}</p>}
-      </div>
-
-      <ul className="flex flex-wrap gap-2">
-        {group.candidates.map((c) => {
-          const key = pairKey(group.claim_id, c.entity_id);
-          const checked = selected.includes(key);
-          return (
-            <li
-              key={key}
-              className="flex items-center gap-2 rounded-lg border border-border bg-surface-raised/40 px-2.5 py-1.5"
-            >
-              <Checkbox
-                checked={checked}
-                onCheckedChange={(on) => onToggle(key, Boolean(on))}
-                aria-label={`Bağ adayı: ${c.name}`}
-              />
-              <Link href={`/entities/${c.entity_id}`} className="text-sm text-foreground hover:underline">
-                {c.name}
-              </Link>
-              <Badge variant="outline">{entityTypeLabel(c.entity_type)}</Badge>
-              {/* Eşleşme adın kendisi olmayabilir: Faz 20'de kurulan alias'lar üzerinden de
-                  gelebilir ("GPT-6 Astra" → Astra). Hangisi olduğu söylenmezse öneri
-                  denetlenemez hale gelir. */}
-              {c.matched_on !== c.name && (
-                <span className="font-mono text-[10px] text-text-tertiary">“{c.matched_on}”</span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="outline" onClick={() => onDecide(keys, "CONFIRM")} disabled={busy}>
-          <Check aria-hidden className="h-4 w-4" />
-          Hepsini bağla ({keys.length})
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => onDecide(keys, "REJECT")} disabled={busy}>
-          Hepsini reddet
-        </Button>
-      </div>
-    </div>
+          >
+            <div className="max-lg:pr-10">
+              <h2 className="font-display text-xl leading-snug font-medium text-pretty break-words">
+                <Link href={`/claims/view?id=${encodeURIComponent(current.claim_id)}`} className="hover:underline hover:decoration-line-strong hover:underline-offset-4">
+                  {firstLine(current.text, 400)}
+                </Link>
+              </h2>
+              <p className="mt-2 flex flex-wrap items-center gap-x-4 text-[0.8125rem] text-text-secondary">
+                <ConfidenceBadge state={current.knowledge_state} confidence={current.confidence} />
+                {current.source_name}
+                <span>{current.subject_name ? `Hakkında: ${current.subject_name}` : "Bir olay hakkında"}</span>
+              </p>
+            </div>
+            <section>
+              <h3 className="section-title border-b border-line pb-2">Adı geçen varlıklar</h3>
+              <ul className="divide-y divide-line">
+                {current.candidates.map((c) => {
+                  const key = pairKey(current.claim_id, c.entity_id);
+                  return (
+                    <li key={key} className="flex items-center gap-3 py-2.5">
+                      <Checkbox checked={selection.has(key)} onCheckedChange={(on) => selection.toggle(key, on)} aria-label={`Bağ adayı: ${c.name}`} />
+                      <Link href={`/entities/${c.entity_id}`} className="min-w-0 flex-1 break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                        {c.name}
+                        {/* Eşleşme diğer ad üzerinden geldiyse söylenir, yoksa öneri denetlenemez. */}
+                        {c.matched_on !== c.name && <span className="ml-2 text-text-tertiary">metinde “{c.matched_on}”</span>}
+                      </Link>
+                      <span className="text-[0.8125rem] text-text-tertiary">{entityTypeLabel(c.entity_type)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+            {restLines(current.text) && <RawText className="max-h-96 overflow-y-auto">{restLines(current.text)}</RawText>}
+          </DetailPane>
+        ) : (
+          <p className="px-8 py-10 text-text-secondary">{loading ? "Yükleniyor…" : "Gösterilecek iddia yok."}</p>
+        )
+      }
+    />
   );
 }
