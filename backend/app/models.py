@@ -199,6 +199,8 @@ class GraphEdge(BaseModel):
     # relation | involved_in | same_as
     kind: str
     label: str
+    # Yalnız `relation`: kullanıcının ilişkiye verdiği güven.
+    confidence: float | None = None
 
 
 class EntityGraph(BaseModel):

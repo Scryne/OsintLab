@@ -99,3 +99,27 @@ def test_contradiction_changes_state_not_score(client, make_source, make_claim):
         after = client.get(f"/claims/{before['id']}").json()
         assert after["knowledge_state"] == "CONTRADICTED"
         assert after["confidence"] == before["confidence"]
+
+
+def test_basis_matches_explain_and_follows_writes(client, make_source, make_claim):
+    """Toplu döküm tek iddianın hesabıyla aynı olmalı ve yeni bağdan sonra eskimemeli."""
+    first = make_claim(make_source(reliability=0.7)["id"])
+
+    def basis(cid):
+        return next(b for b in client.get("/claims/basis").json() if b["claim_id"] == cid)
+
+    assert basis(first["id"])["parts"] == {"source_quality": 0.28, "independence": 0.0, "evidence": 0.0, "corroboration": 0.0}
+
+    second = make_claim(make_source(reliability=0.9)["id"], corroborates=[first["id"]])
+    row, explain = basis(first["id"]), client.get(f"/claims/{first['id']}/explain").json()
+    assert row["corroborated_by"] == [second["id"]]
+    assert row["confidence"] == explain["confidence"]
+    assert row["parts"] == {k: round(explain[k] * w, 4) for k, w in explain["weights"].items()}
+    assert abs(sum(row["parts"].values()) - row["confidence"]) < 0.001
+
+
+def test_graph_edges_carry_relation_confidence(client, make_entity):
+    a, b = make_entity(), make_entity()
+    client.post(f"/entities/{a['id']}/relations", json={"to_entity_id": b["id"], "relation_type": "sahibi", "confidence": 0.7})
+    edge = next(e for e in client.get("/entities/relations/graph").json()["edges"] if e["source"] == a["id"])
+    assert edge["confidence"] == 0.7

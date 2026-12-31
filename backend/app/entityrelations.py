@@ -256,11 +256,12 @@ def entity_graph(conn) -> dict:
             "target": row["b"],
             "kind": "relation",
             "label": row["relation_type"],
+            "confidence": row["confidence"],
         }
         for row in fetch_all(
             conn.execute(
                 "MATCH (a:Entity)-[r:ENTITY_RELATION]->(b:Entity) WHERE r.status = 'ACTIVE' "
-                "RETURN a.id AS a, b.id AS b, r.relation_type AS relation_type"
+                "RETURN a.id AS a, b.id AS b, r.relation_type AS relation_type, r.confidence AS confidence"
             )
         )
     ]

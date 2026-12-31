@@ -3,8 +3,15 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.confidence import ConfidenceResult, compute_confidence
-from app.db import fetch_all, fetch_one, get_connection, graph_lock, locked
+from app.confidence import (
+    CORROBORATION_WEIGHT,
+    EVIDENCE_WEIGHT,
+    INDEPENDENCE_WEIGHT,
+    SOURCE_QUALITY_WEIGHT,
+    ConfidenceResult,
+    compute_confidence,
+)
+from app.db import data_version, fetch_all, fetch_one, get_connection, graph_lock, locked
 from app.lineage import resolve_independent_root
 from app.corroboration import find_candidates, find_observation_candidates
 from app.eventcluster import recompute_event_confidence, set_claim_about
@@ -461,6 +468,57 @@ def create_claim_record(conn, payload: ClaimCreate) -> Claim:
         title=f"Yeni iddia: {claim_headline(payload.text)}",
     )
     return get_claim(claim_id)
+
+
+_basis_cache: tuple[int, list[dict]] | None = None
+
+
+@router.get("/basis")
+def list_claim_basis() -> list[dict]:
+    """Her iddianın puanının dökümü, tek istekte (salt okunur). `/explain` ile aynı hesap: arayüz her
+    listede puanın neyden oluştuğunu çiziyor, iddia başına ayrı `/explain` isteği atmasın diye var.
+
+    `parts` ağırlıklı katkıdır; toplamları `confidence`'tan büyükse fark, çürüten kanıtın düşürdüğü
+    paydır. Graf değişmedikçe yeniden hesaplanmaz."""
+    global _basis_cache
+    version = data_version()
+    if _basis_cache and _basis_cache[0] == version:
+        return _basis_cache[1]
+    conn = get_connection()
+
+    def links(query: str) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for row in fetch_all(conn.execute(query)):
+            out.setdefault(row["claim_id"], []).append(row["other_id"])
+        return out
+
+    agrees = links("MATCH (o:Claim)-[:CORROBORATES]->(c:Claim) RETURN DISTINCT c.id AS claim_id, o.id AS other_id")
+    disputes = links(
+        "MATCH (c:Claim)-[r:CLAIM_CONTRADICTS]-(o:Claim) WHERE r.status = 'UNRESOLVED' "
+        "RETURN DISTINCT c.id AS claim_id, o.id AS other_id"
+    )
+    supports = links("MATCH (e:Evidence)-[:SUPPORTS]->(c:Claim) RETURN DISTINCT c.id AS claim_id, e.id AS other_id")
+    against = links("MATCH (e:Evidence)-[:CONTRADICTS]->(c:Claim) RETURN DISTINCT c.id AS claim_id, e.id AS other_id")
+
+    out = []
+    for row in fetch_all(conn.execute("MATCH (c:Claim) RETURN c.id AS id ORDER BY c.created_at")):
+        r = _gather_confidence_inputs(conn, row["id"])
+        out.append({
+            "claim_id": row["id"],
+            "confidence": r.confidence,
+            "parts": {
+                "source_quality": round(SOURCE_QUALITY_WEIGHT * r.source_quality, 4),
+                "independence": round(INDEPENDENCE_WEIGHT * r.independence, 4),
+                "evidence": round(EVIDENCE_WEIGHT * r.evidence, 4),
+                "corroboration": round(CORROBORATION_WEIGHT * r.corroboration, 4),
+            },
+            "corroborated_by": agrees.get(row["id"], []),
+            "contradicts": disputes.get(row["id"], []),
+            "evidence_for": supports.get(row["id"], []),
+            "evidence_against": against.get(row["id"], []),
+        })
+    _basis_cache = (version, out)
+    return out
 
 
 @router.get("", response_model=list[Claim])
