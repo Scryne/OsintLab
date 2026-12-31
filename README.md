@@ -7,7 +7,7 @@ ondan çıkan iddiayı kanıtıyla birlikte tartar. Üç ilke: önce kanıt, ge�
 
 Her iddianın puanı bir cetvelde durur ve hesabı açılır: kaynağın güvenilirliği 0,40, bağımsızlık 0,25, kanıt 0,20,
 doğrulama 0,15. Tek kaynak en çok 0,40 alır; 0,45 eşiği ancak ikinci bir bağımsız kaynakla ya da kanıtla geçilir.
-Renk arayüzde yalnız iki şeyi söyler: güven ve öncelik.
+Arayüzde beş renk bir iddianın dayanağını söyler: kaynak, bağımsız kaynak, belge, doğrulayan iddia ve eksik.
 
 | | |
 |---|---|

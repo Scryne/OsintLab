@@ -220,9 +220,6 @@ function Item({ item, onChanged }: { item: EvidenceVaultItem; onChanged: () => v
         </div>
       </div>
       {read && <Injection evidenceId={item.id} />}
-      <div className="mt-2">
-        {image ? <MediaPanel evidenceId={item.id} /> : read && <DocumentFingerprint evidenceId={item.id} />}
-      </div>
       </div>
       {item.linked_claims.length === 0 ? (
         <p className="text-sm text-text-tertiary">Hiçbir iddiaya bağlı değil, bu haliyle hiçbir puanı etkilemiyor.</p>
@@ -245,6 +242,8 @@ function Item({ item, onChanged }: { item: EvidenceVaultItem; onChanged: () => v
           ))}
         </ul>
       )}
+      {/* Künye ve görsel analizi geniştir: dar karta sığmaz, satırın bütününü kullanır. */}
+      {(image || read) && <div className="min-w-0 lg:col-span-2">{image ? <MediaPanel evidenceId={item.id} /> : <DocumentFingerprint evidenceId={item.id} />}</div>}
     </li>
   );
 }
@@ -270,7 +269,7 @@ function Reading({ item }: { item: EvidenceVaultItem }) {
         <span>{pages}okundu</span>
       );
     case "NO_TEXT_LAYER":
-      return warn("taranmış belge, metni yok");
+      return warn(isImagePath(item.file_path) ? "görselden metin alınmadı" : "taranmış belge, metni yok");
     case "ENCRYPTED":
       return warn("parola korumalı, okunamadı");
     case "CORRUPT":

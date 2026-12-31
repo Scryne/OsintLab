@@ -62,7 +62,7 @@ function Media({ evidenceId }: { evidenceId: string }) {
         <FactList
           items={[
             { label: "Biçim", value: `${a.image.format}, ${a.image.width}×${a.image.height}${a.image.frames > 1 ? `, ${a.image.frames} kare` : ""}` },
-            { label: "Çekim (yerel saat)", value: a.taken_local || "bilgi yok" },
+            { label: "Çekim (yerel saat)", value: a.taken_local?.replace("T", " ") || "bilgi yok" },
             { label: "Fark özeti (dHash)", value: mono(a.hashes.dhash) },
             { label: "Ortalama özeti (aHash)", value: mono(a.hashes.ahash) },
           ]}

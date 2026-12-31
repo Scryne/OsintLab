@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { api } from "@/lib/api";
@@ -34,15 +34,15 @@ export function EnrichmentPanel({
   const toast = useToast();
   const [polling, setPolling] = useState(false);
   const [starting, setStarting] = useState(false);
+  const wasRunning = useRef(false);
   const { data, error, loading, reload } = useApi(
     async () => {
       const mods = await api.enrichment.forTarget(targetId);
       const running = mods.some((m) => m.last_run?.status === "RUNNING");
-      setPolling((was) => {
-        // Koşu bitince bağlantılar değişmiş olabilir, üst sayfa tazelensin.
-        if (was && !running) onPivotsChanged?.();
-        return running;
-      });
+      // Koşu bitince bağlantılar değişmiş olabilir, üst sayfa tazelensin.
+      if (wasRunning.current && !running) onPivotsChanged?.();
+      wasRunning.current = running;
+      setPolling(running);
       return mods;
     },
     [targetId],
@@ -53,6 +53,7 @@ export function EnrichmentPanel({
     try {
       const run = await api.enrichment.run(mod.name, targetId, opts);
       if (run.cached) toast(`${mod.label}: saklanan cevap gösteriliyor (${fmtRelative(run.finished_at)}).`);
+      wasRunning.current = true;
       setPolling(true);
       reload();
     } catch (err) {
@@ -75,6 +76,7 @@ export function EnrichmentPanel({
     setStarting(false);
     const ok = batch.length - failed.length;
     toast(failed.length ? `${fmtInt(ok)} modül başladı. Başlatılamayan: ${failed.join(", ")}.` : `${fmtInt(ok)} modül başladı.`, failed.length ? "error" : "success");
+    wasRunning.current = true;
     setPolling(true);
     reload();
   }

@@ -11,7 +11,7 @@ Değişmeyen kural: işlev kaldırılmaz. Bir işlem yer değiştirirse buradaki
 | Canlı sayaç | Gelen kutusu 30 sn'de bir (en yüksek öncelikle), kuyruk 60 sn'de bir |
 | Sistem durumu | "Yerelde çalışıyor" / "Backend yanıt vermiyor" |
 | Yardım | Rotaya göre adımlar ve uyarılar (`lib/page-help.ts`) |
-| Mobil | Açılır menü, Esc kapatır; içeriğe atla bağlantısı; sayfa başlığı; bulunamadı sayfası |
+| Mobil | Sayfa adı menüdür (bütün sayfalar), altta altı durak; Esc kapatır; içeriğe atla bağlantısı; sayfa başlığı; bulunamadı sayfası |
 | Komut paleti | Ctrl/⌘K aç-kapa, `/` aç, ↑ ↓ Enter Esc; kayıt araması, sayfa adları, seçici tanıma ("Çapraz sorgula": yoksa ekler ve açar), erken Enter cevabı bekler |
 
 **Ortak durumlar:** iskelet; hata (404, 409, 422, bağlantı yok; nedeni ve yeniden dene); sonraki adımı söyleyen boş durum; bildirim
@@ -49,7 +49,7 @@ durumu, seçici uyarısı, seçici değişikliği.
 | `/entities/candidates` | Bekleyen/Varlık oldu/Elendi; ad ve tür formu; listeye geri al; geçtiği yerler işaretli | X E V |
 | `/claims/mentions` | İddiaya göre gruplu; ara; seç; bağla; reddet; Geri al | B R |
 | `/entities/relations` | Tür, yönü çevir, toplu tür; ilgisiz (Geri al); ortak olay ve iddialar; grafta gör | X I B |
-| `/entities/same-as` | Aynı varlık (onaylı), farklı | |
+| `/entities/same-as` | İki kaydın iddia sayısı ve profili yan yana; aynı varlık (onaylı), farklı | |
 
 Terfi geri alınamaz; tek tuşla gönderilmez.
 
@@ -69,7 +69,7 @@ Terfi geri alınamaz; tek tuşla gönderilmez.
 | `/entities` | Arama; tür süzgeci; tablo (iddia, en iyi güven, tarih); yeni varlık |
 | `/entities/[id]` | Diğer adlar; izle; dağılım. Sekmeler: İddialar (yeni, var olanı bağla, çelişki kur, yerine geçme), Zaman çizelgesi (durum süzgeci), Adının geçtiği, İlişkiler (güvenle ekle, kaldır, gerekçeli adaylar), Altyapı ve zenginleştirme. Yanda olaylar, soruşturmalar, aynı varlık (öner, onayla, farklı, elle), kayıt |
 | `/events`, `/events/[id]` | Olaylar/Olay adayları (iddia seç, başlık, tür, gün → olayı kur); arama; yeni olay. Ayrıntı: düzenle; en iyi iddiadan gelen güven; iddia ekle/bağla/çıkar; rolüyle varlık; kaynak; soruşturmalar; tarihler |
-| `/graph` | Bağı olanlar/Hepsi; varlık ve olay düğümleri; ilişki, olaya karışma, aynı varlık bağları; komşu vurgusu ve ilişki adı; sürükle, kaydır, yakınlaş, sıfırla; Tab + Enter/Boşluk; altında bağ listesi; ilişki adaylarına bağlantı |
+| `/graph` | Bağı olanlar/Hepsi; varlık ve olay düğümleri; ilişki, olaya karışma, aynı varlık bağları; komşu vurgusu ve ilişki adı; sürükle, kaydır, yakınlaş, sıfırla; Tab + Enter/Boşluk; altında bağ listesi; ilişki adaylarına bağlantı. İki görünüm: **Tek kayıt** (seçilen kaydın çevresi, komşuya basınca odak geçer, arama) ve **Bütün ağ** (yukarıdaki işlemlerin hepsi) |
 | `/selectors` | Yapıştır-tanı-ekle-aç; metinden çıkar; metinleri yeniden tara; tür, arama, sıralama, yalnız KEV, yok sayılanlar; bir türü toplu zenginleştir (başlat, iptal, ilerleme); dışa aktar (STIX 2.1 dahil) |
 | `/selectors/view?id=` | Kopyala; not; izle (ilk tur taban); yanlış eşleşme çıkar/geri al. Sekmeler: Zenginleştirme, Bağlantılar (graf, birlikte geçenler), Görüldüğü yerler, Dış araçlar (hazır sorgular), Varlıklar (bağla/kaldır); koordinatta gölgeden saat |
 
@@ -78,7 +78,7 @@ Terfi geri alınamaz; tek tuşla gönderilmez.
 | Rota | İşlem ve durum |
 |---|---|
 | `/investigations` | Açıklar önce, son güncelleme sırası; 6'dan çoksa arama; yeni soruşturma |
-| `/investigations/[id]` | Açık → Sürüyor → (Duraklatıldı) → Sonuçlandı → Kapatıldı/Arşivlendi (son ikisi kesin, onaylı; kapatmak için sonuç gerekir; sonra salt okunur). On adım: soru, kapsam, kaynaklar, gözlemler, iddialar, kanıtlar, hipotezler, analiz, bulgular, sonuç. Hipotez durumu (önerildi, destekleniyor, zayıfladı, çürütüldü, belirsiz) ve kanıt duruşu; ACH matrisi (tartılmadı → tutarlı → tutarsız → çok tutarsız; en az tutarsız öne geçer; ayırt etmeyen kanıt); analiz ve sonuç metni; bulgu ve kapsam ekle/çıkar; rapor (TLP CLEAR/GREEN/AMBER/AMBER+STRICT/RED; HTML ya da Markdown) |
+| `/investigations/[id]` | Açık → Sürüyor → (Duraklatıldı) → Sonuçlandı → Kapatıldı/Arşivlendi (son ikisi kesin, onaylı; kapatmak için sonuç gerekir; sonra salt okunur). On adım: soru, kapsam, kaynaklar, gözlemler, iddialar, kanıtlar, hipotezler, analiz, bulgular, sonuç. Hipotez durumu (önerildi, destekleniyor, zayıfladı, çürütüldü, belirsiz) ve kanıt duruşu; ACH matrisi (tartılmadı → tutarlı → tutarsız → çok tutarsız; en az tutarsız öne geçer; ayırt etmeyen kanıt); analiz ve sonuç metni; bulgu ve kapsam ekle/çıkar; kaynak → olgu → hipotez akışı (aynı olguyu söyleyen iddialar tek satır, duruma göre süzgeç) ve kapsamın ağı; rapor (TLP CLEAR/GREEN/AMBER/AMBER+STRICT/RED; HTML ya da Markdown) |
 
 ## Araçlar
 

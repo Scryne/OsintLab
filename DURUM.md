@@ -2,15 +2,15 @@
 
 > Envanter, sertifika değil: ölçülen gerçek durum. Yol haritası `docs/Roadmap.md`, kararlar `docs/Final-Dokuman.md`.
 
-**Ölçüm tarihi:** 2026-12-30 (tam denetim; önceki: 2026-11-25). Bulgular ve kararlar tek tek
+**Ölçüm tarihi:** 2026-12-31 (arayüz); 2026-12-30 (tam denetim). Bulgular ve kararlar tek tek
 `docs/denetim-2026-12-30.md`'de.
 
 ## Şu an
 
-- **Kod:** pytest 225, ruff, `tsc`, eslint ve `next build` temiz. npm 0 açık, pip 1 (Pillow, etkilenen işlev kullanılmıyor).
-- **Arayüz:** yön aşamasında: eski kimlik dosyaları kaldırıldı, üç yeni yön `docs/tasarim-2026-12-31/` altında, seçim bekliyor.
-  İşlev listesi `docs/arayuz-islev-envanteri.md`. Çalışan kod hâlâ 2026-12-30 arayüzü: 26 rota × dört genişlik: taşma 0, konsol hatası 0. Ana
-  akışlar kurgusal veriyle tarayıcıda uçtan uca denendi. Eski arayüzdeki hiçbir rota ve işlev kaldırılmadı.
+- **Kod:** pytest 234, ruff, `tsc`, eslint ve `next build` temiz. npm 0 açık, pip 1 (Pillow, etkilenen işlev kullanılmıyor).
+- **Arayüz:** Havza yönüyle baştan yazıldı; görünüm `DESIGN.md`'de, işlevler `docs/arayuz-islev-envanteri.md`'de. Dört genişlikte
+  taşma 0, konsol hatası 0; akışlar kurgusal yoğun veriyle uçtan uca denendi. Hiçbir rota ve işlev kaldırılmadı. Son kareler
+  onay bekliyor: README'deki dört görsel hâlâ eski arayüz.
 - **Toplama:** site okuyan toplayıcı robots.txt'e uyar, kendi adıyla istek atar. IPv6 cevabı gelmeyen ağda düşen
   taramalar düzeldi (47 sn → 2 sn). Gerçek tur `data/` kopyasında koşuldu.
 - **Terfi kuyruğu:** aynı haberin kayıtları gruplanır, günün kısa listesi en çok 25 haber. Eşik değişmedi, kayıt silinmez.
