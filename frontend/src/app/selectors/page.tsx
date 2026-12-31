@@ -177,13 +177,13 @@ export default function SelectorsPage() {
                       )}
                     </span>
                   </Td>
-                  <Td num>
+                  <Td ad="Gözlem" num>
                     {fmtInt(s.observation_count)}
                     <CellBar value={s.observation_count} max={max} />
                   </Td>
-                  <Td num>{fmtInt(s.evidence_count)}</Td>
-                  <Td num>{fmtInt(s.enrichment_count)}</Td>
-                  <Td num>{fmtDate(s.last_seen)}</Td>
+                  <Td ad="Belge" num>{fmtInt(s.evidence_count)}</Td>
+                  <Td ad="Zenginleştirme" num>{fmtInt(s.enrichment_count)}</Td>
+                  <Td ad="Son görülme" num>{fmtDate(s.last_seen)}</Td>
                 </tr>
               ))}
             </tbody>

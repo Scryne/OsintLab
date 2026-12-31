@@ -115,13 +115,13 @@ export default function EntitiesPage() {
                     </Link>
                     {e.aliases.length > 0 && <span className="block text-sm text-text-tertiary">{e.aliases.join(", ")}</span>}
                   </Td>
-                  <Td className="whitespace-nowrap text-text-secondary">{entityTypeLabel(e.entity_type)}</Td>
-                  <Td num>
+                  <Td ad="Tür" className="whitespace-nowrap text-text-secondary">{entityTypeLabel(e.entity_type)}</Td>
+                  <Td ad="İddia" num>
                     {claims ? fmtInt(s?.n ?? 0) : "–"}
                   </Td>
-                  <Td className="w-64">{s && <Profil claims={s.list} />}</Td>
-                  <Td num>{s ? fmtScore(s.best) : <span className="text-text-tertiary">–</span>}</Td>
-                  <Td num className="text-text-tertiary">
+                  <Td ad="Ne kadar doldular" className="w-64">{s && <Profil claims={s.list} />}</Td>
+                  <Td ad="En yüksek güven" num>{s ? fmtScore(s.best) : <span className="text-text-tertiary">–</span>}</Td>
+                  <Td ad="Eklenme" num className="text-text-tertiary">
                     {fmtDate(e.created_at)}
                   </Td>
                 </tr>

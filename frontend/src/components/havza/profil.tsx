@@ -11,7 +11,7 @@ export function Profil({ claims, className, max = 24 }: { claims: { id: string; 
   if (!claims.length) return <span className={cn("block text-sm text-text-tertiary", className)}>iddia yok</span>;
   const sorted = [...claims].sort((a, b) => b.confidence - a.confidence);
   return (
-    <span role="img" aria-label={`${claims.length} iddia, en yükseği ${fmtScore(sorted[0].confidence)}`} className={cn("relative flex h-9 items-start gap-0.5", className)}>
+    <span role="img" aria-label={`${claims.length} iddia, en yükseği ${fmtScore(sorted[0].confidence)}`} className={cn("relative flex h-9 items-start gap-0.5 overflow-hidden", className)}>
       {sorted.slice(0, max).map((c) => {
         const parts = basis.get(c.id)?.parts;
         const sum = parts ? PARTS.reduce((a, p) => a + parts[p.key], 0) : 0;

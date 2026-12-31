@@ -1,10 +1,10 @@
 import { cn } from "@/lib/utils";
 
-/** Yoğun kayıt tablosu. Dar ekranda sayfa değil tablo kayar. Sayı sütunu `num` ile sağa yaslanır. */
+/** Yoğun kayıt tablosu. Telefonda satır kayda dönüşür: ilk hücre başlık, ötekiler `ad` etiketiyle alt alta. Sayı sütunu `num` ile sağa yaslanır. */
 export function Table({ caption, children, className }: { caption: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("overflow-x-auto", className)}>
-      <table className="w-full text-base">
+    <div className={cn("sm:overflow-x-auto", className)}>
+      <table className="tablo w-full text-base">
         <caption className="sr-only">{caption}</caption>
         {children}
       </table>
@@ -20,9 +20,9 @@ export function Th({ children, num, className, ...props }: React.ComponentProps<
   );
 }
 
-export function Td({ children, num, className, ...props }: React.ComponentProps<"td"> & { num?: boolean }) {
+export function Td({ children, num, ad, className, ...props }: React.ComponentProps<"td"> & { num?: boolean; ad?: string }) {
   return (
-    <td className={cn("border-b border-line px-3 py-3 align-top first:pl-0 last:pr-0", num && "text-right whitespace-nowrap tabular-nums", className)} {...props}>
+    <td data-ad={ad} className={cn("border-b border-line px-3 py-3 align-top first:pl-0 last:pr-0", num && "text-right whitespace-nowrap tabular-nums", className)} {...props}>
       {children}
     </td>
   );
@@ -31,7 +31,7 @@ export function Td({ children, num, className, ...props }: React.ComponentProps<
 /** Hücre altı küçük oran çubuğu: sütunun en büyüğüne göre. */
 export function CellBar({ value, max, className }: { value: number; max: number; className?: string }) {
   return (
-    <span aria-hidden className="mt-1 ml-auto block h-1 w-16 overflow-hidden rounded-full bg-[#ffffff1a]">
+    <span aria-hidden className="mt-1 block sm:ml-auto h-1 w-16 overflow-hidden rounded-full bg-[#ffffff1a]">
       <span className={cn("block h-full rounded-full bg-text-tertiary", className)} style={{ width: `${max && value ? Math.max(3, (value / max) * 100) : 0}%` }} />
     </span>
   );

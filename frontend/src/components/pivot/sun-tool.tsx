@@ -126,11 +126,11 @@ export function SunTool() {
                 <Td className="tabular-nums">
                   {utc(w.from_utc)}–{utc(w.to_utc)}
                 </Td>
-                <Td num>{utc(w.best_utc)}</Td>
-                <Td num>{num(w.sun.azimuth, 0)}°</Td>
-                <Td num>{num(w.sun.elevation, 0)}°</Td>
-                <Td num>{num(w.shadow.direction, 0)}°</Td>
-                <Td num>{num(w.shadow.length_ratio, 2)}</Td>
+                <Td ad="En uygun an" num>{utc(w.best_utc)}</Td>
+                <Td ad="Güneşin yönü" num>{num(w.sun.azimuth, 0)}°</Td>
+                <Td ad="Yüksekliği" num>{num(w.sun.elevation, 0)}°</Td>
+                <Td ad="Gölgenin yönü" num>{num(w.shadow.direction, 0)}°</Td>
+                <Td ad="Boy oranı" num>{num(w.shadow.length_ratio, 2)}</Td>
               </tr>
             ))}
           </tbody>

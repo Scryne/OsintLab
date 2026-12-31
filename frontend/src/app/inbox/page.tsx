@@ -213,7 +213,14 @@ function Inbox() {
             <div className="px-4 md:pl-8">
               <EmptyState
                 title={view === "new" ? "Yeni bildirim yok" : "Gelen Kutusu boş"}
-                description="İzlediğin bir varlık, kaynak ya da seçicide değişiklik olduğunda buraya düşer."
+                description={minPriority === "INFO" ? "İzlediğin bir varlık, kaynak ya da seçicide değişiklik olduğunda buraya düşer." : `Öncelik süzgeci “${thresholdLabel(minPriority)}”. Daha düşük bildirimler gizli.`}
+                action={
+                  minPriority !== "INFO" ? (
+                    <Button size="sm" variant="outline" onClick={() => changeThreshold("INFO")}>
+                      Bütün öncelikleri göster
+                    </Button>
+                  ) : undefined
+                }
               />
             </div>
           )}

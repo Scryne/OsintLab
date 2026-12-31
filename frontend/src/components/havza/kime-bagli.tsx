@@ -89,7 +89,7 @@ function Sahne({
       </p>
       <div className="grid items-center gap-y-5 md:min-h-[27rem] md:grid-cols-[minmax(0,1fr)_minmax(9rem,13rem)_minmax(0,1fr)] md:gap-x-20 xl:gap-x-28">
         <Taraf title="Ona bağlananlar" side="sol" items={left} empty="Ona bağlanan yok" onPick={onPick} />
-        <div data-kol="odak" className="secili-yuzey z-10 flex flex-col justify-center rounded-xl px-5 py-5 max-md:order-first" style={{ minHeight: Math.max(total(left), total(right)) + 32 }}>
+        <div data-kol="odak" className="secili-yuzey z-10 flex flex-col justify-center rounded-xl px-5 py-5 max-md:order-first md:min-h-(--boy)" style={{ "--boy": `${Math.max(total(left), total(right)) + 32}px` } as React.CSSProperties}>
           <span className="text-sm text-text-secondary">{typeOf(focus)}</span>
           <h3 className="mt-0.5 text-xl leading-tight font-semibold text-balance break-words">{focus.label}</h3>
           <span className="mt-1.5 text-sm text-text-secondary tabular-nums">{fmtInt(incoming.length + outgoing.length)} bağ</span>

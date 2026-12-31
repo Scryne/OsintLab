@@ -11,7 +11,7 @@ import { api } from "@/lib/api";
 import { errText, firstLine, fmtDate, fmtInt, fmtScore, restLines } from "@/lib/format";
 import { statusLabel } from "@/lib/labels";
 import { useApi } from "@/lib/use-api";
-import type { CandidateClaim, CandidateKind, ClaimLinkBatchResult, CorroborationCandidate, ObservationCorroborationCandidate } from "@/lib/types";
+import type { CandidateKind, Claim, ClaimLinkBatchResult, CorroborationCandidate, ObservationCorroborationCandidate } from "@/lib/types";
 import { PageHeader, RawText } from "@/components/desk/page";
 import { DetailPane, ListRow, SelectionBar, Workbench, useListKeys, useSelection } from "@/components/desk/workbench";
 import { CONFIDENCE_LABEL_TR, SUPPORTED_THRESHOLD } from "@/components/provenance/confidence";
@@ -160,7 +160,7 @@ export default function CorroborationPage() {
           lead={
             claims.data && (
               <>
-                Geçerli {fmtInt(live.length)} iddianın {fmtInt(supported)} tanesi 0,45 eşiğini geçti, {fmtInt(contradicted)} tanesi çelişkili, kalanı tek kaynakta. Kaynak tek
+                Geçerli {fmtInt(live.length)} iddianın {fmtInt(supported)} tanesi 0,45 eşiğini geçti, {fmtInt(contradicted)} tanesi çelişkili, kalanı eşiğin altında. Kaynak tek
                 başına en çok 0,40 verir; gerisi bağımsız doğrulama ve kanıtla açılır.
               </>
             )
@@ -199,7 +199,7 @@ export default function CorroborationPage() {
       }
       list={
         <>
-          {result && <LinkResult result={result} onDismiss={() => setResult(null)} />}
+          {result && <LinkResult result={result} claims={claims.data ?? []} onDismiss={() => setResult(null)} />}
           {source.loading && !source.data && <SkeletonRows count={8} className="px-4 md:pl-8" />}
           {source.error && (
             <div className="p-4 md:pl-8">
@@ -490,11 +490,11 @@ function netChanges(linked: ClaimLinkBatchResult["results"]) {
   return [...byClaim.values()];
 }
 
-function LinkResult({ result, onDismiss }: { result: ClaimLinkBatchResult; onDismiss: () => void }) {
+function LinkResult({ result, claims, onDismiss }: { result: ClaimLinkBatchResult; claims: Claim[]; onDismiss: () => void }) {
   const changes = netChanges(result.results.filter((r) => r.status === "LINKED"));
   const refused = result.results.filter((r) => r.status === "SKIPPED");
   return (
-    <div role="status" className="border-b border-line bg-surface px-4 py-4 md:pl-8">
+    <div role="status" className="tas mx-2 mb-3 max-h-72 overflow-y-auto p-4 md:mx-5 lg:mr-0">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="section-title">
           {fmtInt(result.linked)} bağ kuruldu{result.skipped > 0 && `, ${result.skipped} çift reddedildi`}
@@ -505,9 +505,9 @@ function LinkResult({ result, onDismiss }: { result: ClaimLinkBatchResult; onDis
       </div>
       <ul className="mt-2 flex flex-col gap-1">
         {changes.map((c) => (
-          <li key={c.id} className="flex flex-wrap items-center gap-x-3 text-sm">
-            <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="font-mono text-xs text-text-secondary hover:text-foreground">
-              {c.id.slice(0, 8)}
+          <li key={c.id} className="flex items-baseline gap-x-3 text-sm">
+            <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="min-w-0 flex-1 truncate hover:underline hover:underline-offset-3">
+              {firstLine(claims.find((x) => x.id === c.id)?.text ?? "") || "İddiayı aç"}
             </Link>
             <Shift from={c.before} to={c.after} />
             <span className="text-text-secondary">{statusLabel("knowledge", c.state)}</span>

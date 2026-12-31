@@ -132,7 +132,7 @@ function ClaimView() {
                     ),
                   },
                   ...(grade.data
-                    ? [{ label: "NATO notu", value: `${grade.data.code}: ${grade.data.source_label.toLocaleLowerCase("tr")} kaynak, ${grade.data.info_label.toLocaleLowerCase("tr")} bilgi` }]
+                    ? [{ label: "NATO notu", value: `${grade.data.code}: ${grade.data.source_label.toLocaleLowerCase("tr")} kaynak, ${grade.data.info_label.toLocaleLowerCase("tr")} bilgi. ${grade.data.basis}.` }]
                     : []),
                   { label: "Geçerli", value: `${fmtDate(claim.valid_from)} tarihinden ${claim.valid_to ? `${fmtDate(claim.valid_to)} tarihine` : "bugüne"}` },
                 ]}

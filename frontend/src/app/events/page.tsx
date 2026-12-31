@@ -91,9 +91,9 @@ export default function EventsPage() {
                         {e.title}
                       </Link>
                     </Td>
-                    <Td className="text-text-secondary">{e.event_type}</Td>
-                    <Td className="text-text-secondary">{e.location ?? "–"}</Td>
-                    <Td className="whitespace-nowrap">
+                    <Td ad="Tür" className="text-text-secondary">{e.event_type}</Td>
+                    <Td ad="Yer" className="text-text-secondary">{e.location ?? "–"}</Td>
+                    <Td ad="Güven" className="whitespace-nowrap">
                       <ConfidenceBadge state={e.knowledge_state} confidence={e.confidence} />
                     </Td>
                   </tr>

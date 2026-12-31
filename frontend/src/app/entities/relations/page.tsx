@@ -224,7 +224,7 @@ function PairDetail({ pair, busy, onCreate, onReject }: { pair: RelationPairCand
         ))}
       </div>
       <form
-        className="flex flex-col gap-3 border-y border-line-strong/60 py-5"
+        className="flex flex-col gap-3 rounded-xl bg-[#ffffff0a] p-5"
         onSubmit={(e) => {
           e.preventDefault();
           onCreate(type, reversed);

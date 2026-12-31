@@ -49,7 +49,7 @@ export default function DeskPage() {
 
       <nav aria-label="Zincirin durumu">
         <Yatak values={[stats?.total, stats?.pending, claims.data ? live.length : undefined, entities.data?.length, openCases]} />
-        <ol className="mt-3 grid grid-cols-2 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+        <ol className="mt-3 grid grid-cols-3 gap-y-5 lg:grid-cols-5">
           <Station href="/observations" value={stats?.total} label="gözlem toplandı" note={sources.data && `${fmtInt(sources.data.length)} kaynaktan`} error={queue.error} />
           <Station href="/observations/queue" value={stats?.pending} label="kuyrukta bekliyor" note={stats && `${fmtInt(stats.stories)} haber`} error={queue.error} />
           <Station href="/corroboration" value={claims.data ? live.length : undefined} label="geçerli iddia" note={claims.data && (contradicted ? `${fmtInt(contradicted)} çelişkili` : "çelişki yok")} error={claims.error} />
@@ -174,7 +174,7 @@ function Station({ href, value, label, note, error }: { href: string; value?: nu
   return (
     <li className="relative">
       <Link href={href} className="group block pr-4 pb-1">
-        {value === undefined && !error ? <Skeleton className="h-11 w-20" /> : <span className="block text-[2.75rem] leading-none font-medium tabular-nums sm:text-5xl">{fmtInt(value)}</span>}
+        {value === undefined && !error ? <Skeleton className="h-11 w-20" /> : <span className="block text-4xl leading-none font-medium tabular-nums sm:text-5xl">{fmtInt(value)}</span>}
         <span className="mt-2 block font-medium group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-3">{label}</span>
         <span className="block min-h-5 text-sm text-text-tertiary tabular-nums">{error ? "alınamadı" : note}</span>
       </Link>

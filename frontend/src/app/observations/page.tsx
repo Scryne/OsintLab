@@ -4,9 +4,12 @@ import { Suspense, useDeferredValue, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
-import { errText, firstLine, fmtDateTime, fmtInt, hostOf, restLines } from "@/lib/format";
+import { errText, firstLine, fmtDateTime, fmtInt, fmtScore, hostOf, restLines } from "@/lib/format";
 import type { Observation, ObservationStatus } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { useBasis } from "@/lib/basis";
+import { cn } from "@/lib/utils";
+import { Savak } from "@/components/havza/savak";
 import { Page, PageHeader, RawText } from "@/components/desk/page";
 import { PromoteDialog } from "@/app/observations/promote-dialog";
 import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
@@ -137,11 +140,16 @@ function Observations() {
 
 function Row({ o, onChanged }: { o: Observation; onChanged: () => void }) {
   const title = firstLine(o.raw_content);
+  const basis = useBasis(o.produced_claim_id ? [{ id: o.produced_claim_id, confidence: NaN }] : []);
+  const claim = o.produced_claim_id ? basis.get(o.produced_claim_id) : undefined;
   const body = restLines(o.raw_content);
   const long = title.endsWith("…");
   const pages = o.from_evidence && (o.from_evidence.page_from === o.from_evidence.page_to ? `s. ${o.from_evidence.page_from}` : `s. ${o.from_evidence.page_from}–${o.from_evidence.page_to}`);
   return (
-    <li className="py-4">
+    <li className="satir-sanal flex items-start gap-4 py-4">
+      {/* Boş savak: henüz iddia değil. Dolu savak: ürettiği iddianın bugünkü puanı. */}
+      <Savak confidence={claim?.confidence ?? 0} basis={claim} className={cn("h-14 w-6", o.dismissed && "opacity-35")} />
+      <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0 flex-1 basis-80">
           <p className="leading-snug text-pretty break-words">{title}</p>
@@ -168,6 +176,7 @@ function Row({ o, onChanged }: { o: Observation; onChanged: () => void }) {
         </div>
         {o.produced_claim_id ? (
           <span className="flex items-center gap-3 text-sm">
+            {claim && <span className="text-lg font-medium tabular-nums">{fmtScore(claim.confidence)}</span>}
             <span className="text-text-tertiary">{o.promoted ? "eşiği geçti" : "eşiğin altında"}</span>
             <Button size="sm" variant="ghost" nativeButton={false} render={<Link href={`/claims/view?id=${encodeURIComponent(o.produced_claim_id)}`} />}>
               İddiayı aç
@@ -190,6 +199,7 @@ function Row({ o, onChanged }: { o: Observation; onChanged: () => void }) {
           <RawText className="max-h-[32rem] max-w-3xl overflow-y-auto">{long ? o.raw_content : body}</RawText>
         </Disclosure>
       )}
+      </div>
     </li>
   );
 }

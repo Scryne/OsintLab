@@ -657,7 +657,7 @@ export const api = {
     forEntity: (entityId: string) => get<(Selector & { link_note: string | null })[]>(`/entities/${entityId}/selectors`),
     forClaim: (claimId: string) => get<Selector[]>(`/claims/${claimId}/selectors`),
     claimGrade: (claimId: string) =>
-      get<{ code: string; source: string; source_label: string; info: number; info_label: string }>(`/claims/${claimId}/grade`),
+      get<{ code: string; source: string; source_label: string; info: number; info_label: string; basis: string }>(`/claims/${claimId}/grade`),
     watchCheck: (id: string) => post<{ modules: string[]; notices: unknown[] }>(`/selectors/${encodeURIComponent(id)}/watch-check`),
     reindex: () =>
       post<{ observations_scanned: number; evidence_scanned: number; new_sightings: number; selectors_total: number; duration_seconds: number }>(

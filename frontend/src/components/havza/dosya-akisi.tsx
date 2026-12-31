@@ -11,6 +11,7 @@ import { useWide } from "@/components/desk/workbench";
 import { Akis, type Kol } from "@/components/havza/akis";
 import { Dolgu, Savak } from "@/components/havza/savak";
 import { ConfidenceFilter, Puan } from "@/components/provenance/confidence";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/state";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ export function DosyaAkisi({ ws, belgeHipotez, children }: { ws: InvestigationWo
   const basis = useBasis(ws.claims);
   const [filter, setFilter] = useState<KnowledgeState | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   const [closed, setClosed] = useState(false);
 
   const olgular = useMemo<Olgu[]>(() => {
@@ -127,7 +129,7 @@ export function DosyaAkisi({ ws, belgeHipotez, children }: { ws: InvestigationWo
         </div>
         <ConfidenceFilter active={filter} counts={counts} onSelect={setFilter} className="mt-2 -ml-3" />
         <ul data-kol-kap className="mt-2 -ml-3 flex flex-col gap-0.5 lg:max-h-[38rem] lg:overflow-y-auto lg:overscroll-contain">
-          {shown.map((o) => {
+          {(wide || all ? shown : shown.filter((o, i) => i < 8 || o === current)).map((o) => {
             const on = o === current;
             const open = on && !(closed && !wide);
             const n = new Set(o.members.map((m) => m.source_id)).size;
@@ -159,6 +161,11 @@ export function DosyaAkisi({ ws, belgeHipotez, children }: { ws: InvestigationWo
             );
           })}
         </ul>
+        {!wide && !all && shown.length > 8 && (
+          <Button variant="outline" className="mt-3 w-full" onClick={() => setAll(true)}>
+            Bütün olgular ({fmtInt(shown.length)})
+          </Button>
+        )}
       </section>
 
       <div className="flex min-w-0 flex-col gap-5 lg:col-span-2 xl:sticky xl:top-20 xl:col-span-1">

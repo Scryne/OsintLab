@@ -118,7 +118,7 @@ export function ListRow({
     <li
       ref={ref}
       className={cn(
-        "satir-sanal relative mx-2 flex items-start gap-3 rounded-lg px-3 md:mr-0 md:ml-5",
+        "satir-sanal relative mx-2 flex items-start gap-3 rounded-lg px-3 md:mx-5 lg:mr-0",
         active ? "secili-yuzey" : "hover:bg-[#ffffff0d]"
       )}
       data-kol={active ? "secili" : undefined}
@@ -175,7 +175,7 @@ export function useListKeys({
 
 /** Toplu seçim şeridi. */
 export function SelectionBar({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:pr-1 md:pl-8", className)}>{children}</div>;
+  return <div className={cn("flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:px-8 lg:pr-1", className)}>{children}</div>;
 }
 
 /** Seçimi görünen satırlarla sınırlar: ekranda olmayan kayıt seçili sayılmaz. */

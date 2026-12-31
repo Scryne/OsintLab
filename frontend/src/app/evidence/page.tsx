@@ -95,7 +95,7 @@ function Vault() {
       )}
       {/* Belgenin payı bağlandığı iddianın kanıt dolgusuna akar; çürüten belge mercandır. */}
       <div ref={flow} className="relative">
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col">
           {rows.map((item) => (
             <Item key={item.id} item={item} onChanged={reload} />
           ))}
@@ -166,8 +166,8 @@ function Item({ item, onChanged }: { item: EvidenceVaultItem; onChanged: () => v
   const basis = useBasis(item.linked_claims.map((c) => ({ id: c.claim_id, confidence: c.confidence })));
   const read = st === "DONE" || st === "NO_TEXT_LAYER";
   return (
-    <li className="satir-sanal grid gap-x-28 gap-y-4 rounded-xl bg-[#ffffff0a] p-4 sm:p-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div data-kol={`belge/${item.id}`} className="min-w-0 self-start">
+    <li className="satir-sanal grid gap-x-28 gap-y-4 border-b border-line py-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]">
+      <div data-kol={`belge/${item.id}`} className="tas min-w-0 self-start rounded-lg border-r-6 border-belge p-4">
       <div className="flex flex-col gap-3">
         <div className="min-w-0">
           <h2 className="font-medium break-all">{name ?? "Dosya adı yok"}</h2>

@@ -74,23 +74,23 @@ export default function SourcesPage() {
                     {s.name}
                   </Link>
                 </Td>
-                <Td className="text-text-secondary">{s.source_type}</Td>
-                <Td>
+                <Td ad="Tür" className="text-text-secondary">{s.source_type}</Td>
+                <Td ad="Adres">
                   {s.url && (
                     <a href={s.url} target="_blank" rel="noreferrer noopener" title={s.url} className="text-text-secondary hover:text-foreground hover:underline">
                       {hostOf(s.url)}
                     </a>
                   )}
                 </Td>
-                <Td className="text-text-tertiary">{scanned.has(s.id) ? <span className="text-text-secondary">otomatik</span> : "yok"}</Td>
-                <Td num>
+                <Td ad="Tarama" className="text-text-tertiary">{scanned.has(s.id) ? <span className="text-text-secondary">otomatik</span> : "yok"}</Td>
+                <Td ad="Güvenilirlik" num>
                   {fmtScore(s.reliability)}
                   <CellBar value={s.reliability} max={1} className="bg-kaynak" />
                 </Td>
-                <Td num>
+                <Td ad="İddia" num>
                   {claims ? fmtInt(bySource.get(s.id)?.length ?? 0) : "–"}
                 </Td>
-                <Td className="w-56">{claims && <Profil claims={bySource.get(s.id) ?? []} />}</Td>
+                <Td ad="Ne kadar doldular" className="w-56">{claims && <Profil claims={bySource.get(s.id) ?? []} />}</Td>
               </tr>
             ))}
           </tbody>

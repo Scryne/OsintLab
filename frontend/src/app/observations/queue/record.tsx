@@ -211,7 +211,7 @@ export function QueueRecord({
         <span aria-hidden data-kol="bag" className="pointer-events-none absolute top-60 right-0 h-10 w-px max-xl:hidden" />
       </form>
 
-      <aside data-kol-kap aria-label="Nereye bağlanır" className="flex min-h-0 min-w-0 flex-col gap-5 max-lg:px-4 max-lg:pb-6 max-xl:lg:hidden xl:overflow-y-auto xl:overscroll-contain xl:pr-1">
+      <aside data-kol-kap aria-label="Nereye bağlanır" className="flex min-h-0 min-w-0 flex-col gap-5 max-lg:px-4 max-lg:pb-6 lg:max-xl:grid lg:max-xl:max-h-56 lg:max-xl:grid-cols-2 lg:max-xl:gap-8 lg:overflow-y-auto lg:overscroll-contain xl:pr-1">
         <NewClaim source={source} share={share} result={result} />
         {targets.length > 0 && (
           <Targets

@@ -42,7 +42,7 @@ const subscribe = (l: () => void) => {
 };
 const snapshot = () => store;
 
-/** Döküm haritası. `need` listesindeki iddialardan biri eksik ya da puanı farklıysa tazelenir. */
+/** Döküm haritası. Puanı bilinmeyen iddia `NaN` ile istenir: yalnız eksikse tazelenir. `need` listesindeki iddialardan biri eksik ya da puanı farklıysa tazelenir. */
 export function useBasis(need: { id: string; confidence: number }[]): Map<string, ClaimBasis> {
   const map = useSyncExternalStore(subscribe, snapshot, snapshot);
   const stale = need.find((c) => {

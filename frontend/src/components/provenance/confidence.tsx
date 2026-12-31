@@ -88,10 +88,10 @@ export function Puan({ state, confidence, className }: { state: KnowledgeState; 
 /** Eşik adları, savağın altında ya da yanında. */
 function EsikAdlari() {
   return (
-    <span aria-hidden className="relative mt-1.5 block h-10 text-sm leading-tight text-text-tertiary tabular-nums sm:h-5">
+    <span aria-hidden className="relative mt-1.5 block h-5 text-sm leading-tight text-text-tertiary tabular-nums">
       {THRESHOLDS.map((t, i) => (
-        <span key={t.at} className={cn("absolute whitespace-nowrap", i === 2 && "right-0", i === 1 && "max-sm:top-5")} style={i === 2 ? undefined : { left: `${t.at * 100}%` }}>
-          {fmtScore(t.at)} <span>{CONFIDENCE_LABEL_TR[t.state]}</span>
+        <span key={t.at} className={cn("absolute whitespace-nowrap", i === 2 && "right-0")} style={i === 2 ? undefined : { left: `${t.at * 100}%` }}>
+          {fmtScore(t.at)} <span className="max-sm:sr-only">{CONFIDENCE_LABEL_TR[t.state]}</span>
         </span>
       ))}
     </span>
@@ -138,7 +138,7 @@ export function ConfidenceDistribution({ claims, height = 72, className }: { cla
                 key={c.id}
                 onMouseEnter={() => setAt(i)}
                 onClick={() => router.push(`/claims/view?id=${encodeURIComponent(c.id)}`)}
-                className={cn("flex h-full max-w-7 min-w-[5px] flex-1 cursor-pointer flex-col", at != null && at !== i && "opacity-45")}
+                className={cn("flex h-full max-w-14 min-w-[5px] flex-1 cursor-pointer flex-col", at != null && at !== i && "opacity-45")}
               >
                 {parts ? (
                   PARTS.map((p) =>

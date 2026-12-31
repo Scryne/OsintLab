@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 /** Bir kol: `from` öğesinin sağ kenarından `to` öğesinin sol kenarına akar. Kalınlık öğenin boyundan
  * gelir (savak parçası), `w` verilirse ondan. Noktalı kol sistemin önerisi, dolu kol var olan bağdır. */
@@ -32,9 +32,11 @@ export function Akis({ kap, kollar, className }: { kap: React.RefObject<HTMLElem
   const uid = useId();
   const key = JSON.stringify(kollar);
 
-  const measure = useCallback(() => {
+  useEffect(() => {
     const root = kap.current;
     if (!root) return;
+    const kols = JSON.parse(key) as Kol[];
+    const measure = () => {
     const r = root.getBoundingClientRect();
     const seen = new Map<string, DOMRect | null>();
     const rectOf = (id: string) => {
@@ -53,7 +55,7 @@ export function Akis({ kap, kollar, className }: { kap: React.RefObject<HTMLElem
       return b;
     };
     const out: Shape[] = [];
-    (JSON.parse(key) as Kol[]).forEach((k, i) => {
+    kols.forEach((k, i) => {
       const a = rectOf(k.from);
       const b = rectOf(k.to);
       if (!a || !b) return;
@@ -85,14 +87,7 @@ export function Akis({ kap, kollar, className }: { kap: React.RefObject<HTMLElem
     });
     setShapes(out);
     setBox({ w: r.width, h: r.height });
-  }, [kap, key]);
-
-  useLayoutEffect(() => {
-    measure();
-  }, [measure]);
-  useEffect(() => {
-    const root = kap.current;
-    if (!root) return;
+    };
     let frame = 0;
     const queue = () => {
       cancelAnimationFrame(frame);
@@ -100,6 +95,7 @@ export function Akis({ kap, kollar, className }: { kap: React.RefObject<HTMLElem
     };
     const sizes = new ResizeObserver(queue);
     sizes.observe(root);
+    queue();
     // Liste satırı eklenince kapsayıcının boyu değişmeyebilir (kayan bölme); içerik de izlenir.
     const nodes = new MutationObserver(queue);
     nodes.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-kol", "hidden"] });
@@ -111,7 +107,7 @@ export function Akis({ kap, kollar, className }: { kap: React.RefObject<HTMLElem
       nodes.disconnect();
       window.removeEventListener("scroll", queue, { capture: true });
     };
-  }, [kap, measure]);
+  }, [kap, key]);
 
   return (
     <svg aria-hidden width={box.w} height={box.h} className={`pointer-events-none absolute inset-0 overflow-visible ${className ?? ""}`}>

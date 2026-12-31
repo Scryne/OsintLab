@@ -241,6 +241,10 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
               readOnly={readOnly}
               onSaved={reloadAll}
             />
+
+            <Section title="Rapor">
+              <ReportExport investigationId={inv.id} />
+            </Section>
           </>
         }
         side={
@@ -280,9 +284,6 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
                 )}
               />
             </Section>
-            <Section title="Rapor">
-              <ReportExport investigationId={inv.id} />
-            </Section>
           </>
         }
       />
@@ -290,15 +291,15 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
   );
 }
 
-/** Uzun yan listeler ilk sekiz öğeyle açılır. */
+/** Uzun yan listeler ilk beş öğeyle açılır. */
 function CappedList<T>({ items, render }: { items: T[]; render: (item: T) => React.ReactNode }) {
   const [all, setAll] = useState(false);
   return (
     <>
-      <ul className="-mt-2 divide-y divide-line">{(all ? items : items.slice(0, 8)).map(render)}</ul>
-      {items.length > 8 && (
+      <ul className="-mt-2 divide-y divide-line">{(all ? items : items.slice(0, 5)).map(render)}</ul>
+      {items.length > 5 && (
         <Button size="xs" variant="ghost" className="-ml-2 mt-1" onClick={() => setAll((v) => !v)}>
-          {all ? "Kısalt" : `Kalan ${fmtInt(items.length - 8)} kaydı göster`}
+          {all ? "Kısalt" : `Kalan ${fmtInt(items.length - 5)} kaydı göster`}
         </Button>
       )}
     </>

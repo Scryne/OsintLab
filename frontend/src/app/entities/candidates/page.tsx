@@ -221,7 +221,7 @@ function CandidateDetail({
         </p>
       </div>
       {candidate.status === "PENDING" && (
-        <form onSubmit={promote} className="flex flex-col gap-4 border-y border-line-strong/60 py-5">
+        <form onSubmit={promote} className="flex flex-col gap-4 rounded-xl bg-[#ffffff0a] p-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="aday-ad">Varlığın adı</Label>

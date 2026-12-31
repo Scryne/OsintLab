@@ -112,14 +112,14 @@ function Modules({ rows, reload }: { rows: EnrichmentModule[]; reload: () => voi
                 </Button>
               )}
             </Td>
-            <Td className="min-w-36 text-text-secondary">{targets(m)}</Td>
-            <Td>
+            <Td ad="Neyi sorar" className="min-w-36 text-text-secondary">{targets(m)}</Td>
+            <Td ad="Görünürlük">
               <OpsecBadge opsec={m.opsec} title={m.opsec_note} />
             </Td>
-            <Td className="min-w-40 font-mono text-xs leading-5 break-words text-text-secondary">
+            <Td ad="Nereye gider" className="min-w-40 font-mono text-xs leading-5 break-words text-text-secondary">
               {m.hosts.length ? m.hosts.join(", ") : <span className="font-sans text-base">{m.opsec === "LOCAL" ? "Dışarı çıkmaz" : "Hedefin sunucusu"}</span>}
             </Td>
-            <Td num className="text-text-secondary">
+            <Td ad="Yanıtı saklar" num className="text-text-secondary">
               {cache(m.cache_hours)}
             </Td>
           </tr>
@@ -224,19 +224,19 @@ function RecentRuns() {
               return (
                 <tr key={r.id}>
                   <Td>{r.module_label}</Td>
-                  <Td className="max-w-sm min-w-48">
+                  <Td ad="Neyi sordu" className="max-w-sm min-w-48">
                     <Link href={t.href} className={cn("break-all hover:underline", t.mono && "font-mono text-xs")}>
                       {t.label}
                     </Link>
                   </Td>
-                  <Td>
+                  <Td ad="Görünürlük">
                     <OpsecBadge opsec={r.opsec} />
                   </Td>
-                  <Td className={RUN_STATUS[r.status].cls}>
+                  <Td ad="Sonuç" className={RUN_STATUS[r.status].cls}>
                     {RUN_STATUS[r.status].label}
                     {r.error && <span className="mt-0.5 block max-w-sm text-sm">{r.error}</span>}
                   </Td>
-                  <Td num className="text-text-secondary">
+                  <Td ad="Zaman" num className="text-text-secondary">
                     <time dateTime={r.started_at} title={fmtDateTime(r.started_at)}>
                       {fmtRelative(r.started_at)}
                     </time>
