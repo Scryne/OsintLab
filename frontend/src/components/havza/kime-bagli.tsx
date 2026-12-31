@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { fmtInt, fmtScore, matches } from "@/lib/format";
 import { entityTypeLabel } from "@/lib/labels";
 import type { EntityGraphData, GraphEdge, GraphNode } from "@/lib/types";
@@ -67,7 +68,9 @@ function Sahne({
   const [all, setAll] = useState(false);
   const left = all ? incoming : incoming.slice(0, CAP);
   const right = all ? outgoing : outgoing.slice(0, CAP);
-  const hidden = incoming.length + outgoing.length - left.length - right.length;
+  // Az kaydı olan yan dar durur, odak o yana kayar: ortada boş bir yarı kalmaz.
+  const dar = (n: number, other: number) => (n === 0 ? "auto" : n <= 3 && other > 3 ? "minmax(8rem,11.5rem)" : "minmax(0,1fr)");
+  const more = (list: Yan[]) => ({ gizli: all ? 0 : Math.max(0, list.length - CAP), acik: all && list.length > CAP, onMore: () => setAll((v) => !v) });
   const total = (list: Yan[]) => list.reduce((a, y) => a + widthOf(y.edge) + 3, 0);
   const stack = (list: Yan[], side: "sol" | "sag"): Kol[] => {
     let at = -total(list) / 2;
@@ -87,8 +90,8 @@ function Sahne({
       <p aria-live="polite" className="sr-only">
         {focus.label}: {incoming.length} gelen, {outgoing.length} çıkan bağ
       </p>
-      <div className="grid items-center gap-y-5 md:min-h-[27rem] md:grid-cols-[minmax(0,1fr)_minmax(9rem,13rem)_minmax(0,1fr)] md:gap-x-20 xl:gap-x-28">
-        <Taraf title="Ona bağlananlar" side="sol" items={left} empty="Ona bağlanan yok" onPick={onPick} />
+      <div className="grid items-center gap-y-5 md:min-h-[27rem] md:grid-cols-[minmax(0,1fr)_minmax(8rem,11rem)_minmax(0,1fr)] md:gap-x-12 xl:grid-cols-(--sutun) xl:gap-x-16 min-[1400px]:gap-x-24" style={{ "--sutun": `${dar(left.length, right.length)} minmax(9rem,14rem) ${dar(right.length, left.length)}` } as React.CSSProperties}>
+        <Taraf title="Ona bağlananlar" side="sol" items={left} empty="Ona bağlanan yok" onPick={onPick} {...more(incoming)} />
         <div data-kol="odak" className="secili-yuzey z-10 flex flex-col justify-center rounded-xl px-5 py-5 max-md:order-first md:min-h-(--boy)" style={{ "--boy": `${Math.max(total(left), total(right)) + 32}px` } as React.CSSProperties}>
           <span className="text-sm text-text-secondary">{typeOf(focus)}</span>
           <h3 className="mt-0.5 text-xl leading-tight font-semibold text-balance wrap-anywhere line-clamp-6" title={focus.label}>{focus.label}</h3>
@@ -97,22 +100,33 @@ function Sahne({
             Kaydı aç
           </Link>
         </div>
-        <Taraf title="Bağlandıkları" side="sag" items={right} empty="Bağlandığı yok" onPick={onPick} />
+        <Taraf title="Bağlandıkları" side="sag" items={right} empty="Bağlandığı yok" onPick={onPick} {...more(outgoing)} />
       </div>
-      {hidden > 0 && (
-        <p className="mt-4 text-center">
-          <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
-            {fmtInt(hidden)} bağ daha
-          </Button>
-        </p>
-      )}
       <Akis kap={kap} kollar={[...stack(left, "sol"), ...stack(right, "sag")]} className="max-md:hidden" />
     </div>
   );
 }
 
-function Taraf({ title, side, items, empty, onPick }: { title: string; side: "sol" | "sag"; items: Yan[]; empty: string; onPick: (id: string) => void }) {
-  if (!items.length) return <p className={cn("text-text-tertiary", side === "sol" && "md:text-right")}>{empty}</p>;
+function Taraf({
+  title,
+  side,
+  items,
+  empty,
+  onPick,
+  gizli,
+  acik,
+  onMore,
+}: {
+  title: string;
+  side: "sol" | "sag";
+  items: Yan[];
+  empty: string;
+  onPick: (id: string) => void;
+  gizli: number;
+  acik: boolean;
+  onMore: () => void;
+}) {
+  if (!items.length) return <p className={cn("text-text-tertiary md:max-w-24", side === "sol" && "md:text-right")}>{empty}</p>;
   return (
     <section aria-label={title} className="min-w-0">
       <h3 className={cn("mb-2 text-sm font-medium text-text-tertiary", side === "sol" && "md:text-right")}>{title}</h3>
@@ -125,15 +139,21 @@ function Taraf({ title, side, items, empty, onPick }: { title: string; side: "so
               className={cn("flex min-h-11 w-full flex-col justify-center rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-[#ffffff14]", side === "sol" && "md:items-end md:text-right")}
             >
               <span className="line-clamp-3 leading-snug font-medium wrap-anywhere">{y.node.label}</span>
-              <span className="text-sm leading-snug text-text-tertiary">
-                {y.edge.label}
-                {y.edge.kind === "relation" && y.edge.confidence != null && <span className="tabular-nums">, güven {fmtScore(y.edge.confidence)}</span>}
-                {y.node.degree > 1 && <span className="tabular-nums">, {y.node.degree - 1} bağı daha var</span>}
+              <span className={cn("flex flex-wrap gap-x-2.5 text-sm leading-snug text-text-tertiary tabular-nums", side === "sol" && "md:justify-end")}>
+                <span>{y.edge.label}</span>
+                {y.edge.kind === "relation" && y.edge.confidence != null && <span className="whitespace-nowrap">güven {fmtScore(y.edge.confidence)}</span>}
+                {y.node.degree > 1 && <span className="whitespace-nowrap">{y.node.degree - 1} başka bağ</span>}
               </span>
             </button>
           </li>
         ))}
       </ul>
+      {(gizli > 0 || acik) && (
+        <Button size="sm" variant="outline" onClick={onMore} aria-expanded={acik} className={cn("mt-2 ml-3", side === "sol" && "md:mr-3 md:ml-auto md:flex")}>
+          {acik ? "Daha az göster" : `${fmtInt(gizli)} bağ daha`}
+          {acik ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+        </Button>
+      )}
     </section>
   );
 }

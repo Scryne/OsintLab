@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { api } from "@/lib/api";
 import { useBasis } from "@/lib/basis";
 import { fileName, fmtInt, fmtScore } from "@/lib/format";
@@ -75,7 +76,7 @@ export function DosyaAkisi({ ws, belgeHipotez, children }: { ws: InvestigationWo
   if (wide && current) {
     for (const o of shown) {
       if (o === current) continue;
-      for (const m of o.members) if (m.source_id) kollar.push({ from: `kaynak/${m.source_id}`, to: `olgu/${o.id}`, color: "var(--kaynak)", w: 2, wTo: 2, faded: true });
+      for (const m of o.members) if (m.source_id) kollar.push({ from: `kaynak/${m.source_id}`, to: `olgu/${o.id}`, color: "var(--kaynak)", w: 3, wTo: 3, faded: true });
     }
     const own = current.head.source_id;
     if (own) kollar.push({ from: `kaynak/${own}`, to: `olgu/${current.id}/source_quality`, color: "var(--kaynak)" });
@@ -97,7 +98,7 @@ export function DosyaAkisi({ ws, belgeHipotez, children }: { ws: InvestigationWo
         <h2 className="section-title">
           Kaynaklar <span className="ml-1 font-normal text-text-tertiary tabular-nums">{ws.sources.length}</span>
         </h2>
-        <ul data-kol-kap className="mt-3 lg:max-h-[42rem] lg:overflow-y-auto">
+        <Kayan birim="kaynak" className="mt-3 lg:max-h-[46rem]">
           {sources.map((s) => (
             <li key={s.id}>
               <Link
@@ -118,7 +119,7 @@ export function DosyaAkisi({ ws, belgeHipotez, children }: { ws: InvestigationWo
               </Link>
             </li>
           ))}
-        </ul>
+        </Kayan>
       </section>
 
       <section id="iddialar" aria-label="İddialar" className="min-w-0 scroll-mt-20">
@@ -128,7 +129,7 @@ export function DosyaAkisi({ ws, belgeHipotez, children }: { ws: InvestigationWo
           </h2>
         </div>
         <ConfidenceFilter active={filter} counts={counts} onSelect={setFilter} className="mt-2 -ml-3" />
-        <ul data-kol-kap className="mt-2 -ml-3 flex flex-col gap-0.5 lg:max-h-[38rem] lg:overflow-y-auto lg:overscroll-contain">
+        <Kayan key={filter ?? "hepsi"} birim="olgu" className="mt-2 -ml-3 flex flex-col gap-0.5 lg:max-h-[46rem]">
           {(wide || all ? shown : shown.filter((o, i) => i < 8 || o === current)).map((o) => {
             const on = o === current;
             const open = on && !(closed && !wide);
@@ -160,7 +161,7 @@ export function DosyaAkisi({ ws, belgeHipotez, children }: { ws: InvestigationWo
               </li>
             );
           })}
-        </ul>
+        </Kayan>
         {!wide && !all && shown.length > 8 && (
           <Button variant="outline" className="mt-3 w-full" onClick={() => setAll(true)}>
             Bütün olgular ({fmtInt(shown.length)})
@@ -174,6 +175,41 @@ export function DosyaAkisi({ ws, belgeHipotez, children }: { ws: InvestigationWo
       </div>
       <Akis kap={root} kollar={kollar} className="max-lg:hidden" />
     </div>
+  );
+}
+
+/** Kendi içinde kayan liste. Devamı varsa alt kenarı solar ve kaç satır kaldığı yazar; düğme bir ekran
+ * kaydırır. Son satıra gelince ikisi de kalkar. */
+function Kayan({ birim, className, children }: { birim: string; className?: string; children: React.ReactNode }) {
+  const list = useRef<HTMLUListElement>(null);
+  const [kalan, setKalan] = useState(0);
+  useEffect(() => {
+    const ul = list.current;
+    if (!ul) return;
+    const say = () => {
+      const bottom = ul.getBoundingClientRect().bottom;
+      setKalan(ul.scrollHeight - ul.clientHeight - ul.scrollTop < 8 ? 0 : [...ul.children].filter((li) => li.getBoundingClientRect().bottom > bottom + 8).length);
+    };
+    const sizes = new ResizeObserver(say);
+    sizes.observe(ul);
+    for (const li of ul.children) sizes.observe(li);
+    ul.addEventListener("scroll", say, { passive: true });
+    return () => {
+      sizes.disconnect();
+      ul.removeEventListener("scroll", say);
+    };
+  }, [children]);
+  return (
+    <>
+      <ul ref={list} data-kol-kap className={cn("lg:overflow-y-auto lg:overscroll-contain", kalan > 0 && "lg:[mask-image:linear-gradient(#000_calc(100%-7rem),#0000001f)]", className)}>
+        {children}
+      </ul>
+      {kalan > 0 && (
+        <Button variant="outline" size="sm" className="mt-2 w-full max-lg:hidden" onClick={() => list.current?.scrollBy({ top: list.current.clientHeight * 0.8, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}>
+          {fmtInt(kalan)} {birim} daha <ChevronDown aria-hidden />
+        </Button>
+      )}
+    </>
   );
 }
 

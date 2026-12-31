@@ -27,7 +27,7 @@ export function Disclosure({
           setOpen((o) => !o);
           setMounted(true);
         }}
-        className="-ml-1 inline-flex min-h-6 items-center gap-1 rounded-sm text-left text-sm text-text-secondary transition-colors hover:text-foreground"
+        className="-ml-1 inline-flex min-h-6 pointer-coarse:min-h-11 items-center gap-1 rounded-sm text-left text-sm text-text-secondary transition-colors hover:text-foreground"
       >
         <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
         {label}

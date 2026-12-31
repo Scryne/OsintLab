@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { X } from "lucide-react";
 import { api } from "@/lib/api";
-import { errText, fmtInt } from "@/lib/format";
+import { errText, fmtInt, fmtRelative } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { Akis } from "@/components/havza/akis";
 import type { CollectorFetchResult } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { Columns, Page, PageHeader, Section } from "@/components/desk/page";
@@ -26,7 +28,12 @@ export default function CollectorsPage() {
         lead="Yalnızca izin verdiğin sitelere bakılır ve her sitenin robots.txt kurallarına uyulur. Toplanan her öğe gözlem olarak kuyruğa düşer, kendiliğinden iddiaya dönüşmez."
       />
       <Columns
-        main={<ScanSchedules />}
+        main={
+          <>
+            <KuyrukBeslemesi hosts={allowlist.data ? hosts : null} />
+            <ScanSchedules />
+          </>
+        }
         side={
           <>
             <Section title="Bir kez çek">
@@ -37,6 +44,69 @@ export default function CollectorsPage() {
         }
       />
     </Page>
+  );
+}
+
+const EN_COK = 8;
+
+/** Bekleyen gözlemler hangi siteden geldi. Kolun kalınlığı o sitenin kuyruktaki payı; izin listesindeki
+ * ama kuyruğa bir şey getirmemiş site kolsuz durur. */
+function KuyrukBeslemesi({ hosts }: { hosts: string[] | null }) {
+  const root = useRef<HTMLDivElement>(null);
+  const queue = useApi(() => api.observations.queue({ view: "shortlist", limit: 1 }), []);
+  const stats = queue.data?.stats;
+  if (queue.error) return <ErrorState error={queue.error} onRetry={queue.reload} />;
+  if (!stats || !hosts) return <SkeletonRows count={5} />;
+  const buckets = stats.hosts;
+  const shown = buckets.length > EN_COK + 1 ? buckets.slice(0, EN_COK) : buckets;
+  const rest = buckets.slice(shown.length);
+  const idle = hosts.filter((h) => !buckets.some((b) => b.host === h));
+  const rows = [
+    ...shown.map((b) => ({ key: b.host, name: b.host, n: b.count, high: b.high_signal, allowed: hosts.includes(b.host) })),
+    ...(rest.length ? [{ key: "*", name: `${fmtInt(rest.length)} site daha`, n: rest.reduce((a, b) => a + b.count, 0), high: rest.reduce((a, b) => a + b.high_signal, 0), allowed: true }] : []),
+  ];
+  if (!rows.length && !idle.length) return null;
+  const sum = Math.max(1, rows.reduce((a, r) => a + r.n, 0));
+  const boy = Math.min(260, rows.length * 34);
+  const w = (n: number) => (n / sum) * boy;
+  let at = -boy / 2;
+  const kollar = rows.map((r) => {
+    const mid = at + w(r.n) / 2;
+    at += w(r.n);
+    return { from: `site/${r.key}`, to: "kuyruk", color: "var(--yatak)", w: Math.min(40, w(r.n)), wTo: w(r.n), dyTo: mid };
+  });
+  return (
+    <Section title="Kuyruğu ne besliyor" hint="Karar bekleyen gözlemlerin geldiği siteler. Kol ne kadar kalınsa payı o kadar büyük.">
+      <div ref={root} className="relative grid items-center gap-x-20 gap-y-5 sm:grid-cols-[minmax(0,1fr)_11rem] lg:gap-x-36">
+        <ul>
+          {rows.map((r) => (
+            <li key={r.key} data-kol={`site/${r.key}`} className="flex min-h-11 items-center gap-4 py-1 sm:pr-4">
+              <span className="min-w-0 flex-1">
+                <span className={cn("block leading-tight wrap-anywhere", r.key !== "*" && "font-mono text-sm")}>{r.name}</span>
+                {!r.allowed && <span className="text-sm text-text-tertiary">izin listesinde değil, taranmaz</span>}
+              </span>
+              <span className="shrink-0 text-right text-sm leading-tight text-text-tertiary tabular-nums">
+                <span className="text-lg font-semibold text-foreground">{fmtInt(r.n)}</span>
+                <span className="ml-2 inline-block w-20">{r.high ? `${fmtInt(r.high)} öne çıkan` : "eşik altı"}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <Link href="/observations/queue" data-kol="kuyruk" className="tas flex flex-col justify-center rounded-xl p-5 hover:bg-[#ffffff1a] sm:min-h-(--boy)" style={{ "--boy": `${boy + 16}px` } as React.CSSProperties}>
+          <span className="text-4xl leading-none font-medium tabular-nums">{fmtInt(stats.pending)}</span>
+          <span className="mt-2 font-medium">karar bekliyor</span>
+          <span className="text-sm text-text-tertiary tabular-nums">{fmtInt(stats.high_signal)} tanesi öne çıkan</span>
+          {stats.oldest_pending_at && <span className="mt-2 text-sm text-text-tertiary">En eskisi {fmtRelative(stats.oldest_pending_at)}</span>}
+        </Link>
+        <Akis kap={root} kollar={kollar} className="max-sm:hidden" />
+      </div>
+      {idle.length > 0 && (
+        <p className="mt-4 text-sm leading-relaxed text-pretty text-text-secondary">
+          İzin verilen ama kuyrukta bekleyen gözlemi olmayan: <span className="wrap-anywhere">{idle.slice(0, 6).join(", ")}</span>
+          {idle.length > 6 && ` ve ${fmtInt(idle.length - 6)} site daha`}.
+        </p>
+      )}
+    </Section>
   );
 }
 

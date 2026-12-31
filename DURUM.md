@@ -9,8 +9,8 @@
 
 - **Kod:** pytest 234, ruff, `tsc`, eslint ve `next build` temiz. npm 0 açık, pip 1 (Pillow, etkilenen işlev kullanılmıyor).
 - **Arayüz:** Havza yönüyle baştan yazıldı; görünüm `DESIGN.md`'de, işlevler `docs/arayuz-islev-envanteri.md`'de. Dört genişlikte
-  taşma 0, konsol hatası 0; akışlar kurgusal yoğun veriyle uçtan uca denendi. Hiçbir rota ve işlev kaldırılmadı. Son kareler
-  onay bekliyor: README'deki dört görsel hâlâ eski arayüz.
+  taşma 0, konsol hatası 0; akışlar kurgusal yoğun veriyle uçtan uca denendi. Hiçbir rota ve işlev kaldırılmadı. README
+  görselleri yeni arayüzden, kurgusal veriyle. Ekran onayı kullanıcıda.
 - **Toplama:** site okuyan toplayıcı robots.txt'e uyar, kendi adıyla istek atar. IPv6 cevabı gelmeyen ağda düşen
   taramalar düzeldi (47 sn → 2 sn). Gerçek tur `data/` kopyasında koşuldu.
 - **Terfi kuyruğu:** aynı haberin kayıtları gruplanır, günün kısa listesi en çok 25 haber. Eşik değişmedi, kayıt silinmez.

@@ -8,6 +8,7 @@ import { errText, firstLine, fmtDateTime, fmtInt, fmtRelative } from "@/lib/form
 import { statusLabel } from "@/lib/labels";
 import { selectorHref } from "@/lib/types-pivot";
 import { useApi } from "@/lib/use-api";
+import { bildirim } from "@/lib/bildirim";
 import type { InboxItem, InboxStatus, Priority } from "@/lib/types";
 import { PageHeader } from "@/components/desk/page";
 import { DetailPane, ListRow, Workbench, useListKeys } from "@/components/desk/workbench";
@@ -64,6 +65,8 @@ function Inbox() {
   const minPriority = chosen ?? (settings.data?.min_priority as Priority | undefined) ?? "INFO";
   const { data, error, loading, reload, updatedAt } = useApi(() => api.inbox.list({ min_priority: minPriority }), [minPriority], { pollMs: 30_000 });
 
+  const claims = useApi(() => api.claims.list(), []);
+
   const fresh = (data ?? []).filter((i) => i.status === "NEW");
   // Karar verilen kayıt, seçili kaldığı sürece "Yeni" listesinde durur: elinin altından kaymasın.
   const items = view === "new" ? (data ?? []).filter((i) => i.status === "NEW" || i.id === currentId) : (data ?? []);
@@ -87,7 +90,7 @@ function Inbox() {
       await api.inbox.updateStatus(item.id, status);
       const next = items.slice(index + 1).find((i) => i.status === "NEW") ?? items.find((i) => i.status === "NEW" && i.id !== item.id);
       if (view === "new" && next) setCurrentId(next.id);
-      toast(`${statusLabel("inbox", status)}: ${firstLine(item.title, 60)}`, "success", {
+      toast(`${statusLabel("inbox", status)}: ${firstLine(bildirim(item, claims.data).konu, 60)}`, "success", {
         action: {
           label: "Geri al",
           onClick: async () => {
@@ -225,26 +228,29 @@ function Inbox() {
             </div>
           )}
           <ol>
-            {items.map((item, i) => (
+            {items.map((item, i) => {
+              const { konu, ne } = bildirim(item, claims.data);
+              return (
               <ListRow
                 key={item.id}
                 id={`bildirim-${item.id}`}
                 active={i === index}
-                label={`${PRIORITY_LABEL_TR[item.priority]}: ${firstLine(item.title)}`}
+                label={`${PRIORITY_LABEL_TR[item.priority]}: ${konu}, ${ne}`}
                 onOpen={() => {
                   setCurrentId(item.id);
                   setOpened(true);
                 }}
                 lead={<span aria-hidden className="mt-1.5 block size-2" style={{ backgroundColor: PRIORITY_COLOR_VAR[item.priority], opacity: item.status === "NEW" ? 1 : 0.45 }} />}
               >
-                <span className={`line-clamp-2 leading-snug wrap-anywhere ${item.status === "NEW" ? "" : "text-text-secondary"}`}>{firstLine(item.title)}</span>
+                <span className={`line-clamp-2 leading-snug wrap-anywhere ${item.status === "NEW" ? "" : "text-text-secondary"}`}>{konu}</span>
                 <span className="mt-1 flex flex-wrap gap-x-2.5 text-sm text-text-tertiary">
-                  <span>{statusLabel("inboxItem", item.item_type)}</span>
+                  <span className="text-text-secondary">{ne}</span>
                   <span>{fmtRelative(item.created_at)}</span>
                   {item.status !== "NEW" && <span className="text-text-secondary">{statusLabel("inbox", item.status)}</span>}
                 </span>
               </ListRow>
-            ))}
+              );
+            })}
           </ol>
         </>
       }

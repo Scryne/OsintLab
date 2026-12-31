@@ -127,11 +127,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={openPalette}
-              className="ml-auto flex h-10 shrink-0 xl:w-56 items-center gap-2.5 rounded-md bg-[#0000002e] px-3 text-base text-text-secondary shadow-[inset_0_1px_3px_#0006] transition-colors hover:text-foreground"
+              className="ml-auto flex h-10 shrink-0 xl:w-72 items-center gap-2.5 rounded-md bg-[#0000002e] px-3 text-base text-text-secondary shadow-[inset_0_1px_3px_#0006] transition-colors hover:text-foreground"
             >
               <Search aria-hidden className="size-4" />
               <span>
-                Ara<span className="max-xl:sr-only"> ya da git</span>
+                <span className="max-xl:sr-only">Varlık, olay, iddia </span>
+                <span className="max-xl:capitalize">ara</span>
               </span>
               <Kbd className="ml-auto max-xl:hidden">Ctrl K</Kbd>
             </button>

@@ -279,8 +279,8 @@ function RowBody({ row }: { row: Row }) {
   return (
     <span className="flex items-start gap-4">
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-1 leading-snug wrap-anywhere">{firstLine(first)}</span>
-        <span className="mt-0.5 line-clamp-1 leading-snug wrap-anywhere text-text-secondary">{firstLine(second)}</span>
+        <span className="line-clamp-2 leading-snug wrap-anywhere">{firstLine(first)}</span>
+        <span className="mt-0.5 line-clamp-2 leading-snug wrap-anywhere text-text-secondary">{firstLine(second)}</span>
         <span className="mt-1 block truncate text-sm text-text-tertiary">{meta}</span>
       </span>
       <Shift from={from} to={to} />

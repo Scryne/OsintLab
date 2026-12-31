@@ -225,6 +225,7 @@ export function QueueRecord({
         {targets.length > 0 && (
           <Targets
             title={entity ? `${entity.name} hakkında eldeki iddialar` : "Bağlanabileceği iddialar"}
+            names={new Map(havuz.sources.map((s) => [s.id, s.name]))}
             claims={targets}
             suggested={suggested}
             bags={bags}
@@ -272,6 +273,7 @@ function NewClaim({ source, share, result }: { source: Source | null; share: num
 
 function Targets({
   title,
+  names,
   claims,
   suggested,
   bags,
@@ -279,6 +281,8 @@ function Targets({
   onBag,
 }: {
   title: string;
+  /** Aynı şeyi söyleyen iddialar kaynağından ayırt edilir. */
+  names: Map<string, string>;
   claims: Claim[];
   suggested: Map<string, ObservationCorroborationCandidate>;
   bags: Record<string, Bag>;
@@ -300,11 +304,12 @@ function Targets({
               <Savak kol={`hedef/${c.id}`} confidence={c.confidence} basis={basis.get(c.id)} contradicted={c.knowledge_state === "CONTRADICTED"} className="h-20 w-7" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start gap-3">
-                  <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="line-clamp-2 min-w-0 flex-1 leading-snug wrap-anywhere hover:underline hover:underline-offset-3">
+                  <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="line-clamp-5 min-w-0 flex-1 leading-snug wrap-anywhere hover:underline hover:underline-offset-3">
                     {firstLine(c.text)}
                   </Link>
                   <Puan state={c.knowledge_state} confidence={c.confidence} className="[&>span:first-child]:text-lg" />
                 </div>
+                {names.get(c.source_id) && <p className="mt-0.5 text-sm text-text-tertiary">{names.get(c.source_id)}</p>}
                 {s && (
                   <p className="mt-1 text-sm leading-snug text-text-secondary">
                     Sistem önerisi: {s.reasons[0] ?? s.shared_terms.join(", ")}

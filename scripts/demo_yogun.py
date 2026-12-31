@@ -34,6 +34,21 @@ ENTITIES = [
     ("Organization", "Uluslararası Konteyner Taşımacıları ve Liman Operatörleri Dayanışma Federasyonu"),
 ]
 
+EVENT_FACTS = [
+    ("Vinç sistemleri sabaha karşı aynı anda durdu", "Vardiya kayıtlarında ilk hata 03.12'de görünüyor."),
+    ("Sızdırılan arşivde gümrük formları var", "Dosya adları liman işletmesinin klasör düzenini izliyor."),
+    ("Gemiler açıkta on dört saat bekledi", "Rıhtım planı kesinti sonrası elle yeniden yazıldı."),
+    ("Arşivin bir kısmı eski tarihli", "Belgelerin üçte biri önceki yıldan kalma."),
+]
+
+# belge, hipotezlere göre duruş (saldırı, hatalı güncelleme, içeriden yardım)
+ACH = [
+    ("oturum-kayitlari.txt", ("SUPPORTS", "REFUTES", "SUPPORTS")),
+    ("guncelleme-gecmisi.txt", ("SUPPORTS", "WEAKENS", "SUPPORTS")),
+    ("fidye-notu.txt", ("SUPPORTS", "REFUTES", None)),
+    ("vardiya-cizelgesi.txt", ("SUPPORTS", None, "WEAKENS")),
+]
+
 # özne, başlık, gövde
 FACTS = [
     ("terminal", "TerminalOS uzaktan erişim modülü varsayılan parolayla geliyor", "İncelenen altı kurulumun beşinde fabrika parolası değiştirilmemiş."),
@@ -103,9 +118,33 @@ def main() -> int:
         if i == 9:
             d.call("PUT", f"/evidence/{ev}/claims/{claims[1]}", {"stance": "CONTRADICTS"})
 
-    for i in range(100):
+    waiting = []
+    for i in range(112):
         host = hosts[(i * 5) % len(hosts)]
-        observe(host, 2 + i * 1.3, WAITING[i % len(WAITING)].format(n=2 + (i * 7) % 23) + "\n\nMetin kurgusaldır; yalnız arayüz denemesi içindir.")
+        waiting.append(observe(host, 2 + i * 1.3, WAITING[i % len(WAITING)].format(n=2 + (i * 7) % 23) + "\n\nMetin kurgusaldır; yalnız arayüz denemesi içindir."))
+    d.call("POST", "/observations/dismiss", {"observation_ids": waiting[3::9][:12], "reason": "Konu dışı"})
+
+    # Olaylara bağlı iddialar, tartılmış bir hipotez matrisi ve toplayıcılar.
+    events = d.call("GET", "/events")
+    for i, (title, body) in enumerate(EVENT_FACTS):
+        host = hosts[(i * 4 + 1) % len(hosts)]
+        obs = observe(host, 30 + i * 5, f"{title}\n\n{body}")
+        d.call("POST", f"/observations/{obs}/promote", {"source_id": src[host], "about_event_id": events[i % len(events)]["id"]})
+    inv = next(i for i in d.call("GET", "/investigations") if i["title"] == "Karaburç kesintisi")["id"]
+    hyps = d.call("GET", f"/investigations/{inv}/hypotheses")
+    hyps.append(d.call("POST", f"/investigations/{inv}/hypotheses", {"text": "İçeriden biri erişim bilgilerini Gri Pusula'ya verdi."}))
+    for name, stances in ACH:
+        ev = d.upload(name, f"KURGUSAL BELGE\n\n{name}\n", "belge")
+        for h, stance in zip(hyps, stances):
+            if stance:
+                d.call("PUT", f"/hypotheses/{h['id']}/evidence", {"evidence_id": ev, "stance": stance})
+        d.call("PUT", f"/evidence/{ev}/claims/{claims[0]}", {"stance": "SUPPORTS"})
+    for host in hosts[:6]:
+        d.call("POST", "/collectors/allowlist", {"hostname": host})
+    for i, host in enumerate(hosts[:4]):
+        s = d.call("POST", "/collectors/schedules", {"source_id": src[host], "url": f"https://{host}/feed/", "mode": "rss", "interval_minutes": [60, 180, 360, 1440][i],
+                                                     "item_limit": 20, "since_days": 7, "watch": i % 2 == 0})
+        d.call("PATCH", f"/collectors/schedules/{s['id']}", {"active": False})  # kurgusal adres, arka planda taranmasın
 
     names = list(known.values())
     for i, eid in enumerate(made):
@@ -116,7 +155,7 @@ def main() -> int:
     for i, eid in enumerate(made[:9]):
         if eid != ent["liman"]:
             d.call("POST", f"/entities/{ent['liman']}/relations", {"to_entity_id": eid, "relation_type": ["müşterisi", "denetleniyor", "çalışıyor"][i % 3], "confidence": round(0.4 + i * 0.06, 2)})
-    print(f"Tamam: +{len(SOURCES)} kaynak, +{len(made)} varlık, +{len(claims)} iddia, +100 bekleyen gözlem.")
+    print(f"Tamam: +{len(SOURCES)} kaynak, +{len(made)} varlık, +{len(claims)} iddia, +100 bekleyen gözlem, 12 elenen.")
     return 0
 
 

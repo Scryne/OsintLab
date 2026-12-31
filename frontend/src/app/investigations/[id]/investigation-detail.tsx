@@ -324,7 +324,7 @@ function HypothesisRow({ hypothesis, links, error, readOnly, onChanged }: { hypo
       {links && links.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1">
           {links.map((l) => (
-            <li key={l.evidence_id} className="flex flex-wrap items-center gap-x-3 text-sm text-text-secondary">
+            <li key={l.evidence_id} className="flex items-center gap-x-3 text-sm text-text-secondary">
               <span className="min-w-0 wrap-anywhere">
                 {l.file_path ? fileName(l.file_path) : l.evidence_type} {statusLabel("stance", l.stance)}
               </span>

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 
 /** Krem dolgu kullanıcının kararıdır (DESIGN.md "Colors"): bölmenin tek ana eylemi. */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center rounded-md border border-transparent text-base font-medium whitespace-nowrap transition-[background-color,border-color,color,scale] duration-150 ease-out select-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center rounded-md border border-transparent text-base font-medium whitespace-nowrap transition-[background-color,border-color,color,scale] duration-150 ease-out select-none pointer-coarse:min-h-11 pointer-coarse:min-w-11 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {

@@ -1,15 +1,17 @@
 "use client";
 
-import { Suspense, useDeferredValue, useEffect, useState } from "react";
+import { Suspense, useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { errText, firstLine, fmtDateTime, fmtInt, fmtScore, hostOf, restLines } from "@/lib/format";
-import type { Observation, ObservationStatus } from "@/lib/types";
+import type { ClaimBasis, KnowledgeState, Observation, ObservationStatus } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { useBasis } from "@/lib/basis";
 import { cn } from "@/lib/utils";
 import { Savak } from "@/components/havza/savak";
+import { SignalMeter } from "@/components/desk/signal";
+import { CONFIDENCE_LABEL_TR, THRESHOLDS } from "@/components/provenance/confidence";
 import { Page, PageHeader, RawText } from "@/components/desk/page";
 import { PromoteDialog } from "@/app/observations/promote-dialog";
 import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
@@ -41,8 +43,9 @@ export default function ObservationsPage() {
 }
 
 function Observations() {
-  const ids = useSearchParams().get("ids") ?? "";
-  const [status, setStatus] = useState<ObservationStatus>("all");
+  const params = useSearchParams();
+  const ids = params.get("ids") ?? "";
+  const [status, setStatus] = useState<ObservationStatus>(() => TABS.find((t) => t.key === params.get("durum"))?.key ?? "all");
   const [query, setQuery] = useState("");
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(STEP);
@@ -58,6 +61,9 @@ function Observations() {
   }, [typed]);
 
   const { data, error, loading, refreshing, reload } = useApi(() => api.observations.search({ status, q, ids, limit }), [status, q, ids, limit]);
+  const queue = useApi(() => api.observations.queue({ view: "all", limit: 1000 }), []);
+  const signals = useMemo(() => new Map(queue.data?.items.map((i) => [i.id, i.signal_total])), [queue.data]);
+  const olcek = { max: queue.data?.items[0]?.signal_total, threshold: queue.data?.high_signal_threshold ?? 0.4 };
   const count = ids ? ids.split(",").filter(Boolean).length : 0;
 
   return (
@@ -124,7 +130,7 @@ function Observations() {
           )}
           <ul className="mt-2 divide-y divide-line">
             {data?.items.map((o) => (
-              <Row key={o.id} o={o} onChanged={reload} />
+              <Row key={o.id} o={o} signal={signals.get(o.id)} olcek={olcek} onChanged={reload} />
             ))}
           </ul>
           {data && data.total > data.items.length && (
@@ -138,7 +144,55 @@ function Observations() {
   );
 }
 
-function Row({ o, onChanged }: { o: Observation; onChanged: () => void }) {
+const durumu = (c: number): KnowledgeState => THRESHOLDS.findLast((t) => c >= t.at)?.state ?? "REPORTED";
+
+/** Gözlemin vardığı yer. Bekleyende sinyal (hangisine önce bakılacağı), iddiaya dönüşende gözlemden
+ * iddianın savağına akan kol, elenende kapalı uç. */
+function Varis({ o, signal, claim, olcek }: { o: Observation; signal?: number; claim?: ClaimBasis; olcek: { max?: number; threshold: number } }) {
+  if (o.produced_claim_id)
+    return (
+      <span className="flex items-center gap-3">
+        <Damar w={claim?.confidence ?? 0.2} />
+        <Savak confidence={claim?.confidence ?? 0} basis={claim} contradicted={!!claim?.contradicts.length} className="h-14 w-6 max-sm:h-10" />
+        <span className="min-w-0 leading-tight">
+          <span className="block text-lg font-semibold tabular-nums">{claim ? fmtScore(claim.confidence) : "–"}</span>
+          <span className="text-sm text-text-secondary">{claim ? (claim.contradicts.length ? CONFIDENCE_LABEL_TR.CONTRADICTED : CONFIDENCE_LABEL_TR[durumu(claim.confidence)]) : "İddia"}</span>
+        </span>
+      </span>
+    );
+  if (o.dismissed)
+    return (
+      <span className="flex items-center gap-3 text-text-tertiary">
+        <Damar w={0.12} kapali />
+        <span className="text-sm">Elendi</span>
+      </span>
+    );
+  return (
+    <span className="flex items-center gap-4">
+      {signal != null && <SignalMeter score={signal} threshold={olcek.threshold} max={olcek.max} />}
+      <span className="text-sm text-text-secondary">{signal == null ? "Bekliyor" : signal >= olcek.threshold ? "Bekliyor, öne çıkan" : "Bekliyor, eşik altı"}</span>
+    </span>
+  );
+}
+
+/** Satır içi kol: ince başlar, puan kadar kalınlaşır. Elenen gözlemde bir duvarla biter. */
+function Damar({ w, kapali = false }: { w: number; kapali?: boolean }) {
+  const h = 4 + w * 40;
+  return (
+    <svg aria-hidden viewBox="0 0 72 48" preserveAspectRatio="none" className="h-12 w-18 shrink-0 max-sm:hidden">
+      {kapali ? (
+        <>
+          <path d="M0 23 H40 V25 H0Z" fill="var(--yatak)" opacity="0.5" />
+          <path d="M40 14 H43 V34 H40Z" fill="var(--text-tertiary)" />
+        </>
+      ) : (
+        <path d={`M0 22 C40 22 36 ${24 - h / 2} 72 ${24 - h / 2} V${24 + h / 2} C36 ${24 + h / 2} 40 26 0 26Z`} fill="var(--yatak)" />
+      )}
+    </svg>
+  );
+}
+
+function Row({ o, signal, olcek, onChanged }: { o: Observation; signal?: number; olcek: { max?: number; threshold: number }; onChanged: () => void }) {
   const title = firstLine(o.raw_content);
   const basis = useBasis(o.produced_claim_id ? [{ id: o.produced_claim_id, confidence: NaN }] : []);
   const claim = o.produced_claim_id ? basis.get(o.produced_claim_id) : undefined;
@@ -146,22 +200,18 @@ function Row({ o, onChanged }: { o: Observation; onChanged: () => void }) {
   const long = title.endsWith("…");
   const pages = o.from_evidence && (o.from_evidence.page_from === o.from_evidence.page_to ? `s. ${o.from_evidence.page_from}` : `s. ${o.from_evidence.page_from}–${o.from_evidence.page_to}`);
   return (
-    <li className="satir-sanal flex items-start gap-4 py-4">
-      {/* Boş savak: henüz iddia değil. Dolu savak: ürettiği iddianın bugünkü puanı. */}
-      <Savak confidence={claim?.confidence ?? 0} basis={claim} className={cn("h-14 w-6", o.dismissed && "opacity-35")} />
-      <div className="min-w-0 flex-1">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-        <div className="min-w-0 flex-1 basis-80">
+    <li className="satir-sanal grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-4 lg:items-start lg:gap-x-8 lg:grid-cols-[minmax(0,1fr)_17rem_9.5rem]">
+      <div className={cn("min-w-0 max-lg:col-span-2", o.dismissed && "text-text-secondary")}>
           <p className="leading-snug text-pretty wrap-anywhere">{title}</p>
-          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-text-tertiary">
+          <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm text-text-tertiary">
             <span>{fmtDateTime(o.observed_at ?? o.created_at)}</span>
             {o.source_url && (
-              <a href={o.source_url} target="_blank" rel="noreferrer noopener" className="inline-block py-0.5 text-text-secondary hover:text-foreground hover:underline">
+              <a href={o.source_url} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-6 items-center text-text-secondary hover:text-foreground hover:underline max-lg:min-h-11">
                 {hostOf(o.source_url)}
               </a>
             )}
             {o.from_evidence && (
-              <Link href={`/evidence?id=${encodeURIComponent(o.from_evidence.evidence_id)}`} className="inline-block py-0.5 text-text-secondary hover:text-foreground hover:underline">
+              <Link href={`/evidence?id=${encodeURIComponent(o.from_evidence.evidence_id)}`} className="inline-flex min-h-6 items-center text-text-secondary hover:text-foreground hover:underline max-lg:min-h-11">
                 {o.from_evidence.file_name ?? "belge"}, {pages}
               </Link>
             )}
@@ -173,22 +223,6 @@ function Row({ o, onChanged }: { o: Observation; onChanged: () => void }) {
               </span>
             )}
           </p>
-        </div>
-        {o.produced_claim_id ? (
-          <span className="flex items-center gap-3 text-sm">
-            {claim && <span className="text-lg font-medium tabular-nums">{fmtScore(claim.confidence)}</span>}
-            <span className="text-text-tertiary">{o.promoted ? "eşiği geçti" : "eşiğin altında"}</span>
-            <Button size="sm" variant="ghost" nativeButton={false} render={<Link href={`/claims/view?id=${encodeURIComponent(o.produced_claim_id)}`} />}>
-              İddiayı aç
-            </Button>
-          </span>
-        ) : (
-          <span className="flex flex-wrap items-center gap-2">
-            {o.dismissed && <Undismiss id={o.id} onDone={onChanged} />}
-            {!o.promoted && <PromoteDialog observation={o} onPromoted={onChanged} />}
-          </span>
-        )}
-      </div>
       {!!o.injection_hits.length && (
         <div className="mt-3">
           <InjectionWarning hits={o.injection_hits} />
@@ -200,6 +234,19 @@ function Row({ o, onChanged }: { o: Observation; onChanged: () => void }) {
         </Disclosure>
       )}
       </div>
+      <Varis o={o} signal={signal} claim={claim} olcek={olcek} />
+      <span className="flex flex-wrap items-center justify-end gap-2">
+        {o.produced_claim_id ? (
+          <Button size="sm" variant="ghost" nativeButton={false} render={<Link href={`/claims/view?id=${encodeURIComponent(o.produced_claim_id)}`} />}>
+            İddiayı aç
+          </Button>
+        ) : (
+          <>
+            {o.dismissed && <Undismiss id={o.id} onDone={onChanged} />}
+            {!o.promoted && <PromoteDialog observation={o} onPromoted={onChanged} />}
+          </>
+        )}
+      </span>
     </li>
   );
 }

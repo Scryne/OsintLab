@@ -26,7 +26,7 @@ Değişmeyen kural: işlev kaldırılmaz. Bir işlem yer değiştirirse buradaki
 
 | Rota | İşlem ve durum | Tuş |
 |---|---|---|
-| `/` | Durum cümlesi; varlık/olay araması; zincir sayıları (gözlem, kuyruk, geçerli ve çelişkili iddia, varlık ve olay, açık soruşturma); güven dağılımı; kısa liste (6); öncelikli gelen kutusu (5); sömürülen açıklar (KEV, EPSS, fidye); son 7 değişiklik | Esc aramayı siler |
+| `/` | Durum cümlesi; toplanan gözlem → iddiaya dönüştü/bekliyor/elendi (süzülmüş listeye bağlı); geçerli ve çelişkili iddia, varlık ve olay, açık soruşturma sayıları; varlık/olay araması üstteki tek aramada (`Ctrl K`); güven dağılımı; kısa liste (6); öncelikli gelen kutusu (5); sömürülen açıklar (KEV, EPSS, fidye); son 8 değişiklik | `Ctrl K`, `/` |
 | `/inbox` | Yeni/Tümü; en düşük öncelik eşiği (sunucuda saklı); 30 sn yenileme; onayla, araştır (soruşturma açar, hedefi kapsama ekler, oraya gider), takip et, reddet, yok say; Geri al; ayrıntıda hedef, hata nedeni, eşleşen varlıklar, açık gözlemler, değişiklikler; `?id=` | O A T R Y |
 
 Gelen kutusu türleri: yeni olay, yeni ilişki, önemli değişiklik, soruşturma güncellemesi, çelişki, güven değişti, yeni gözlem, tarama
@@ -36,7 +36,7 @@ durumu, seçici uyarısı, seçici değişikliği.
 
 | Rota | İşlem ve durum |
 |---|---|
-| `/observations` | Tümü/Bekliyor/İddiaya dönüştü/Elendi; sunucu araması; 50'şer, en çok 500; `?ids=`; yeni gözlem (metin, adres); tam terfi formu (kaynak; varlık, olay ya da hiçbiri; destekleyen ve çürüten kanıt; doğruladığı, çeliştiği, yerini aldığı iddia); kuyruğa geri al; iddiayı aç; OCR ve belge sayfası işareti; eleme tarihi ve nedeni |
+| `/observations` | Tümü/Bekliyor/İddiaya dönüştü/Elendi; sunucu araması; 50'şer, en çok 500; `?ids=`, `?durum=`; satırda sinyal ya da iddianın puanı; yeni gözlem (metin, adres); tam terfi formu (kaynak; varlık, olay ya da hiçbiri; destekleyen ve çürüten kanıt; doğruladığı, çeliştiği, yerini aldığı iddia); kuyruğa geri al; iddiayı aç; OCR ve belge sayfası işareti; eleme tarihi ve nedeni |
 | `/sources` | Arama; türetme sına; yeni kaynak; tablo (tarama, güvenilirlik, iddia) |
 | `/sources/[id]` | İzle; iddialar ve dağılım; taramalar; künye; türeme zinciri (gerekçeyle kur, kaldır); bağımsız kök |
 | `/collectors` | Tarama kur (kaynak, adres, RSS/web/Telegram, 30 dk ile günde bir arası, sınır, gün, izle); şimdi tara; duraklat/sürdür; kaldır; son ve sonraki tur, hata, art arda başarısızlık; tek seferlik çekim ve sonucu; izinli adres ekle/çıkar (Geri al) |

@@ -301,7 +301,7 @@ export default function QueuePage() {
                       {item.matched_entities[0] && <span className="truncate text-text-secondary">{item.matched_entities[0].name}</span>}
                     </span>
                   </span>
-                  <SignalMeter score={item.signal_total} threshold={threshold} className="mt-0.5" />
+                  <SignalMeter score={item.signal_total} threshold={threshold} max={data?.items[0]?.signal_total} className="mt-0.5" />
                 </span>
               </ListRow>
             ))}

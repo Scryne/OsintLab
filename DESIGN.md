@@ -129,6 +129,12 @@ Savağın köşesi `xs`'tir: ölçü aleti gibi okunur. Düğme ve alan `md`, sa
 - **Kol:** kalınlığı gerçek bir sayıdır (katkı ya da ilişki güveni). Noktalı kol sistemin önerisi, dolu kol kurulmuş bağdır.
   Sayısı olmayan bağ kalınlıkla abartılmaz.
 - **Profil:** her sütun bir iddiadır; liste satırında bir varlığın ya da kaynağın ne kadar dayanıklı olduğu gözle bulunur.
+- **Süzülme:** yalnız toplamı tutan sayılar akar (toplanan = iddia + bekleyen + elenen). Birbirine akmayan sayı kolun dışında durur.
+- **Sinyal çubuğu:** ölçeği listenin en yüksek puanıdır, çentik 0,40 eşiğinin o ölçekteki yeridir.
+- **Matris hücresi:** tutarlı dolu ve onay işaretli, tutarsız taralı ve tire, çok tutarsız dolu mercan ve çarpı, tartılmadı kesikli ve
+  boş halka. En az tutarsız sütun yüzeyle öne çıkar; dayanak renkleri burada kullanılmaz.
+- **Kaydırılan liste:** kenarı solar ve kalan sayıyı söyleyen bir düğmeyle biter.
+- **Dokunma:** kaba işaretçide düğme ve aç/kapa en az 44 px'tir.
 - **Menşe etiketi:** sistem çıkarımı, YZ analizi ve analist yorumu kaynak olgusundan simge, ad ve çizgi türüyle ayrılır.
 - **Bildirim:** geri alınabilen her karar "Geri al" taşır; hata kendiliğinden kapanmaz.
 - **Geri dönüşsüz eylem:** aynı yerde ikinci adım ister ve düğme eylemi tekrar eder ("Soruşturmayı kapat").

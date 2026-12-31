@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
 
 export type CollectorMode = "rss" | "web" | "telegram";
 export const MODE_LABEL: Record<CollectorMode, string> = { rss: "RSS beslemesi", web: "Tek web sayfası", telegram: "Telegram kanalı (herkese açık)" };
@@ -154,6 +155,7 @@ function ScheduleRow({ schedule: s, onChanged }: { schedule: ScanSchedule; onCha
             </span>
           </p>
           <p className="mt-0.5 font-mono text-xs break-all text-text-tertiary">{s.url}</p>
+          <Bekleyis schedule={s} />
           <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-secondary tabular-nums">
             {s.last_run_at ? (
               <span title={fmtDateTime(s.last_run_at)}>
@@ -194,6 +196,19 @@ function ScheduleRow({ schedule: s, onChanged }: { schedule: ScanSchedule; onCha
         </p>
       )}
     </li>
+  );
+}
+
+/** Son taramadan sıradakine geçen süre. Hiç çalışmamış ya da duraklatılmış taramada yatak boştur. */
+function Bekleyis({ schedule: s }: { schedule: ScanSchedule }) {
+  const [now] = useState(() => Date.now());
+  const from = s.active && s.last_run_at ? new Date(s.last_run_at).getTime() : null;
+  const to = s.next_run_at ? new Date(s.next_run_at).getTime() : null;
+  const part = from && to && to > from ? Math.min(1, Math.max(0.02, (now - from) / (to - from))) : 0;
+  return (
+    <span aria-hidden className={cn("mt-2 block h-1.5 max-w-md overflow-hidden rounded-full", s.active ? "bg-[#0000003d]" : "border border-dashed border-line-strong")}>
+      <span className={cn("block h-full rounded-full", s.last_status === "ERROR" ? "bg-karsi" : "bg-yatak")} style={{ width: `${part * 100}%` }} />
+    </span>
   );
 }
 

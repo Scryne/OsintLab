@@ -94,18 +94,33 @@ export function Akis({ kap, kollar, className }: { kap: React.RefObject<HTMLElem
       frame = requestAnimationFrame(measure);
     };
     const sizes = new ResizeObserver(queue);
-    sizes.observe(root);
+    // Uç, kapsayıcı büyümeden de yer değiştirir (yazı tipi ya da veri geç gelince): kapsayıcıyla birlikte
+    // uçlar ve onları iten kardeşleri de izlenir.
+    const watch = () => {
+      sizes.observe(root);
+      root.querySelectorAll("[data-kol]").forEach((el) => {
+        sizes.observe(el);
+        for (const s of el.parentElement?.children ?? []) sizes.observe(s);
+      });
+    };
+    watch();
     queue();
     // Liste satırı eklenince kapsayıcının boyu değişmeyebilir (kayan bölme); içerik de izlenir.
-    const nodes = new MutationObserver(queue);
+    const nodes = new MutationObserver(() => {
+      watch();
+      queue();
+    });
     nodes.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-kol", "hidden"] });
     window.addEventListener("scroll", queue, { capture: true, passive: true });
-    void document.fonts?.ready.then(queue);
+    document.fonts?.addEventListener("loadingdone", queue);
+    window.addEventListener("load", queue);
     return () => {
       cancelAnimationFrame(frame);
       sizes.disconnect();
       nodes.disconnect();
       window.removeEventListener("scroll", queue, { capture: true });
+      document.fonts?.removeEventListener("loadingdone", queue);
+      window.removeEventListener("load", queue);
     };
   }, [kap, key]);
 
@@ -135,7 +150,7 @@ export function Akis({ kap, kollar, className }: { kap: React.RefObject<HTMLElem
             opacity={s.kol.faded ? 0.22 : 1}
           />
         ) : (
-          <path key={s.key} d={s.d} fill={paint} opacity={s.kol.faded ? 0.2 : 0.92} />
+          <path key={s.key} d={s.d} fill={paint} opacity={s.kol.faded ? 0.5 : 0.92} />
         );
       })}
     </svg>

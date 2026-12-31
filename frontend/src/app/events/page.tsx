@@ -4,11 +4,10 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { errText, firstLine, fmtDate, fmtInt, matches } from "@/lib/format";
-import type { EventCandidate } from "@/lib/types";
+import { errText, firstLine, fmtInt, matches } from "@/lib/format";
+import type { Claim, EventCandidate, EventItem } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { Page, PageHeader } from "@/components/desk/page";
-import { Table, Td, Th } from "@/components/desk/table";
 import { dayToIso, EVENT_TYPES, NewEventDialog } from "@/components/forms/event-form";
 import { Field } from "@/components/forms/form-dialog";
 import { TypeCombo } from "@/components/forms/type-combo";
@@ -30,6 +29,15 @@ export default function EventsPage() {
   const [query, setQuery] = useState("");
   const events = useApi(() => api.events.list(), []);
   const candidates = useApi(() => api.events.candidates(2), []);
+  const claims = useApi(() => api.claims.list(), []);
+  const sources = useApi(() => api.sources.list(), []);
+  const names = useMemo(() => new Map(sources.data?.map((s) => [s.id, s.name])), [sources.data]);
+  const byEvent = useMemo(() => {
+    const m = new Map<string, Claim[]>();
+    for (const c of claims.data ?? []) if (c.about_event_id) m.set(c.about_event_id, [...(m.get(c.about_event_id) ?? []), c]);
+    for (const list of m.values()) list.sort((a, b) => b.confidence - a.confidence);
+    return m;
+  }, [claims.data]);
   const types = events.data?.map((e) => e.event_type) ?? [];
 
   const rows = useMemo(
@@ -72,38 +80,11 @@ export default function EventsPage() {
             />
           )}
           {rows.length > 0 && (
-            <Table caption="Olaylar, en yeniden eskiye">
-              <thead>
-                <tr>
-                  <Th>Tarih</Th>
-                  <Th>Olay</Th>
-                  <Th>Tür</Th>
-                  <Th>Yer</Th>
-                  <Th>Güven</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((e) => (
-                  <tr key={e.id}>
-                    <Td className="whitespace-nowrap text-text-secondary tabular-nums">
-                      {fmtDate(e.occurred_at ?? e.created_at)}
-                      {/* Olduğu gün ile kaydedildiği gün ayrı bilgilerdir. */}
-                      {!e.occurred_at && <span className="block text-sm text-text-tertiary">kayıt tarihi</span>}
-                    </Td>
-                    <Td className="min-w-64">
-                      <Link href={`/events/${e.id}`} className="font-medium text-pretty hover:underline hover:decoration-line-strong hover:underline-offset-3">
-                        {e.title}
-                      </Link>
-                    </Td>
-                    <Td ad="Tür" className="text-text-secondary">{e.event_type}</Td>
-                    <Td ad="Yer" className="text-text-secondary">{e.location ?? "–"}</Td>
-                    <Td ad="Güven" className="whitespace-nowrap">
-                      <ConfidenceBadge state={e.knowledge_state} confidence={e.confidence} />
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
+            <ol className="flex flex-col gap-5">
+              {rows.map((e) => (
+                <OlayKarti key={e.id} event={e} claims={byEvent.get(e.id) ?? []} sources={names} />
+              ))}
+            </ol>
           )}
         </TabsContent>
 
@@ -134,6 +115,72 @@ export default function EventsPage() {
         </TabsContent>
       </Tabs>
     </Page>
+  );
+}
+
+/** Olay, iddialarının aktığı yerdir: solda olayı anlatan iddialar, sağda günü, yeri ve güveniyle olay.
+ * Kolların kalınlığı iddianın puanı. */
+function OlayKarti({ event: e, claims, sources }: { event: EventItem; claims: Claim[]; sources: Map<string, string> }) {
+  const root = useRef<HTMLLIElement>(null);
+  const basis = useBasis(claims);
+  const shown = claims.slice(0, 3);
+  const width = (c: Claim) => 4 + c.confidence * 24;
+  const total = shown.reduce((n, c) => n + width(c), 0);
+  const kollar = shown.map((c, i) => ({
+    from: `iddia/${c.id}`,
+    to: "olay",
+    color: "var(--yatak)",
+    w: width(c),
+    wTo: width(c),
+    dyTo: shown.slice(0, i).reduce((n, x) => n + width(x), 0) + width(c) / 2 - total / 2,
+  }));
+  const day = new Date(e.occurred_at ?? e.created_at);
+  return (
+    <li ref={root} className="satir-sanal panel relative grid gap-x-28 gap-y-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
+      <div data-kol="olay" className="tas flex items-center gap-5 self-center rounded-xl p-5 lg:order-last">
+        <p className="w-16 shrink-0 text-center leading-none">
+          <span className="block text-4xl font-medium tabular-nums">{day.getDate()}</span>
+          <span className="mt-1.5 block text-sm text-text-secondary">{day.toLocaleDateString("tr-TR", { month: "short", year: "numeric" })}</span>
+          {/* Olduğu gün ile kaydedildiği gün ayrı bilgilerdir. */}
+          {!e.occurred_at && <span className="mt-1 block text-sm text-text-tertiary">kayıt günü</span>}
+        </p>
+        <div className="min-w-0">
+          <h2 className="text-lg leading-snug font-medium text-pretty">
+            <Link href={`/events/${e.id}`} className="wrap-anywhere hover:underline hover:underline-offset-3">
+              {e.title}
+            </Link>
+          </h2>
+          <p className="mt-0.5 text-sm wrap-anywhere text-text-secondary">
+            {e.event_type}
+            {e.location && `, ${e.location}`}
+          </p>
+          <ConfidenceBadge state={e.knowledge_state} confidence={e.confidence} className="mt-2.5" />
+        </div>
+      </div>
+      <div className="min-w-0 self-center">
+        {claims.length === 0 && <p className="max-w-md text-pretty text-text-tertiary">Bu olaya henüz iddia bağlı değil. Kuyrukta terfi ettirirken ya da olayın sayfasından bağlanır.</p>}
+        <ul>
+          {shown.map((c) => (
+            <li key={c.id} data-kol={`iddia/${c.id}`} className="flex items-start gap-3.5 py-2 lg:pr-4">
+              <Savak confidence={c.confidence} basis={basis.get(c.id)} contradicted={c.knowledge_state === "CONTRADICTED"} className="h-14 w-6" />
+              <div className="min-w-0 flex-1">
+                <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="leading-snug text-pretty wrap-anywhere hover:underline hover:underline-offset-3">
+                  {firstLine(c.text)}
+                </Link>
+                <p className="mt-0.5 text-sm text-text-tertiary">{sources.get(c.source_id)}</p>
+              </div>
+              <Puan state={c.knowledge_state} confidence={c.confidence} />
+            </li>
+          ))}
+        </ul>
+        {claims.length > shown.length && (
+          <Link href={`/events/${e.id}`} className="link mt-1 inline-block text-sm text-text-secondary">
+            {fmtInt(claims.length - shown.length)} iddia daha
+          </Link>
+        )}
+      </div>
+      <Akis kap={root} kollar={kollar} className="max-lg:hidden" />
+    </li>
   );
 }
 

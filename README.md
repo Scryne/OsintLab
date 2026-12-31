@@ -3,7 +3,9 @@
 Tek analistlik, yerelde çalışan açık kaynak istihbarat (OSINT) masası. Kaynakları tarar, topladığını olduğu gibi saklar,
 ondan çıkan iddiayı kanıtıyla birlikte tartar. Üç ilke: önce kanıt, geçmiş değişmez, karar insanda.
 
-![Masa: toplamadan soruşturmaya giden zincir ve iddiaların güven ekseni](docs/ekranlar/masa.png)
+![Terfi kuyruğu: sinyale göre sıralı haberler, seçilen gözlem ve terfi edilirse alacağı puan](docs/ekranlar/kuyruk.png)
+
+![Soruşturma: kaynaklardan olgulara, seçili olgudan dosyaya akan kollar](docs/ekranlar/sorusturma.png)
 
 Her iddianın puanı bir cetvelde durur ve hesabı açılır: kaynağın güvenilirliği 0,40, bağımsızlık 0,25, kanıt 0,20,
 doğrulama 0,15. Tek kaynak en çok 0,40 alır; 0,45 eşiği ancak ikinci bir bağımsız kaynakla ya da kanıtla geçilir.
@@ -11,10 +13,10 @@ Arayüzde beş renk bir iddianın dayanağını söyler: kaynak, bağımsız kay
 
 | | |
 |---|---|
-| ![Terfi kuyruğu](docs/ekranlar/kuyruk.png) | ![Soruşturma](docs/ekranlar/sorusturma.png) |
-| ![Doğrulama](docs/ekranlar/dogrulama.png) | ![Graf](docs/ekranlar/graf.png) |
+| ![Masa: toplanan gözlemlerin nereye gittiği ve iddiaların doluluğu](docs/ekranlar/masa.png) | ![Doğrulama: iki iddia bağlanırsa puanlarının ne olacağı](docs/ekranlar/dogrulama.png) |
+| ![Graf: bir kaydın bağları, kalınlık ilişkiye güven](docs/ekranlar/graf.png) | ![Rakip hipotezler matrisi: en az tutarsız hipotez solda](docs/ekranlar/matris.png) |
 
-Ekran görüntüleri `scripts/demo_veri.py` ile üretilen kurgusal veriyi gösterir; kişi, kurum ve olayların hepsi uydurmadır.
+Ekran görüntüleri `scripts/demo_veri.py` ve `scripts/demo_yogun.py` ile üretilen kurgusal veriyi gösterir; kişi, kurum ve olayların hepsi uydurmadır.
 
 ## İş akışı
 

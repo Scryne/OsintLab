@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { Kbd } from "@/components/ui/kbd";
 import { errText, matches } from "@/lib/format";
+import { entityTypeLabel } from "@/lib/labels";
 import { STATIONS } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,29 @@ export const openPalette = () => window.dispatchEvent(new Event(OPEN_EVENT));
 const PAGE_ROWS: Row[] = STATIONS.flatMap((s) =>
   s.pages.map((p) => ({ key: `page:${p.href}`, href: p.href, title: p.label, subtitle: null, group: "Sayfalar" }))
 );
+
+/** Sunucu metni bitişik arar. Birden çok kelime yazılınca varlık ve olay adları kelime sırasına
+ * bakılmadan da eşleştirilir ("kesinti karaburç"). */
+async function find(value: string): Promise<SearchResult> {
+  if (!/\s/.test(value)) return api.search(value);
+  const [found, entities, events] = await Promise.all([api.search(value), api.entities.list(), api.events.list()]);
+  const extra = [
+    { key: "entities", label: "Varlıklar", items: entities.filter((e) => matches(value, e.name, ...e.aliases)).map((e) => ({ id: e.id, title: e.name, subtitle: entityTypeLabel(e.entity_type), href: `/entities/${e.id}` })) },
+    { key: "events", label: "Olaylar", items: events.filter((e) => matches(value, e.title)).map((e) => ({ id: e.id, title: e.title, subtitle: e.event_type, href: `/events/${e.id}` })) },
+  ];
+  const groups = [...found.groups];
+  for (const x of extra.reverse()) {
+    const at = groups.findIndex((g) => g.key === x.key);
+    const seen = new Set(at < 0 ? [] : groups[at].items.map((i) => i.id));
+    const more = x.items.filter((i) => !seen.has(i.id));
+    if (!more.length) continue;
+    const items = [...(at < 0 ? [] : groups[at].items), ...more].slice(0, 8);
+    const group = { key: x.key, label: x.label, items, total: items.length };
+    if (at < 0) groups.unshift(group);
+    else groups[at] = group;
+  }
+  return { ...found, groups };
+}
 
 /** Komut paleti (Ctrl+K, ⌘K ya da /).
  *
@@ -73,8 +97,7 @@ export function CommandPalette() {
     let alive = true;
     const t = setTimeout(() => {
       setLoading(true);
-      api
-        .search(value)
+      find(value)
         .then((r) => {
           if (alive) {
             setAnswer({ q: value, data: r });
@@ -179,7 +202,7 @@ export function CommandPalette() {
             aria-expanded={rows.length > 0}
             aria-autocomplete="list"
             onKeyDown={onInputKey}
-            placeholder="Kayıt ara ya da alan adı, IP, CVE yapıştır"
+            placeholder="Varlık, olay, iddia ara ya da IP, CVE yapıştır"
             aria-label="Ara ya da çapraz sorgula"
             aria-controls="palette-results"
             aria-activedescendant={rows[active] ? `palette-${active}` : undefined}
