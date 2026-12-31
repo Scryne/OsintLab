@@ -9,7 +9,9 @@ const SetRecord = createContext<(name: string | null) => void>(() => {});
 export function DocumentTitleProvider({ page, children }: { page: string | null; children: React.ReactNode }) {
   const [record, setRecord] = useState<string | null>(null);
   useEffect(() => {
-    const wanted = [record, page, "OsintLab"].filter(Boolean).join(" · ");
+    // `document.title` boşlukları kırparak döner. Metin aynı biçimde sadeleşmezse karşılaştırma hiç
+    // eşitlenmez ve gözlemci sekmeyi dondurur.
+    const wanted = [record, page, "OsintLab"].filter(Boolean).join(" · ").replace(/\s+/g, " ").trim();
     const apply = () => {
       if (document.title !== wanted) document.title = wanted;
     };
