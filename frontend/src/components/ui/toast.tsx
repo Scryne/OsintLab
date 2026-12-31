@@ -48,7 +48,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-100 max-lg:mb-16 flex flex-col items-end gap-2 sm:left-auto sm:w-96">
+      {/* `aria-live`: açık diyalog bu bölgeyi gizlemez, "Geri al" ekran okuyucuya ve klavyeye açık kalır.
+       * Telefonda diyaloğun iki satıra inebilen eylem çubuğunun üstünde durur. */}
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-100 max-lg:mb-16 max-lg:[body:has([role=dialog][data-open])_&]:mb-30 flex flex-col items-end gap-2 sm:left-auto sm:w-96">
         {toasts.map((t) => (
           <ToastRow key={t.id} item={t} onDismiss={dismiss} />
         ))}
@@ -70,7 +72,7 @@ function ToastRow({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number
 
   return (
     <div
-      role={item.variant === "error" ? "alert" : "status"}
+      role={item.variant === "error" ? "alert" : undefined}
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
