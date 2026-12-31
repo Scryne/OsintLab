@@ -9,7 +9,7 @@ v3'e (Faz 18-20) başlamadan önce yapılan, numaralı bir faz olmayan bir tur. 
 dogfooding turuyla aynı türden iş: **yeni özellik yok**, mevcut olanın ölçülüp onarılması.
 
 Roadmap özeti: `docs/Roadmap.md` → "Ara iş: Frontend Sertleştirme Turu".
-Tasarım kimliği: kökteki `DESIGN.md`. Kontrast sözleşmesi: `docs/Design.md`.
+Bu turun dayandığı `DESIGN.md` ve `docs/Design.md` 2026-12-31'de kaldırıldı (git geçmişinde durur).
 
 ## Yöntem notu
 

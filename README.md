@@ -37,7 +37,7 @@ Kapsam dışı: kişi hedefli gözetim. Kullanıcı adı ve telefon gibi kişi g
 FastAPI ve gömülü KùzuDB (backend), Next.js (arayüz). Veri tek klasörde durur, kayıtlar ayrıca Obsidian kasası olarak
 yazılır. Puanlama, sıralama ve öneriler deterministiktir, dil modeli çağrılmaz.
 
-Ayrıntı: `docs/Final-Dokuman.md` (kararlar ve mimari), `docs/Roadmap.md` (36 faz), `DESIGN.md` (arayüz kimliği),
+Ayrıntı: `docs/Final-Dokuman.md` (kararlar ve mimari), `docs/Roadmap.md` (36 faz), `docs/arayuz-islev-envanteri.md` (arayüzün işlevleri),
 `docs/Terim-Sozlugu.md` (ekrandaki dil), `docs/denetim-2026-12-30.md` (son denetim).
 
 ## Çalıştırma

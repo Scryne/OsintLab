@@ -8,7 +8,8 @@
 ## Şu an
 
 - **Kod:** pytest 225, ruff, `tsc`, eslint ve `next build` temiz. npm 0 açık, pip 1 (Pillow, etkilenen işlev kullanılmıyor).
-- **Arayüz:** baştan tasarlandı ("Tartı masası", `DESIGN.md`). 26 rota × dört genişlik: taşma 0, konsol hatası 0. Ana
+- **Arayüz:** yön aşamasında: eski kimlik dosyaları kaldırıldı, üç yeni yön `docs/tasarim-2026-12-31/` altında, seçim bekliyor.
+  İşlev listesi `docs/arayuz-islev-envanteri.md`. Çalışan kod hâlâ 2026-12-30 arayüzü: 26 rota × dört genişlik: taşma 0, konsol hatası 0. Ana
   akışlar kurgusal veriyle tarayıcıda uçtan uca denendi. Eski arayüzdeki hiçbir rota ve işlev kaldırılmadı.
 - **Toplama:** site okuyan toplayıcı robots.txt'e uyar, kendi adıyla istek atar. IPv6 cevabı gelmeyen ağda düşen
   taramalar düzeldi (47 sn → 2 sn). Gerçek tur `data/` kopyasında koşuldu.
