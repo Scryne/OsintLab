@@ -6,7 +6,7 @@ export function LoadingState({ label = "Yükleniyor…" }: { label?: string }) {
   return (
     // `role="status"` olmadan ekran okuyucu bekleyişi hiç duyurmuyordu: metin ekrana
     // sessizce giriyordu. Bölüm-içi yüklemeler için; tam sayfa bekleyişte SkeletonDetail.
-    <div role="status" className="flex items-center gap-2 py-8 text-sm text-text-secondary">
+    <div role="status" className="flex items-center gap-2 py-8 text-base text-text-secondary">
       <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
       {label}
     </div>
@@ -55,7 +55,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex max-w-2xl flex-col items-start gap-2 border-l-2 border-priority-critical py-1 pl-4 text-sm"
+      className="flex max-w-2xl flex-col items-start gap-2 border-l-2 border-priority-critical py-1 pl-4 text-base"
     >
       <div className="flex items-center gap-2 text-priority-critical-text">
         <AlertTriangle aria-hidden className="h-4 w-4" />
@@ -87,7 +87,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex max-w-xl flex-col items-start gap-1.5 py-8 text-sm">
+    <div className="flex max-w-xl flex-col items-start gap-1.5 py-8 text-base">
       <p className="section-title text-balance">{title}</p>
       {description && <p className="text-pretty text-text-secondary">{description}</p>}
       {action && <div className="mt-3">{action}</div>}

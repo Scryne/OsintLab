@@ -11,7 +11,7 @@ const VIEW: Record<Opsec, { label: string; title: string; cls: string }> = {
 export function OpsecBadge({ opsec, title, className }: { opsec: Opsec; title?: string; className?: string }) {
   const v = VIEW[opsec];
   return (
-    <span title={title || v.title} className={cn("inline-flex items-center gap-1.5 font-display text-[0.8125rem] font-medium whitespace-nowrap", v.cls, className)}>
+    <span title={title || v.title} className={cn("inline-flex items-center gap-1.5 font-display text-sm font-medium whitespace-nowrap", v.cls, className)}>
       <span aria-hidden className={cn("size-2 border border-current", opsec === "ACTIVE" && "bg-current")} />
       {v.label}
     </span>

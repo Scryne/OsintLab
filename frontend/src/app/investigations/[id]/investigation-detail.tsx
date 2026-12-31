@@ -164,7 +164,7 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
                         {c.headline}
                       </Link>
                       {(c.is_finding || c.superseded) && (
-                        <span className="mt-1 flex flex-wrap gap-x-3 text-[0.8125rem] text-text-tertiary">
+                        <span className="mt-1 flex flex-wrap gap-x-3 text-sm text-text-tertiary">
                           {c.is_finding && <Badge>Bulgu</Badge>}
                           {c.superseded && <span>yerini daha yeni bir iddia aldı</span>}
                         </span>
@@ -262,7 +262,7 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
                     <Link href={`/sources/${s.id}`} className={`min-w-0 break-words ${recordLink}`}>
                       {s.name}
                     </Link>
-                    <span className="shrink-0 text-[0.8125rem] text-text-tertiary tabular-nums">güvenilirlik {fmtScore(s.reliability)}</span>
+                    <span className="shrink-0 text-sm text-text-tertiary tabular-nums">güvenilirlik {fmtScore(s.reliability)}</span>
                   </li>
                 ))}
               </ul>
@@ -277,7 +277,7 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
                       {o.headline}
                     </Link>
                     {o.source_url && (
-                      <a href={o.source_url} target="_blank" rel="noreferrer noopener" className="block truncate text-[0.8125rem] text-text-tertiary hover:text-foreground">
+                      <a href={o.source_url} target="_blank" rel="noreferrer noopener" className="block truncate text-sm text-text-tertiary hover:text-foreground">
                         {hostOf(o.source_url)}
                       </a>
                     )}
@@ -294,7 +294,7 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
                     <Link href={`/evidence?id=${encodeURIComponent(e.id)}`} className={`break-words ${recordLink}`}>
                       {e.file_path ? fileName(e.file_path) : e.evidence_type}
                     </Link>
-                    <span className="block text-[0.8125rem] text-text-tertiary">
+                    <span className="block text-sm text-text-tertiary">
                       {e.evidence_type}, iddiayı {e.stance === "CONTRADICTS" ? "çürütüyor" : "destekliyor"}
                     </span>
                   </li>
@@ -343,12 +343,12 @@ function HypothesisRow({ hypothesis, revision, readOnly, onChanged }: { hypothes
           {!readOnly && <HypothesisEvidenceDialog hypothesisId={hypothesis.id} onLinked={changed} />}
         </div>
       </div>
-      {error && <p className="mt-2 text-[0.8125rem] text-priority-critical-text">Bağlı kanıtlar okunamadı.</p>}
-      {links && links.length === 0 && <p className="mt-1 text-[0.8125rem] text-text-tertiary">Henüz kanıtla tartılmadı.</p>}
+      {error && <p className="mt-2 text-sm text-priority-critical-text">Bağlı kanıtlar okunamadı.</p>}
+      {links && links.length === 0 && <p className="mt-1 text-sm text-text-tertiary">Henüz kanıtla tartılmadı.</p>}
       {links && links.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1">
           {links.map((l) => (
-            <li key={l.evidence_id} className="flex flex-wrap items-center gap-x-3 text-[0.8125rem] text-text-secondary">
+            <li key={l.evidence_id} className="flex flex-wrap items-center gap-x-3 text-sm text-text-secondary">
               <span className="min-w-0 break-words">
                 {l.file_path ? fileName(l.file_path) : l.evidence_type} {statusLabel("stance", l.stance)}
               </span>

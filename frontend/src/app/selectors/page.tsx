@@ -147,7 +147,7 @@ export default function SelectorsPage() {
       )}
       {!!data?.items.length && (
         <div>
-          <p role="status" className="mb-1 text-[0.8125rem] text-text-tertiary">
+          <p role="status" className="mb-1 text-sm text-text-tertiary">
             {fmtInt(data.total)} seçici
           </p>
           <Table caption="Seçiciler">
@@ -167,7 +167,7 @@ export default function SelectorsPage() {
                     <Link href={selectorHref(s.id)} className={`font-mono text-xs break-all hover:underline ${s.status === "IGNORED" ? "text-text-tertiary line-through" : ""}`}>
                       {s.value}
                     </Link>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-text-tertiary">
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-text-tertiary">
                       {KIND_LABELS[s.kind]}
                       {s.origin !== "extracted" && <span>{ORIGIN_LABELS[s.origin]}</span>}
                       {s.flags?.includes("KEV") && (
@@ -329,7 +329,7 @@ function BulkEnrich({ kind, onFinished }: { kind: SelectorKind; onFinished: () =
         </Button>
       )}
       {!job?.running && job?.finished_at && (
-        <span className="text-[0.8125rem] text-text-tertiary">
+        <span className="text-sm text-text-tertiary">
           Son toplu iş, {tally}
           {job.failed && job.last_error ? `: ${job.last_error}` : ""}
         </span>

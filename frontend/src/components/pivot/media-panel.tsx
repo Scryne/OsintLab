@@ -70,7 +70,7 @@ function Media({ evidenceId }: { evidenceId: string }) {
         {a.gps && (
           <section>
             <h4 className="field-label mb-2">Dosyadaki konum</h4>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.8125rem] text-text-secondary">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-text-secondary">
               <SelectorChip id={`coord:${a.gps.lat.toFixed(6)},${a.gps.lon.toFixed(6)}`} kind="coord" value={`${a.gps.lat.toFixed(6)},${a.gps.lon.toFixed(6)}`} />
               {a.gps.altitude_m != null && <span>irtifa {a.gps.altitude_m} m</span>}
               {a.gps.direction_deg != null && <span>kamera yönü {a.gps.direction_deg}°</span>}
@@ -110,7 +110,7 @@ function Media({ evidenceId }: { evidenceId: string }) {
         )}
         <section>
           <h4 className="field-label mb-1">Tersine görsel arama</h4>
-          <p className="text-[0.8125rem] text-text-secondary">
+          <p className="text-sm text-text-secondary">
             Dosyayı{" "}
             <a className="link" href={`${API_BASE}/evidence/${evidenceId}/file`}>
               indir

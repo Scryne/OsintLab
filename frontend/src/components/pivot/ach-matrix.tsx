@@ -66,11 +66,11 @@ export function AchMatrix({ investigationId, revision, readOnly, onChanged }: { 
               {hyps.map((h, i) => (
                 <th key={h.id} scope="col" className="min-w-40 py-2 pr-4 font-normal">
                   <span className="line-clamp-3 leading-snug font-medium" title={h.text}>{h.text}</span>
-                  <span className="mt-1.5 block text-[0.8125rem] text-text-tertiary tabular-nums">
+                  <span className="mt-1.5 block text-sm text-text-tertiary tabular-nums">
                     <span className="font-display text-lg font-medium text-foreground">{h.inconsistency}</span> tutarsızlık, {h.supporting} destek
                     {h.unassessed > 0 && `, ${h.unassessed} boş`}
                   </span>
-                  {i === 0 && lead && <span className="block text-[0.8125rem] text-text-secondary">en az tutarsız</span>}
+                  {i === 0 && lead && <span className="block text-sm text-text-secondary">en az tutarsız</span>}
                 </th>
               ))}
             </tr>
@@ -80,7 +80,7 @@ export function AchMatrix({ investigationId, revision, readOnly, onChanged }: { 
               <tr key={e.id} className="border-b border-line align-top">
                 <th scope="row" className="max-w-64 min-w-44 py-2.5 pr-4 font-normal">
                   <span className="block break-words">{fileName(e.name)}</span>
-                  <span className="text-[0.8125rem] text-text-tertiary">{e.diagnostic ? e.evidence_type : `${e.evidence_type}, ayırt edici değil`}</span>
+                  <span className="text-sm text-text-tertiary">{e.diagnostic ? e.evidence_type : `${e.evidence_type}, ayırt edici değil`}</span>
                 </th>
                 {hyps.map((h) => {
                   const stance = (e.cells[h.id] ?? null) as Stance | null;

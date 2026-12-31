@@ -158,7 +158,7 @@ function FetchForm({ noHosts }: { noHosts: boolean }) {
       {result && (
         <div role="status" className="border-l-2 border-line-strong pl-3">
           <p>{result.observations_created ? `${fmtInt(result.observations_created)} yeni gözlem eklendi.` : "Yeni bir şey yok, hepsi zaten kayıtlıydı."}</p>
-          <p className="mt-1 text-[0.8125rem] text-text-secondary">
+          <p className="mt-1 text-sm text-text-secondary">
             Adreste {fmtInt(result.items_available)} öğe vardı, {fmtInt(result.items_considered)} tanesine bakıldı
             {result.duplicates_skipped > 0 && `, ${fmtInt(result.duplicates_skipped)} kopya atlandı`}.
           </p>

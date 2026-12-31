@@ -82,7 +82,7 @@ export function InvestigationScope({
               <Link href={r.href} className="font-medium break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
                 {r.name}
               </Link>
-              <span className="block text-[0.8125rem] text-text-tertiary">{r.type}</span>
+              <span className="block text-sm text-text-tertiary">{r.type}</span>
             </span>
             {!readOnly && (
               <Button size="icon-xs" variant="ghost" aria-label={`${r.name} kaydını kapsamdan çıkar`} disabled={busy === r.id} onClick={() => remove(r.kind, r.id, r.name)}>

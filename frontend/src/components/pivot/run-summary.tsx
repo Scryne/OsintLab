@@ -200,7 +200,7 @@ function Wayback({ s }: { s: S }) {
           ["Türler", s.mimetypes?.length ? <Values key="m" items={s.mimetypes.map((m: any) => `${m[0]} (${count(m[1])})`)} /> : null],
         ]}
       />
-      {s.notes?.length > 0 && <p className="text-[0.8125rem] text-priority-medium-text">{s.notes.join(" ")}</p>}
+      {s.notes?.length > 0 && <p className="text-sm text-priority-medium-text">{s.notes.join(" ")}</p>}
       {s.sample_urls?.length > 0 && (
         <Section title={`Arşivlenmiş adresler${s.sample_capped ? " (ilk 150)" : ""}`}>
           <ScrollList items={s.sample_urls.map((u: any) => u.url)} max="max-h-64" />
@@ -345,7 +345,7 @@ function Epss({ s }: { s: S }) {
       <div className="h-1.5 w-full max-w-md bg-line" aria-hidden>
         <div className="h-full bg-priority-high" style={{ width: `${Math.max(1, s.percentile * 100)}%` }} />
       </div>
-      <p className="text-[0.8125rem] text-text-tertiary">FIRST EPSS, {day(s.date)}</p>
+      <p className="text-sm text-text-tertiary">FIRST EPSS, {day(s.date)}</p>
     </div>
   );
 }
@@ -375,7 +375,7 @@ function Nvd({ s }: { s: S }) {
           <ul className="flex flex-col gap-1">
             {s.references.slice(0, 15).map((r: any, i: number) => (
               <li key={`${i}-${r.url}`} className="truncate">
-                <ExtLink href={r.url}>{r.url}</ExtLink> {r.tags?.length ? <span className="text-[0.8125rem] text-text-tertiary">{r.tags.join(", ")}</span> : null}
+                <ExtLink href={r.url}>{r.url}</ExtLink> {r.tags?.length ? <span className="text-sm text-text-tertiary">{r.tags.join(", ")}</span> : null}
               </li>
             ))}
           </ul>
@@ -447,7 +447,7 @@ function Gdelt({ s }: { s: S }) {
               <a href={a.url} target="_blank" rel="noopener noreferrer nofollow" className="hover:underline">
                 {a.title}
               </a>
-              <p className="text-[0.8125rem] text-text-tertiary">
+              <p className="text-sm text-text-tertiary">
                 {[a.publisher, a.domain, a.source_country, a.language, fmtDate(a.seen_at)].filter(Boolean).join(", ")}
               </p>
             </div>
@@ -566,7 +566,7 @@ function Nominatim({ s }: { s: S }) {
         ["Adres", s.display_name],
         ["Nesne", [s.category, s.type].filter(Boolean).join(", ")],
         ["OSM", s.osm_url ? <ExtLink key="o" href={s.osm_url}>{`${s.osm?.type}/${s.osm?.id}`}</ExtLink> : null],
-        ["Atıf", <span key="a" className="text-[0.8125rem] text-text-tertiary">{s.attribution}</span>],
+        ["Atıf", <span key="a" className="text-sm text-text-tertiary">{s.attribution}</span>],
       ]}
     />
   );

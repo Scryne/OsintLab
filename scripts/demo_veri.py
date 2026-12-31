@@ -99,6 +99,9 @@ WAITING = [
     ("ajans", 44, "Karaburç Belediyesi sahil yolunu trafiğe kapatıyor\n\nÇalışma iki hafta sürecek."),
     ("gunluk", 58, "Balıkçı barınağında bakım çalışması başladı\n\nBarınak hafta sonuna kadar kapalı."),
     ("guvenlik", 63, "Haftanın bülteni: üç yeni güvenlik açığı\n\nBu hafta öne çıkanlar CVE-2026-90502, CVE-2026-90511 ve CVE-2026-90533."),
+    # Eldeki iddiaları doğrulayabilecek iki kayıt: Doğrula ekranının ham gözlem önerileri boş kalmasın.
+    ("gunluk", 40, "Vela Denizcilik yükü komşu limana boşaltıyor\n\nŞirketin iki seferi Elvan Boğazı üzerinden yeniden planladığı doğrulandı."),
+    ("ajans", 21, "Sızdırılan arşivde vardiya çizelgesi ve gümrük formu var\n\nGrubun paylaştığını öne sürdüğü 38 GB arşivden örnek dosyalar incelendi."),
     ("ajans", 70, "Kıyı kentlerinde sıcaklık mevsim normallerinin üstünde\n\nMeteoroloji hafta sonu için yağış beklemiyor."),
 ]
 

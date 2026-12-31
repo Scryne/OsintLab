@@ -131,7 +131,7 @@ export default function RelationCandidatesPage() {
         <>
           <SelectionBar>
             <Checkbox checked={selection.all} indeterminate={selection.some && !selection.all} onCheckedChange={selection.setAll} aria-label="Görünen bütün çiftleri seç" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Varlık ara" aria-label="Çiftlerde ara" className="h-7 min-w-32 flex-1" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Varlık ara" aria-label="Çiftlerde ara" className="h-9 min-w-32 flex-1" />
             {selection.some && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => decide(chosen(), "REJECT")}>
                 İlgisiz <Kbd>I</Kbd>
@@ -187,7 +187,7 @@ export default function RelationCandidatesPage() {
                   <span className="min-w-0 break-words">
                     {c.a.name} <span className="text-text-tertiary">ve</span> {c.b.name}
                   </span>
-                  <span className="shrink-0 text-right text-[0.8125rem] text-text-tertiary tabular-nums">
+                  <span className="shrink-0 text-right text-sm text-text-tertiary tabular-nums">
                     {c.shared_claim_count} iddia{c.shared_event_count > 0 && `, ${c.shared_event_count} olay`}
                   </span>
                 </span>
@@ -219,7 +219,7 @@ function PairDetail({ pair, busy, onCreate, onReject }: { pair: RelationPairCand
             <Link href={`/entities/${e.entity_id}`} className="font-display text-xl font-medium break-words hover:underline hover:decoration-line-strong hover:underline-offset-4">
               {e.name}
             </Link>
-            <p className="text-[0.8125rem] text-text-tertiary">{entityTypeLabel(e.entity_type)}</p>
+            <p className="text-sm text-text-tertiary">{entityTypeLabel(e.entity_type)}</p>
           </div>
         ))}
       </div>
@@ -237,7 +237,7 @@ function PairDetail({ pair, busy, onCreate, onReject }: { pair: RelationPairCand
             <TypeCombo id="iliski-turu" value={type} onChange={setType} suggestions={TYPES} placeholder="Örnek: geliştirdi" />
           </div>
           <span className="font-medium">{to.name}</span>
-          <button type="button" className="link ml-1 text-[0.8125rem] text-text-secondary" onClick={() => setReversed((r) => !r)}>
+          <button type="button" className="link ml-1 text-sm text-text-secondary" onClick={() => setReversed((r) => !r)}>
             Yönü çevir
           </button>
         </div>
@@ -272,7 +272,7 @@ function PairDetail({ pair, busy, onCreate, onReject }: { pair: RelationPairCand
               <Link href={`/claims/view?id=${encodeURIComponent(e.claim_id)}`} className="leading-relaxed text-pretty text-text-secondary hover:text-foreground hover:underline hover:decoration-line-strong hover:underline-offset-3">
                 {e.excerpt}
               </Link>
-              <span className="mt-0.5 block text-[0.8125rem] text-text-tertiary">{roleText(e.kinds, pair.a.name, pair.b.name)}</span>
+              <span className="mt-0.5 block text-sm text-text-tertiary">{roleText(e.kinds, pair.a.name, pair.b.name)}</span>
             </li>
           ))}
         </ul>

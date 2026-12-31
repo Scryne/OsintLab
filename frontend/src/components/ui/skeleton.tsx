@@ -1,13 +1,13 @@
 import { cn } from "@/lib/utils";
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-sm bg-line", className)} />;
+  return <div className={cn("animate-pulse rounded-sm bg-[#ffffff14]", className)} />;
 }
 
 /** Satır listesi yer tutucusu: gerçek satırın biçiminde (başlık + künye), ince çizgiyle ayrık. */
 export function SkeletonRows({ count = 6, className }: { count?: number; className?: string }) {
   return (
-    <div role="status" aria-label="Yükleniyor" className={cn("divide-y divide-line", className)}>
+    <div role="status" aria-label="Yükleniyor" className={cn("flex flex-col", className)}>
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="flex items-center gap-4 py-3">
           <div className="flex flex-1 flex-col gap-2">
@@ -23,7 +23,7 @@ export function SkeletonRows({ count = 6, className }: { count?: number; classNa
 
 export function SkeletonDetail({ className }: { className?: string }) {
   return (
-    <div role="status" aria-label="Yükleniyor" className={cn("flex flex-col gap-8", className)}>
+    <div role="status" aria-label="Yükleniyor" className={cn("flex flex-col gap-8 px-4 py-6 md:px-8", className)}>
       <div className="flex flex-col gap-3">
         <Skeleton className="h-3 w-24" />
         <Skeleton className="h-7 w-1/2" />

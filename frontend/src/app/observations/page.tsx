@@ -100,7 +100,7 @@ function Observations() {
         <TabsContent value={status} className="mt-5">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Metinde ya da adreste ara" aria-label="Gözlemlerde ara" className="w-full sm:w-96" />
-            <p role="status" className="text-[0.8125rem] text-text-tertiary tabular-nums">
+            <p role="status" className="text-sm text-text-tertiary tabular-nums">
               {q && data ? `${fmtInt(data.total)} kayıt eşleşti` : ""}
             </p>
           </div>
@@ -145,7 +145,7 @@ function Row({ o, onChanged }: { o: Observation; onChanged: () => void }) {
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0 flex-1 basis-80">
           <p className="leading-snug text-pretty break-words">{title}</p>
-          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[0.8125rem] text-text-tertiary">
+          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-text-tertiary">
             <span>{fmtDateTime(o.observed_at ?? o.created_at)}</span>
             {o.source_url && (
               <a href={o.source_url} target="_blank" rel="noreferrer noopener" className="text-text-secondary hover:text-foreground hover:underline">
@@ -167,7 +167,7 @@ function Row({ o, onChanged }: { o: Observation; onChanged: () => void }) {
           </p>
         </div>
         {o.produced_claim_id ? (
-          <span className="flex items-center gap-3 text-[0.8125rem]">
+          <span className="flex items-center gap-3 text-sm">
             <span className="text-text-tertiary">{o.promoted ? "eşiği geçti" : "eşiğin altında"}</span>
             <Button size="sm" variant="ghost" nativeButton={false} render={<Link href={`/claims/view?id=${encodeURIComponent(o.produced_claim_id)}`} />}>
               İddiayı aç

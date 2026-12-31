@@ -3,9 +3,9 @@ import { Input as InputPrimitive } from "@base-ui/react/input"
 
 import { cn } from "@/lib/utils"
 
-/** Metin alanlarının ortak yüzeyi. 16 px altı yazı iOS'ta odakta yakınlaştırdığı için mobilde `text-base`. */
+/** Metin alanlarının ortak yüzeyi. 16 px altı yazı iOS'ta odakta yakınlaştırdığı için mobilde `text-[1rem]`. */
 export const fieldClass =
-  "w-full min-w-0 rounded-md border border-input bg-well px-2.5 text-base text-foreground transition-colors placeholder:text-text-tertiary hover:border-text-tertiary focus-visible:border-ring focus-visible:outline-1 focus-visible:outline-ring disabled:cursor-not-allowed disabled:border-line disabled:text-text-tertiary aria-invalid:border-priority-critical md:text-sm"
+  "w-full min-w-0 rounded-md border border-input/60 bg-well px-3 text-[1rem] text-foreground transition-colors placeholder:text-text-tertiary hover:border-text-tertiary focus-visible:border-ring focus-visible:outline-1 focus-visible:outline-ring disabled:cursor-not-allowed disabled:border-line disabled:text-text-tertiary aria-invalid:border-priority-critical md:text-base"
 
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
@@ -14,7 +14,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
       data-slot="input"
       className={cn(
         fieldClass,
-        "h-8 py-1 file:mr-3 file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground",
+        "h-10 py-1 file:mr-3 file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-base file:font-medium file:text-foreground",
         className
       )}
       {...props}

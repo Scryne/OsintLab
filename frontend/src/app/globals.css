@@ -7,53 +7,63 @@
 /*
  * OsintLab design tokens. Normatif kayıt kökteki DESIGN.md'dir.
  *
- * Arayüz renksizdir; renk iki veri sistemine ayrılmıştır ve ikisi karıştırılmaz:
- *   --confidence-*  "ne kadar eminiz": soğuktan sıcağa rampa, `contradicted` rampanın dışında
- *   --priority-*    "ne kadar acil": Gelen Kutusu, uyarı, yıkıcı eylem
- * `-text` hâli metin içindir (yüzey üstünde ≥ 4,5:1), ham hâl nokta ve çizgi içindir (≥ 3:1).
+ * Havza dili: beş dolgu puanın dört katkısı ile eksiğidir ve her ekranda aynı anlamı taşır. Başka bir
+ * şey için kullanılmaz. Krem (--karar) kullanıcının seçimi ve kararı, mercan (--karsi) karşı kanıt,
+ * çelişki, acil bildirim ve geri dönüşsüz eylemdir. Durum adı renkle değil yazı ve sayıyla söylenir.
  */
 :root {
   color-scheme: dark;
 
-  --well: #0b0d0e;
-  --bg-base: #0f1113;
-  --surface: #15181b;
-  --surface-raised: #191d20;
-  --line: #2a2f34;
-  --line-strong: #6b7277;
+  --kaynak: #4a9ee6;
+  --bagimsiz: #3fa866;
+  --belge: #c98316;
+  --dogrulayan: #d470b8;
+  --karsi: #ff9d8f;
+  --karar: #f7f3d6;
+  --karar-ink: #12313a;
+  --tarama: repeating-linear-gradient(135deg, #ffffff2e 0 1.5px, #ffffff08 1.5px 6px);
 
-  --text-primary: #eceae4;
-  --text-secondary: #aeb2b4;
-  --text-tertiary: #8d9397;
-  --ink-foreground: #121416;
+  --well: #0c2d34;
+  --bg-base: #0d3138;
+  --surface: #174852;
+  --surface-raised: #1f5662;
+  --line: #e3f4ef1c;
+  --line-strong: #84aaa9;
+  --panel-ust: #1c5059;
+  --panel-alt: #13404a;
 
-  --confidence-unknown: #5b697d;
-  --confidence-observed: #3e6e93;
-  --confidence-reported: #2f8fa6;
-  --confidence-supported: #34a183;
-  --confidence-corroborated: #c99a3e;
-  --confidence-high_confidence: #e8b84b;
-  --confidence-contradicted: #c4466e;
+  --text-primary: #f1f5ef;
+  --text-secondary: #c3d5d2;
+  --text-tertiary: #a9c1be;
+  --ink-foreground: #12313a;
 
-  --priority-info: #6b7690;
-  --priority-low: #7c74c4;
-  --priority-medium: #c4703e;
-  --priority-high: #dd5a46;
-  --priority-critical: #e23a6b;
+  --confidence-unknown: #7fa09f;
+  --confidence-observed: #7fa09f;
+  --confidence-reported: #a9c1be;
+  --confidence-supported: #d8e5e0;
+  --confidence-corroborated: #f1f5ef;
+  --confidence-high_confidence: #f1f5ef;
+  --confidence-contradicted: #ff9d8f;
 
-  --confidence-unknown-text: #798aa2;
-  --confidence-observed-text: #558db9;
-  --confidence-reported-text: #3293aa;
-  --confidence-supported-text: #34a183;
-  --confidence-corroborated-text: #c99a3e;
-  --confidence-high_confidence-text: #e8b84b;
-  --confidence-contradicted-text: #cf6788;
+  --priority-info: #84aaa9;
+  --priority-low: #a9c1be;
+  --priority-medium: #f7f3d6;
+  --priority-high: #ff9d8f;
+  --priority-critical: #ff8574;
 
-  --priority-info-text: #9099ad;
-  --priority-low-text: #9993d1;
-  --priority-medium-text: #cf8b63;
-  --priority-high-text: #e47d6e;
-  --priority-critical-text: #ea6e92;
+  --confidence-unknown-text: #a9c1be;
+  --confidence-observed-text: #a9c1be;
+  --confidence-reported-text: #c3d5d2;
+  --confidence-supported-text: #f1f5ef;
+  --confidence-corroborated-text: #f1f5ef;
+  --confidence-high_confidence-text: #f1f5ef;
+  --confidence-contradicted-text: #ffb1a5;
+
+  --priority-info-text: #a9c1be;
+  --priority-low-text: #c3d5d2;
+  --priority-medium-text: #f7f3d6;
+  --priority-high-text: #ffb1a5;
+  --priority-critical-text: #ffa597;
 
   /* shadcn semantik eşleştirmesi */
   --background: var(--bg-base);
@@ -62,27 +72,27 @@
   --card-foreground: var(--text-primary);
   --popover: var(--surface-raised);
   --popover-foreground: var(--text-primary);
-  --primary: var(--text-primary);
+  --primary: var(--karar);
   --primary-foreground: var(--ink-foreground);
   --secondary: var(--surface-raised);
   --secondary-foreground: var(--text-primary);
   --muted: var(--surface-raised);
   --muted-foreground: var(--text-secondary);
-  --accent: var(--line);
+  --accent: #ffffff17;
   --accent-foreground: var(--text-primary);
   --destructive: var(--priority-critical);
   --border: var(--line);
   --input: var(--line-strong);
-  --ring: var(--text-primary);
+  --ring: var(--karar);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
-  --font-display: var(--font-plex-condensed), var(--font-plex-sans), sans-serif;
+  --font-sans: var(--font-spline), system-ui, sans-serif;
+  --font-display: var(--font-spline), system-ui, sans-serif;
   --font-heading: var(--font-display);
-  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-mono: var(--font-spline-mono), ui-monospace, monospace;
 
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -100,12 +110,32 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-xs: 2px;
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 3px;
-  --radius-xl: 4px;
-  --radius-2xl: 6px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 22px;
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.25;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --color-kaynak: var(--kaynak);
+  --color-bagimsiz: var(--bagimsiz);
+  --color-belge: var(--belge);
+  --color-dogrulayan: var(--dogrulayan);
+  --color-karsi: var(--karsi);
+  --color-karar: var(--karar);
+  --color-karar-ink: var(--karar-ink);
 
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
@@ -152,29 +182,35 @@
   * {
     @apply border-border;
     scrollbar-width: thin;
-    scrollbar-color: var(--line) transparent;
+    scrollbar-color: #ffffff2e transparent;
   }
   html {
     @apply font-sans;
+    background: var(--bg-base);
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-background text-foreground;
-    font-size: 0.875rem;
-    line-height: 1.5;
+    @apply text-base text-foreground;
+    min-height: 100dvh;
+    background:
+      radial-gradient(90rem 34rem at 62% -14rem, #1f5f6b 0%, transparent 72%),
+      linear-gradient(180deg, #10383f 0%, #0b2a30 60rem);
+    background-repeat: no-repeat;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled),
   summary {
     cursor: pointer;
+    touch-action: manipulation;
   }
   :where(a, button, summary, [tabindex="0"], [role="option"]):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--text-primary);
-    color: var(--ink-foreground);
+    background: var(--karar);
+    color: var(--karar-ink);
   }
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -189,25 +225,90 @@
 }
 
 @layer components {
-  /* Bölüm başlığı: cümle düzeni, dar kesim. */
   .section-title {
-    @apply font-display text-[0.9375rem] leading-tight font-semibold text-foreground;
+    @apply text-lg leading-tight font-semibold text-foreground;
   }
-  /* Alan etiketi: değerin üstünde ya da solunda. */
   .field-label {
-    @apply font-display text-[0.8125rem] leading-tight font-medium text-text-tertiary;
+    @apply text-sm leading-tight font-medium text-text-tertiary;
   }
-  /* Metin içi bağlantı: renk yok, altı çizili. */
   .link {
     @apply underline decoration-line-strong decoration-1 underline-offset-3 transition-colors hover:text-foreground hover:decoration-current;
   }
   /* Güvenilmeyen, toplanmış metin (Q22): çukur zemin. Sistemin kendi cümlesi burada yazılmaz. */
   .untrusted {
-    @apply bg-well text-text-secondary;
+    @apply text-text-secondary;
+    background: var(--well);
+    box-shadow: inset 0 2px 8px -3px #0008, inset 0 0 0 1px #ffffff0a;
+  }
+  /* Zeminden bir kat yukarıda duran küçük kart (akış düğümü, satır). */
+  .tas {
+    background: #ffffff0e;
+    box-shadow: inset 0 1px 0 #ffffff12;
+    @apply rounded-md;
+  }
+
+  /* Seçili öğe: krem yüzey, koyu mürekkep. Soluk tonlar da bu yüzeye göre değişir. */
+  .secili-yuzey {
+    --text-primary: var(--karar-ink);
+    --foreground: var(--karar-ink);
+    --text-secondary: #2c4f57;
+    --text-tertiary: #45656b;
+    --line: #12313a2e;
+    --line-strong: #45656b;
+    --confidence-contradicted-text: #a3301f;
+    --priority-medium-text: #2c4f57;
+    --priority-high-text: #a3301f;
+    --priority-critical-text: #a3301f;
+    --well: #fffdf0;
+    --primary: var(--karar-ink);
+    --primary-foreground: var(--karar);
+    background: var(--karar);
+    color: var(--karar-ink);
+    box-shadow: 0 10px 24px -14px #000c;
+  }
+
+  /* Beş dolgu. Doku renge ek ipucudur: kaynak düz, bağımsız iki şerit, belge noktalı, doğrulayan
+     basamaklı, eksik taramalı. */
+  .dolgu-kaynak {
+    background-color: var(--kaynak);
+  }
+  .dolgu-bagimsiz {
+    background-color: var(--bagimsiz);
+    background-image: linear-gradient(90deg, transparent calc(50% - 1px), #0b2a30a6 0 calc(50% + 1px), transparent 0);
+  }
+  .dolgu-belge {
+    background-color: var(--belge);
+    background-image: radial-gradient(#0b2a30b3 1.2px, transparent 1.5px);
+    background-size: 6px 6px;
+    background-position: center;
+  }
+  .dolgu-dogrulayan {
+    background-color: var(--dogrulayan);
+    background-image: repeating-linear-gradient(90deg, #0b2a3099 0 1.5px, transparent 1.5px 6px);
+  }
+  .dolgu-eksik {
+    background-image: var(--tarama);
+    background-color: #0000002e;
+  }
+  .dolgu-karsi {
+    background-image: repeating-linear-gradient(45deg, var(--karsi) 0 2px, transparent 2px 5px);
+  }
+
+  /* Görünmeyen liste satırı çizilmez: yüzlerce kayıtta kaydırma akıcı kalır, arama ve klavye çalışır. */
+  .satir-sanal {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 4.25rem;
   }
 }
 
 /* Yan yana duran aç/kapa satırlarından açık olanı tam genişliğe yayılır. */
 .open-wide:has(> [aria-expanded="true"]) {
   flex-basis: 100%;
+}
+
+/* Yükselen yüzey: çizgi değil ışık. Üstte iç parlaklık, altta yumuşak gölge. İç içe konmaz. */
+@utility panel {
+  background: linear-gradient(180deg, var(--panel-ust), var(--panel-alt));
+  box-shadow: inset 0 1px 0 #ffffff1f, 0 1px 2px #0003, 0 24px 48px -30px #000c;
+  border-radius: var(--radius-2xl);
 }

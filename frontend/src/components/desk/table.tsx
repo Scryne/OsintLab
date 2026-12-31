@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 export function Table({ caption, children, className }: { caption: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("overflow-x-auto", className)}>
-      <table className="w-full text-sm">
+      <table className="w-full text-base">
         <caption className="sr-only">{caption}</caption>
         {children}
       </table>
@@ -14,7 +14,7 @@ export function Table({ caption, children, className }: { caption: string; child
 
 export function Th({ children, num, className, ...props }: React.ComponentProps<"th"> & { num?: boolean }) {
   return (
-    <th scope="col" className={cn("field-label border-b border-line px-3 py-2 whitespace-nowrap first:pl-0 last:pr-0", num ? "text-right" : "text-left", className)} {...props}>
+    <th scope="col" className={cn("field-label border-b border-line px-3 pt-1 pb-2.5 whitespace-nowrap first:pl-0 last:pr-0", num ? "text-right" : "text-left", className)} {...props}>
       {children}
     </th>
   );
@@ -22,7 +22,7 @@ export function Th({ children, num, className, ...props }: React.ComponentProps<
 
 export function Td({ children, num, className, ...props }: React.ComponentProps<"td"> & { num?: boolean }) {
   return (
-    <td className={cn("border-b border-line px-3 py-2.5 align-top first:pl-0 last:pr-0", num && "text-right whitespace-nowrap tabular-nums", className)} {...props}>
+    <td className={cn("border-b border-line px-3 py-3 align-top first:pl-0 last:pr-0", num && "text-right whitespace-nowrap tabular-nums", className)} {...props}>
       {children}
     </td>
   );
@@ -31,8 +31,8 @@ export function Td({ children, num, className, ...props }: React.ComponentProps<
 /** Hücre altı küçük oran çubuğu: sütunun en büyüğüne göre. */
 export function CellBar({ value, max }: { value: number; max: number }) {
   return (
-    <span aria-hidden className="mt-1 ml-auto block h-[3px] w-16 bg-line">
-      <span className="block h-full bg-text-secondary" style={{ width: `${max && value ? Math.max(3, (value / max) * 100) : 0}%` }} />
+    <span aria-hidden className="mt-1 ml-auto block h-1 w-16 overflow-hidden rounded-full bg-[#ffffff1a]">
+      <span className="block h-full rounded-full bg-text-tertiary" style={{ width: `${max && value ? Math.max(3, (value / max) * 100) : 0}%` }} />
     </span>
   );
 }

@@ -25,12 +25,12 @@ export function Choices<T extends string>({
             aria-pressed={on}
             onClick={() => onChange(o.value)}
             className={cn(
-              "inline-flex min-h-7 items-center gap-1.5 rounded-md border px-2 font-display text-[0.8125rem] font-medium transition-colors",
-              on ? "border-primary bg-primary text-primary-foreground" : "border-line text-text-secondary hover:border-line-strong hover:text-foreground"
+              "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-base font-medium transition-colors",
+              on ? "border-transparent bg-[#ffffff24] text-foreground shadow-[inset_0_1px_0_#ffffff24]" : "border-transparent text-text-secondary hover:bg-[#ffffff0d] hover:text-foreground"
             )}
           >
             {o.label}
-            {o.count != null && <span className={cn("font-normal tabular-nums", on ? "opacity-75" : "text-text-tertiary")}>{o.count.toLocaleString("tr-TR")}</span>}
+            {o.count != null && <span className={cn("font-normal tabular-nums", on ? "text-text-secondary" : "text-text-tertiary")}>{o.count.toLocaleString("tr-TR")}</span>}
           </button>
         );
       })}

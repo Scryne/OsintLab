@@ -122,7 +122,7 @@ export function Field({
         {optional && <span className="ml-1.5 font-normal text-text-tertiary">isteğe bağlı</span>}
       </Label>
       {children}
-      {hint && <p className="text-[0.8125rem] leading-relaxed text-pretty text-text-tertiary">{hint}</p>}
+      {hint && <p className="text-sm leading-relaxed text-pretty text-text-tertiary">{hint}</p>}
     </div>
   );
 }

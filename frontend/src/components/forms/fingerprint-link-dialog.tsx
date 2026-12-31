@@ -70,7 +70,7 @@ function Body({ evidenceId, field, value, onLinked }: Props) {
             <EntityPicker id="ustveri-varlik" value={entityId} onChange={setEntityId} />
           </Field>
           {likely && !entityId && (
-            <p className="text-[0.8125rem] text-text-secondary">
+            <p className="text-sm text-text-secondary">
               Ada göre olası eşleşme:{" "}
               <button type="button" className="link text-foreground" onClick={() => setEntityId(likely.id)}>
                 {likely.name}

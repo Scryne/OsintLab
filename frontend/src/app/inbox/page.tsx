@@ -229,7 +229,7 @@ function Inbox() {
                 lead={<span aria-hidden className="mt-1.5 block size-2" style={{ backgroundColor: PRIORITY_COLOR_VAR[item.priority], opacity: item.status === "NEW" ? 1 : 0.45 }} />}
               >
                 <span className={`line-clamp-2 leading-snug break-words ${item.status === "NEW" ? "" : "text-text-secondary"}`}>{firstLine(item.title)}</span>
-                <span className="mt-1 flex flex-wrap gap-x-2.5 text-[0.8125rem] text-text-tertiary">
+                <span className="mt-1 flex flex-wrap gap-x-2.5 text-sm text-text-tertiary">
                   <span>{statusLabel("inboxItem", item.item_type)}</span>
                   <span>{fmtRelative(item.created_at)}</span>
                   {item.status !== "NEW" && <span className="text-text-secondary">{statusLabel("inbox", item.status)}</span>}
@@ -275,7 +275,7 @@ function LiveIndicator({ updatedAt }: { updatedAt: Date | null }) {
     return () => window.clearInterval(t);
   }, []);
   if (!updatedAt) return null;
-  return <span className="text-[0.8125rem] text-text-tertiary tabular-nums">Güncellendi: {fmtRelative(updatedAt, Math.max(now, updatedAt.getTime()))}</span>;
+  return <span className="text-sm text-text-tertiary tabular-nums">Güncellendi: {fmtRelative(updatedAt, Math.max(now, updatedAt.getTime()))}</span>;
 }
 
 function InboxDetail({ item }: { item: InboxItem }) {
@@ -290,7 +290,7 @@ function InboxDetail({ item }: { item: InboxItem }) {
   return (
     <>
       <div className="max-lg:pr-10">
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-text-secondary">
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-secondary">
           <PriorityBadge priority={item.priority} />
           {statusLabel("inboxItem", item.item_type)}
           <span className="text-text-tertiary">{fmtDateTime(item.created_at)}</span>
@@ -353,7 +353,7 @@ function InboxDetail({ item }: { item: InboxItem }) {
       {changes.length > 0 && (
         <section>
           <h3 className="section-title mb-1">Ne değişti</h3>
-          {Boolean(d.module_label ?? d.module) && <p className="text-[0.8125rem] text-text-tertiary">{String(d.module_label ?? d.module)}</p>}
+          {Boolean(d.module_label ?? d.module) && <p className="text-sm text-text-tertiary">{String(d.module_label ?? d.module)}</p>}
           <ul className="divide-y divide-line">
             {changes.map((c) => (
               <li key={c.code + c.text} className="py-2 font-mono text-xs leading-relaxed break-words">

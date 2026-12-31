@@ -26,7 +26,7 @@ export function ProvenanceBlock({ type, children, className }: { type: Provenanc
   return (
     <div className={cn("border-text-secondary/70 py-0.5 pl-3.5", cfg.border, className)}>
       <ProvenanceLabelTag type={type} />
-      <div className={cn("mt-1 text-sm leading-relaxed", cfg.italic && "italic")}>{children}</div>
+      <div className={cn("mt-1 text-base leading-relaxed", cfg.italic && "italic")}>{children}</div>
     </div>
   );
 }

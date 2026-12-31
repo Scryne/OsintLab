@@ -126,8 +126,8 @@ function ModuleRow({ mod, onStart, onPivotsChanged, onSuggest }: { mod: Enrichme
             )}
             <OpsecBadge opsec={mod.opsec} title={mod.opsec_note} />
           </div>
-          <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-pretty text-text-secondary">{mod.description}</p>
-          <p className="mt-0.5 text-[0.8125rem] text-text-tertiary">
+          <p className="mt-0.5 text-sm leading-relaxed text-pretty text-text-secondary">{mod.description}</p>
+          <p className="mt-0.5 text-sm text-text-tertiary">
             {mod.provider}
             {finished && (
               <>
@@ -141,11 +141,11 @@ function ModuleRow({ mod, onStart, onPivotsChanged, onSuggest }: { mod: Enrichme
           </p>
         </div>
         {!mod.enabled ? (
-          <Link href="/enrichment" className="link text-[0.8125rem] text-text-secondary">
+          <Link href="/enrichment" className="link text-sm text-text-secondary">
             Kapalı, ayarlardan aç
           </Link>
         ) : running ? (
-          <span role="status" className="text-[0.8125rem] text-text-secondary">
+          <span role="status" className="text-sm text-text-secondary">
             Çalışıyor…
           </span>
         ) : mod.opsec === "ACTIVE" ? (
@@ -167,7 +167,7 @@ function ModuleRow({ mod, onStart, onPivotsChanged, onSuggest }: { mod: Enrichme
               <dl className="flex flex-col gap-3">
                 {groupPivots(run).map(([label, items]) => (
                   <div key={label}>
-                    <dt className="mb-1 text-[0.8125rem] text-text-tertiary">{label}</dt>
+                    <dt className="mb-1 text-sm text-text-tertiary">{label}</dt>
                     <dd className="flex flex-wrap gap-1.5">
                       {items.map((p) => (
                         <SelectorChip key={p.id} id={p.id} kind={p.id.split(":")[0] as SelectorKind} value={p.value} />
@@ -176,7 +176,7 @@ function ModuleRow({ mod, onStart, onPivotsChanged, onSuggest }: { mod: Enrichme
                   </div>
                 ))}
               </dl>
-              {run.pivots.length > 40 && <p className="mt-1.5 text-[0.8125rem] text-text-tertiary">İlk 40 tanesi gösteriliyor, toplam {fmtInt(run.pivots.length)}.</p>}
+              {run.pivots.length > 40 && <p className="mt-1.5 text-sm text-text-tertiary">İlk 40 tanesi gösteriliyor, toplam {fmtInt(run.pivots.length)}.</p>}
             </div>
           )}
           <RunFooter run={run} onConverted={onPivotsChanged} />
@@ -228,7 +228,7 @@ export function RunFooter({ run, onConverted }: { run: EnrichmentRun; onConverte
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-text-tertiary">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-tertiary">
         <span>{fmtDateTime(run.finished_at ?? run.started_at)}</span>
         {run.raw_sha256 && (
           <span className="font-mono text-xs" title={`Ham yanıt dosyasının SHA-256 özeti: ${run.raw_sha256}`}>
@@ -246,7 +246,7 @@ export function RunFooter({ run, onConverted }: { run: EnrichmentRun; onConverte
       </div>
       {raw && (
         <>
-          <p className={cn("text-[0.8125rem]", raw.integrity_ok ? "text-text-secondary" : "text-priority-critical-text")}>
+          <p className={cn("text-sm", raw.integrity_ok ? "text-text-secondary" : "text-priority-critical-text")}>
             {raw.integrity_ok ? "Dosya koşudan beri değişmemiş." : "Dosya koşudan sonra değişmiş, bu kayda güvenme."}
           </p>
           <pre tabIndex={0} aria-label="Ham kayıt" className="untrusted max-h-80 overflow-auto rounded-md border border-line p-3 font-mono text-xs leading-relaxed text-text-secondary">

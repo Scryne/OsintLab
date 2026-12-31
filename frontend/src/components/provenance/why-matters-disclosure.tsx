@@ -36,7 +36,7 @@ export function WhyMatters({ claimId }: { claimId: string }) {
         <li key={`${reason.code}-${reason.text}`}>
           {reason.text}
           {reason.code === "CONTRADICTED" && contradictingClaims(reason).length > 0 && (
-            <ul className="mt-1.5 flex flex-col gap-1 text-[0.8125rem]">
+            <ul className="mt-1.5 flex flex-col gap-1 text-sm">
               {contradictingClaims(reason).map((c) => (
                 <li key={c.id}>
                   <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="link text-text-secondary">

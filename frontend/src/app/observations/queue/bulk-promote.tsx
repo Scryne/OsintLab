@@ -119,7 +119,7 @@ function Body({ items, onDone }: { items: QueueItem[]; onDone: () => void }) {
         <Checkbox className="mt-0.5" checked={requireEntity} onCheckedChange={setRequireEntity} aria-label="Varlığı olmayan gözlemi atla" />
         <span>
           Varlığı olmayan gözlemi atla
-          <span className="block text-[0.8125rem] leading-relaxed text-text-tertiary">Varlıksız iddia hiçbir varlık sayfasında görünmez ve benzer iddialarla karşılaştırılamaz.</span>
+          <span className="block text-sm leading-relaxed text-text-tertiary">Varlıksız iddia hiçbir varlık sayfasında görünmez ve benzer iddialarla karşılaştırılamaz.</span>
         </span>
       </label>
       <div className="border-t border-line pt-4">
@@ -141,7 +141,7 @@ function Body({ items, onDone }: { items: QueueItem[]; onDone: () => void }) {
             <summary className="cursor-pointer text-priority-medium-text">{fmtInt(plan.blocked.length)} gözlem atlanacak ve kuyrukta kalacak</summary>
             <ul className="mt-1.5 max-h-40 divide-y divide-line overflow-y-auto">
               {plan.blocked.map((b) => (
-                <li key={b.id} className="py-1.5 text-[0.8125rem]">
+                <li key={b.id} className="py-1.5 text-sm">
                   <span className="text-text-secondary">{b.headline}</span>
                   <span className="block text-text-tertiary">{b.reason}</span>
                 </li>
@@ -175,7 +175,7 @@ function Result({ result }: { result: ObservationPromoteBatchResult }) {
       {skipped.length > 0 && (
         <ul className="max-h-56 divide-y divide-line overflow-y-auto">
           {skipped.map((i) => (
-            <li key={i.observation_id} className="py-2 text-[0.8125rem]">
+            <li key={i.observation_id} className="py-2 text-sm">
               {i.headline}
               <span className="block text-text-tertiary">{i.message}</span>
             </li>

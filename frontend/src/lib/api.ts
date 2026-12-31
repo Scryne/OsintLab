@@ -4,6 +4,7 @@ import type {
   ArchiveRecord,
   ArchiveVerifyResult,
   Claim,
+  ClaimBasis,
   ClaimExplain,
   ClaimLinkBatchResult,
   CollectorFetchResult,
@@ -319,6 +320,8 @@ export const api = {
       contradicts?: string[];
       supersedes?: string | null;
     }) => post<Claim>("/claims", payload),
+    /** Bütün iddiaların puan dökümü, tek istekte. */
+    basis: () => get<ClaimBasis[]>("/claims/basis"),
     explain: (id: string) => get<ClaimExplain>(`/claims/${id}/explain`),
     whyMatters: (id: string) => get<{ claim_id: string; reasons: WhyMattersReason[] }>(`/claims/${id}/why-matters`),
     // Faz 21: claim'in DEĞDİĞİ entity'ler — öznesinden (`about`) ayrı bir ilişki.

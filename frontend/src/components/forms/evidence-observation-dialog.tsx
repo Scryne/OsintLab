@@ -58,7 +58,7 @@ function Body({ evidenceId, pageCount, onCreated }: Props) {
           <Input id="sayfa-son" type="number" min={1} max={max} value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
       </div>
-      <p className={valid ? "text-[0.8125rem] text-text-tertiary" : "text-[0.8125rem] text-priority-medium-text"}>
+      <p className={valid ? "text-sm text-text-tertiary" : "text-sm text-priority-medium-text"}>
         {valid ? `Belge ${fmtInt(max)} sayfa.` : `1 ile ${fmtInt(max)} arasında, ilk sayfası sonuncudan büyük olmayan bir aralık gir.`}
       </p>
     </DialogForm>

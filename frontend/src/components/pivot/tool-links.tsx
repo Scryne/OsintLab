@@ -27,7 +27,7 @@ export function ToolLinks({ kind, value }: { kind: string; value: string }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="max-w-2xl text-[0.8125rem] leading-relaxed text-pretty text-text-secondary">
+      <p className="max-w-2xl text-sm leading-relaxed text-pretty text-text-secondary">
         Bağlantılar tarayıcında açılır, OsintLab bu servislere istek atmaz. Giriş yapılmış bir tarayıcıda aramak, aramayı o hesapla ilişkilendirir.
       </p>
       {groups.map(([label, links]) => (
@@ -39,7 +39,7 @@ export function ToolLinks({ kind, value }: { kind: string; value: string }) {
                 <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="group flex items-start justify-between gap-3 py-2">
                   <span className="min-w-0">
                     <span className="group-hover:underline group-hover:underline-offset-3">{l.name}</span>
-                    <span className="block text-[0.8125rem] text-text-tertiary">{[COST[l.cost], l.account && "hesap gerekir", l.note].filter(Boolean).join(", ")}</span>
+                    <span className="block text-sm text-text-tertiary">{[COST[l.cost], l.account && "hesap gerekir", l.note].filter(Boolean).join(", ")}</span>
                   </span>
                   <ArrowUpRight aria-hidden className="mt-0.5 size-4 shrink-0 text-text-tertiary group-hover:text-foreground" />
                 </a>

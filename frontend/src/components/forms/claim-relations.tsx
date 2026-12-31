@@ -112,7 +112,7 @@ function ContradictBody({ entityClaimIds, onLinked }: PairProps) {
       <Field id="celiski-b" label="Çeliştiği iddia">
         <ClaimPicker id="celiski-b" value={p.b} onChange={p.setB} rank={p.rankB} />
       </Field>
-      <Consequence>İki iddia da Çelişkili durumuna geçer ve puanları düşer. Hiçbiri silinmez, metinleri değişmez.</Consequence>
+      <Consequence>İki iddia da Çelişkili durumuna geçer. Puanları, metinleri ve kayıtları değişmez.</Consequence>
     </DialogForm>
   );
 }

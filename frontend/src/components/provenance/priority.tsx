@@ -33,7 +33,7 @@ export const PRIORITY_LABEL_TR: Record<Priority, string> = {
 export function PriorityBadge({ priority, className }: { priority: Priority; className?: string }) {
   return (
     <span
-      className={cn("inline-flex items-center gap-1.5 font-display text-[0.8125rem] leading-5 font-semibold whitespace-nowrap", className)}
+      className={cn("inline-flex items-center gap-1.5 font-display text-sm leading-5 font-semibold whitespace-nowrap", className)}
       style={{ color: PRIORITY_TEXT_VAR[priority] }}
     >
       <span aria-hidden className="size-2" style={{ backgroundColor: PRIORITY_COLOR_VAR[priority] }} />

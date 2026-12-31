@@ -76,7 +76,7 @@ export function ConfirmButton({
   if (armed) {
     return (
       <div ref={wrapRef} role="alert" className="inline-flex flex-wrap items-center gap-1.5">
-        <span className="text-[0.8125rem] text-text-secondary">{confirmLabel}</span>
+        <span className="text-sm text-text-secondary">{confirmLabel}</span>
         <Button
           ref={confirmRef}
           size={size}

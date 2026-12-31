@@ -48,7 +48,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className="pointer-events-none fixed inset-x-4 bottom-4 z-100 flex flex-col items-end gap-2 sm:left-auto sm:w-96">
+      <div className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-100 max-lg:mb-16 flex flex-col items-end gap-2 sm:left-auto sm:w-96">
         {toasts.map((t) => (
           <ToastRow key={t.id} item={t} onDismiss={dismiss} />
         ))}
@@ -75,7 +75,7 @@ function ToastRow({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
-      className="pointer-events-auto flex w-full items-start gap-2.5 rounded-2xl border border-line-strong/60 bg-popover py-2.5 pr-2 pl-3 text-sm shadow-xl shadow-black/50 animate-in fade-in slide-in-from-bottom-2"
+      className="pointer-events-auto flex w-full items-start gap-2.5 rounded-xl bg-popover inset-ring inset-ring-[#ffffff24] py-2.5 pr-2 pl-3 text-base shadow-xl shadow-black/50 animate-in fade-in slide-in-from-bottom-2"
     >
       <Icon
         aria-hidden

@@ -27,13 +27,13 @@ export function PageHeader({
     <header className={cn("flex flex-wrap items-end justify-between gap-x-8 gap-y-4", className)}>
       <div className="min-w-0 max-w-3xl">
         {back && (
-          <Link href={back.href} className="mb-2 -ml-1 inline-flex items-center gap-0.5 text-[0.8125rem] text-text-secondary hover:text-foreground">
+          <Link href={back.href} className="mb-2 -ml-1 inline-flex items-center gap-0.5 text-sm text-text-secondary hover:text-foreground">
             <ChevronLeft aria-hidden className="size-4" />
             {back.label}
           </Link>
         )}
-        <h1 className="font-display text-[1.75rem] leading-[1.15] font-medium text-balance break-words text-foreground">{title}</h1>
-        {lead && <p className="mt-2 max-w-2xl leading-relaxed text-pretty text-text-secondary">{lead}</p>}
+        <h1 className="text-2xl leading-[1.15] font-medium text-balance break-words text-foreground md:text-[2rem]">{title}</h1>
+        {lead && <div className="mt-2.5 max-w-4xl leading-relaxed text-pretty text-text-secondary">{lead}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -43,7 +43,7 @@ export function PageHeader({
 /** Akış sayfası: içerik uzar, sayfa kayar. */
 export function Page({ children, className, narrow = false }: { children: React.ReactNode; className?: string; narrow?: boolean }) {
   return (
-    <div className={cn("flex w-full flex-col gap-8 px-4 py-6 md:px-8 md:py-7", narrow ? "max-w-5xl" : "max-w-[100rem]", className)}>
+    <div className={cn("flex w-full flex-col gap-7 px-4 pt-5 pb-12 md:px-8 md:pt-6", narrow ? "max-w-5xl" : "max-w-[100rem]", className)}>
       {children}
     </div>
   );
@@ -57,6 +57,7 @@ export function Section({
   children,
   className,
   id,
+  flat = false,
 }: {
   title: string;
   count?: number | null;
@@ -65,18 +66,20 @@ export function Section({
   children: React.ReactNode;
   className?: string;
   id?: string;
+  /** Zeminde durur, kart olmaz: zaten bir kartın içindeyse ya da içeriği kendi yüzeyini taşıyorsa. */
+  flat?: boolean;
 }) {
   return (
-    <section id={id} aria-label={title} className={cn("min-w-0 scroll-mt-16", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line pb-2">
+    <section id={id} aria-label={title} className={cn("min-w-0 scroll-mt-20", !flat && "panel p-4 sm:p-6", className)}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="section-title">
           {title}
           {count != null && <span className="ml-2 font-normal text-text-tertiary tabular-nums">{count.toLocaleString("tr-TR")}</span>}
         </h2>
         {aside && <div className="flex flex-wrap items-center gap-2">{aside}</div>}
       </div>
-      {hint && <p className="mt-2 max-w-2xl text-[0.8125rem] leading-relaxed text-pretty text-text-secondary">{hint}</p>}
-      <div className="mt-3">{children}</div>
+      {hint && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-pretty text-text-secondary">{hint}</p>}
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
@@ -88,7 +91,7 @@ export function Facts({ items, className }: { items: { label: string; value: Rea
       {items.map((f) => (
         <div key={f.label} className="min-w-0">
           <dt className="field-label">{f.label}</dt>
-          <dd className="mt-1 text-sm break-words text-foreground tabular-nums">{f.value}</dd>
+          <dd className="mt-1 text-base break-words text-foreground tabular-nums">{f.value}</dd>
         </div>
       ))}
     </dl>
@@ -102,7 +105,7 @@ export function FactList({ items, className }: { items: { label: string; value: 
       {items.map((f) => (
         <div key={f.label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 py-2">
           <dt className="field-label pt-0.5">{f.label}</dt>
-          <dd className="text-sm break-words text-foreground tabular-nums">{f.value}</dd>
+          <dd className="text-base break-words text-foreground tabular-nums">{f.value}</dd>
         </div>
       ))}
     </dl>
@@ -112,9 +115,9 @@ export function FactList({ items, className }: { items: { label: string; value: 
 /** Ana sütun + dar yan sütun (kayıt sayfaları). */
 export function Columns({ main, side }: { main: React.ReactNode; side: React.ReactNode }) {
   return (
-    <div className="grid gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="flex min-w-0 flex-col gap-10">{main}</div>
-      <aside className="flex min-w-0 flex-col gap-10">{side}</aside>
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="flex min-w-0 flex-col gap-5">{main}</div>
+      <aside className="flex min-w-0 flex-col gap-5">{side}</aside>
     </div>
   );
 }
@@ -122,9 +125,9 @@ export function Columns({ main, side }: { main: React.ReactNode; side: React.Rea
 /** Güvenilmeyen, toplanmış metin (Q22): her zaman çukur zeminde ve etiketli. */
 export function RawText({ children, label = "Toplanan metin", className }: { children: React.ReactNode; label?: string; className?: string }) {
   return (
-    <figure className={cn("untrusted rounded-md border border-line", className)}>
-      <figcaption className="border-b border-line px-3 py-1.5 font-display text-xs font-medium text-text-tertiary">{label}</figcaption>
-      <div className="px-3 py-3 leading-relaxed break-words whitespace-pre-wrap">{children}</div>
+    <figure className={cn("untrusted rounded-lg", className)}>
+      <figcaption className="px-4 pt-3 text-sm font-medium text-text-tertiary">{label}</figcaption>
+      <div className="px-4 pt-1.5 pb-4 leading-relaxed break-words whitespace-pre-wrap">{children}</div>
     </figure>
   );
 }

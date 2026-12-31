@@ -6,7 +6,9 @@ import { firstLine, fmtDate, hostOf, restLines } from "@/lib/format";
 import type { KnowledgeState } from "@/lib/types";
 import { RawText } from "@/components/desk/page";
 import { EvidenceLinkDialog } from "@/components/forms/evidence-link-dialog";
-import { ConfidenceBadge } from "@/components/provenance/confidence";
+import { Puan } from "@/components/provenance/confidence";
+import { Savak } from "@/components/havza/savak";
+import { useBasis } from "@/lib/basis";
 import { ConfidenceExplain } from "@/components/provenance/confidence-explain";
 import { WhyMattersDisclosure } from "@/components/provenance/why-matters-disclosure";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -29,19 +31,22 @@ export interface ClaimRecordData {
 /** Varlık ve olay sayfasında bir iddia: metni, dayanağı ve puanının hesabı yerinde açılır. */
 export function ClaimRecord({ claim, onChanged, action }: { claim: ClaimRecordData; onChanged: () => void; action?: React.ReactNode }) {
   const body = restLines(claim.text);
+  const basis = useBasis([claim]);
   const old = !!claim.superseded_by_claim_id;
   return (
-    <li className="py-4">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+    <li className="flex items-start gap-4 py-4">
+      <Savak confidence={claim.confidence} basis={basis.get(claim.id)} contradicted={claim.knowledge_state === "CONTRADICTED"} className="h-16 w-7" />
+      <div className="min-w-0 flex-1">
+      <div className="flex items-start justify-between gap-x-6 gap-y-2">
         <Link
           href={`/claims/view?id=${encodeURIComponent(claim.id)}`}
-          className={`min-w-0 flex-1 basis-72 leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3 ${old ? "text-text-secondary" : ""}`}
+          className={`min-w-0 flex-1 leading-snug font-medium text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3 ${old ? "text-text-secondary" : ""}`}
         >
           {firstLine(claim.text, 400)}
         </Link>
-        <ConfidenceBadge state={claim.knowledge_state} confidence={claim.confidence} />
+        <Puan state={claim.knowledge_state} confidence={claim.confidence} />
       </div>
-      <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-text-tertiary">
+      <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-tertiary">
         {claim.source_name &&
           (claim.source_id ? (
             <Link href={`/sources/${claim.source_id}`} className="text-text-secondary hover:text-foreground hover:underline">
@@ -74,6 +79,7 @@ export function ClaimRecord({ claim, onChanged, action }: { claim: ClaimRecordDa
           <EvidenceLinkDialog claimId={claim.id} onLinked={onChanged} />
           {action}
         </div>
+      </div>
       </div>
     </li>
   );

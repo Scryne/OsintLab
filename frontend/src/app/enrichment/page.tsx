@@ -84,13 +84,13 @@ function Modules({ rows, reload }: { rows: EnrichmentModule[]; reload: () => voi
             <Td className="min-w-72">
               <span className={cn("font-medium", !m.enabled && "text-text-secondary")}>{m.label}</span>
               {m.docs_url && (
-                <a href={m.docs_url} target="_blank" rel="noopener noreferrer" className="link ml-3 text-[0.8125rem]" aria-label={`${m.label} belgesi`}>
+                <a href={m.docs_url} target="_blank" rel="noopener noreferrer" className="link ml-3 text-sm" aria-label={`${m.label} belgesi`}>
                   {m.provider}
                 </a>
               )}
-              {!m.docs_url && <span className="ml-3 text-[0.8125rem] text-text-tertiary">{m.provider}</span>}
-              <span className="mt-0.5 block max-w-lg text-[0.8125rem] leading-relaxed text-pretty text-text-secondary">{m.description}</span>
-              {m.terms_note && <span className="mt-0.5 block max-w-lg text-[0.8125rem] leading-relaxed text-pretty text-text-tertiary">Kullanım koşulu: {m.terms_note}</span>}
+              {!m.docs_url && <span className="ml-3 text-sm text-text-tertiary">{m.provider}</span>}
+              <span className="mt-0.5 block max-w-lg text-sm leading-relaxed text-pretty text-text-secondary">{m.description}</span>
+              {m.terms_note && <span className="mt-0.5 block max-w-lg text-sm leading-relaxed text-pretty text-text-tertiary">Kullanım koşulu: {m.terms_note}</span>}
               {m.target === "entity" && m.enabled && m.opsec !== "ACTIVE" && (
                 <Button
                   size="xs"
@@ -117,7 +117,7 @@ function Modules({ rows, reload }: { rows: EnrichmentModule[]; reload: () => voi
               <OpsecBadge opsec={m.opsec} title={m.opsec_note} />
             </Td>
             <Td className="min-w-40 font-mono text-xs leading-5 break-words text-text-secondary">
-              {m.hosts.length ? m.hosts.join(", ") : <span className="font-sans text-sm">{m.opsec === "LOCAL" ? "Dışarı çıkmaz" : "Hedefin sunucusu"}</span>}
+              {m.hosts.length ? m.hosts.join(", ") : <span className="font-sans text-base">{m.opsec === "LOCAL" ? "Dışarı çıkmaz" : "Hedefin sunucusu"}</span>}
             </Td>
             <Td num className="text-text-secondary">
               {cache(m.cache_hours)}
@@ -162,11 +162,11 @@ function Datasets() {
             <div className="min-w-0">
               <p>
                 <span className="font-medium">{d.label}</span>
-                <span className="ml-3 text-[0.8125rem] text-text-tertiary">
+                <span className="ml-3 text-sm text-text-tertiary">
                   {d.provider}, {d.license}
                 </span>
               </p>
-              <p className="mt-0.5 text-[0.8125rem] text-text-secondary tabular-nums">
+              <p className="mt-0.5 text-sm text-text-secondary tabular-nums">
                 {d.downloaded ? (
                   <>
                     {fmtInt(d.records)} kayıt, {size(d.bytes)}, {fmtDateTime(d.downloaded_at)} indirildi
@@ -176,7 +176,7 @@ function Datasets() {
                   "Henüz indirilmedi. İlgili modül ilk çalıştığında kendisi indirir."
                 )}
               </p>
-              {d.last_error && <p className="mt-0.5 text-[0.8125rem] text-priority-critical-text">{d.last_error}</p>}
+              {d.last_error && <p className="mt-0.5 text-sm text-priority-critical-text">{d.last_error}</p>}
             </div>
             <Button size="sm" variant="outline" onClick={() => download(d.name)} disabled={d.downloading} aria-label={`${d.label}: ${d.downloaded ? "yenile" : "indir"}`}>
               {d.downloading ? "İndiriliyor…" : d.downloaded ? "Yenile" : "İndir"}
@@ -234,7 +234,7 @@ function RecentRuns() {
                   </Td>
                   <Td className={RUN_STATUS[r.status].cls}>
                     {RUN_STATUS[r.status].label}
-                    {r.error && <span className="mt-0.5 block max-w-sm text-[0.8125rem]">{r.error}</span>}
+                    {r.error && <span className="mt-0.5 block max-w-sm text-sm">{r.error}</span>}
                   </Td>
                   <Td num className="text-text-secondary">
                     <time dateTime={r.started_at} title={fmtDateTime(r.started_at)}>

@@ -96,10 +96,10 @@ export default function MentionsPage() {
       toolbar={
         <SelectionBar>
           <Checkbox checked={selection.all} indeterminate={selection.some && !selection.all} onCheckedChange={selection.setAll} aria-label="Görünen bütün bağ adaylarını seç" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Metin ya da varlık ara" aria-label="Bağ adaylarında ara" className="h-7 min-w-32 flex-1" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Metin ya da varlık ara" aria-label="Bağ adaylarında ara" className="h-9 min-w-32 flex-1" />
           {selection.some && (
             <>
-              <span className="text-[0.8125rem] tabular-nums">{fmtInt(selection.selected.length)} bağ seçili</span>
+              <span className="text-sm tabular-nums">{fmtInt(selection.selected.length)} bağ seçili</span>
               <Button size="sm" disabled={busy} onClick={() => decide(selection.selected, "CONFIRM")}>
                 Bağla
               </Button>
@@ -146,7 +146,7 @@ export default function MentionsPage() {
                   }
                 >
                   <span className="line-clamp-2 leading-snug break-words">{firstLine(g.text)}</span>
-                  <span className="mt-1 block text-[0.8125rem] text-text-secondary">{g.candidates.map((c) => c.name).join(", ")}</span>
+                  <span className="mt-1 block text-sm text-text-secondary">{g.candidates.map((c) => c.name).join(", ")}</span>
                 </ListRow>
               );
             })}
@@ -174,8 +174,8 @@ export default function MentionsPage() {
                   {firstLine(current.text, 400)}
                 </Link>
               </h2>
-              <p className="mt-2 flex flex-wrap items-center gap-x-4 text-[0.8125rem] text-text-secondary">
-                <ConfidenceBadge state={current.knowledge_state} confidence={current.confidence} />
+              <p className="mt-2 flex flex-wrap items-center gap-x-4 text-sm text-text-secondary">
+                <ConfidenceBadge claimId={current.claim_id} state={current.knowledge_state} confidence={current.confidence} />
                 {current.source_name}
                 <span>{current.subject_name ? `Hakkında: ${current.subject_name}` : "Bir olay hakkında"}</span>
               </p>
@@ -193,7 +193,7 @@ export default function MentionsPage() {
                         {/* Eşleşme diğer ad üzerinden geldiyse söylenir, yoksa öneri denetlenemez. */}
                         {c.matched_on !== c.name && <span className="ml-2 text-text-tertiary">metinde “{c.matched_on}”</span>}
                       </Link>
-                      <span className="text-[0.8125rem] text-text-tertiary">{entityTypeLabel(c.entity_type)}</span>
+                      <span className="text-sm text-text-tertiary">{entityTypeLabel(c.entity_type)}</span>
                     </li>
                   );
                 })}

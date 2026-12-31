@@ -48,7 +48,8 @@ export default function DeskPage() {
       </div>
 
       <nav aria-label="Zincirin durumu">
-        <ol className="grid grid-cols-2 border-t border-line-strong sm:grid-cols-3 lg:grid-cols-5">
+        <Yatak values={[stats?.total, stats?.pending, claims.data ? live.length : undefined, entities.data?.length, openCases]} />
+        <ol className="mt-3 grid grid-cols-2 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
           <Station href="/observations" value={stats?.total} label="gözlem toplandı" note={sources.data && `${fmtInt(sources.data.length)} kaynaktan`} error={queue.error} />
           <Station href="/observations/queue" value={stats?.pending} label="kuyrukta bekliyor" note={stats && `${fmtInt(stats.stories)} haber`} error={queue.error} />
           <Station href="/corroboration" value={claims.data ? live.length : undefined} label="geçerli iddia" note={claims.data && (contradicted ? `${fmtInt(contradicted)} çelişkili` : "çelişki yok")} error={claims.error} />
@@ -58,16 +59,16 @@ export default function DeskPage() {
       </nav>
 
       <Section
-        title="Güven ekseni"
+        title="İddialar ne kadar dolu?"
         hint={
           claims.data &&
           live.length > 0 &&
           (supported === 0
             ? "Hiçbir iddia 0,45 eşiğini geçmedi. Tek kaynak en çok 0,40 verir; yükselmesi için ikinci bir bağımsız kaynak ya da kanıt gerekir."
-            : `${fmtInt(live.length)} iddianın ${fmtInt(supported)} tanesi 0,45 eşiğinin üstünde. Soldaki küme tek kaynaklı: ikinci bir bağımsız kaynak ya da kanıt onları sağa taşır.`)
+            : `${fmtInt(live.length)} iddianın ${fmtInt(supported)} tanesi 0,45 eşiğinin üstünde. Her sütun bir iddia: ne kadar aşağı inerse o kadar güçlü. Yalnız mavi olanların ikinci bir kaynağa ihtiyacı var.`)
         }
         aside={
-          <Link href="/corroboration" className="link text-[0.8125rem] text-text-secondary">
+          <Link href="/corroboration" className="link text-sm text-text-secondary">
             Doğrulama adayları
           </Link>
         }
@@ -77,18 +78,18 @@ export default function DeskPage() {
         ) : !claims.data ? (
           <Skeleton className="h-28 w-full" />
         ) : live.length ? (
-          <ConfidenceDistribution claims={live} height={88} className="pt-2" />
+          <ConfidenceDistribution claims={live.map((c) => ({ ...c, label: firstLine(c.text) }))} height={100} className="pt-2" />
         ) : (
           <EmptyState title="Henüz iddia yok" description="Kuyruktaki bir gözlemi terfi ettirdiğinde iddia burada yerini alır." />
         )}
       </Section>
 
-      <div className="grid gap-x-12 gap-y-10 xl:grid-cols-2">
+      <div className="grid items-start gap-5 xl:grid-cols-2">
         <Section
           title="Kısa liste"
           count={stats?.shortlist}
           aside={
-            <Link href="/observations/queue" className="link text-[0.8125rem] text-text-secondary">
+            <Link href="/observations/queue" className="link text-sm text-text-secondary">
               Tartmaya başla
             </Link>
           }
@@ -101,11 +102,11 @@ export default function DeskPage() {
               <li key={i.id} className="flex items-start gap-5 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 leading-snug text-pretty break-words">{firstLine(i.raw_content)}</p>
-                  <p className="mt-1 text-[0.8125rem] text-text-tertiary">
+                  <p className="mt-1 text-sm text-text-tertiary">
                     {i.story_hosts.length > 1 ? `${i.story_hosts.length} site` : (i.host ?? "elle girildi")}, {fmtRelative(i.observed_at ?? i.created_at)}
                   </p>
                 </div>
-                <SignalMeter score={i.signal_score} threshold={queue.data?.high_signal_threshold ?? 0.4} className="mt-1" />
+                <SignalMeter score={i.signal_total} threshold={queue.data?.high_signal_threshold ?? 0.4} className="mt-1" />
               </li>
             ))}
           </ul>
@@ -115,7 +116,7 @@ export default function DeskPage() {
           title="Öncelikli istihbarat"
           count={inbox.data?.length}
           aside={
-            <Link href="/inbox" className="link text-[0.8125rem] text-text-secondary">
+            <Link href="/inbox" className="link text-sm text-text-secondary">
               Gelen Kutusu
             </Link>
           }
@@ -132,7 +133,7 @@ export default function DeskPage() {
                   <Link href={`/inbox?id=${encodeURIComponent(item.id)}`} className="line-clamp-2 leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
                     {firstLine(item.title)}
                   </Link>
-                  <p className="mt-1 text-[0.8125rem] text-text-tertiary">
+                  <p className="mt-1 text-sm text-text-tertiary">
                     {statusLabel("inboxItem", item.item_type)}, {fmtRelative(item.created_at)}
                   </p>
                 </div>
@@ -167,20 +168,41 @@ export default function DeskPage() {
   );
 }
 
-/** Zincirin bir durağı: üstteki çizgi zincirin kendisi, çentik durak. */
+/** Zincirin bir durağı. Duraklar tek yatakta akar; yatağın kalınlığı durağın sayısıyla orantılıdır, bu
+ * yüzden toplanandan soruşturmaya nasıl süzüldüğü görülür. */
 function Station({ href, value, label, note, error }: { href: string; value?: number; label: string; note?: React.ReactNode; error: Error | null }) {
   return (
-    <li className="relative before:absolute before:-top-[5px] before:left-0 before:size-[9px] before:border before:border-line-strong before:bg-background">
-      <Link href={href} className="group block py-4 pr-4">
-        {value === undefined && !error ? (
-          <Skeleton className="h-10 w-20" />
-        ) : (
-          <span className="block font-display text-[2.5rem] leading-none font-normal tracking-tight tabular-nums">{fmtInt(value)}</span>
-        )}
-        <span className="mt-2 block font-display text-[0.9375rem] font-medium group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-3">{label}</span>
-        <span className="block min-h-5 text-[0.8125rem] text-text-tertiary tabular-nums">{error ? "alınamadı" : note}</span>
+    <li className="relative">
+      <Link href={href} className="group block pr-4 pb-1">
+        {value === undefined && !error ? <Skeleton className="h-11 w-20" /> : <span className="block text-[2.75rem] leading-none font-medium tabular-nums sm:text-5xl">{fmtInt(value)}</span>}
+        <span className="mt-2 block font-medium group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-3">{label}</span>
+        <span className="block min-h-5 text-sm text-text-tertiary tabular-nums">{error ? "alınamadı" : note}</span>
       </Link>
     </li>
+  );
+}
+
+/** Duraklar arasındaki yatak: sayılar küçüldükçe daralır. Süs değil, süzülme oranı. */
+function Yatak({ values }: { values: (number | undefined)[] }) {
+  if (values.some((v) => v === undefined)) return <div aria-hidden className="h-9 max-lg:hidden" />;
+  const v = values as number[];
+  const max = Math.max(1, ...v);
+  const h = v.map((n) => Math.max(3, (n / max) * 32));
+  const step = 1000 / v.length;
+  const edge = (sign: number) => h.map((x, i) => [i * step, 18 + (sign * x) / 2] as const);
+  const curve = (pts: readonly (readonly [number, number])[]) =>
+    pts.slice(1).map(([x, y], i) => {
+      const [px, py] = pts[i];
+      const m = (px + x) / 2;
+      return `C${m} ${py} ${m} ${y} ${x} ${y}`;
+    });
+  const top = edge(-1);
+  const bottom = [...edge(1)].reverse();
+  const last = top[top.length - 1];
+  return (
+    <svg aria-hidden viewBox="0 0 1000 36" preserveAspectRatio="none" className="h-9 w-full max-lg:hidden">
+      <path d={`M0 ${top[0][1]} ${curve(top).join(" ")} H1000 V${bottom[0][1]} H${last[0]} ${curve(bottom).join(" ")}Z`} fill="var(--kaynak)" />
+    </svg>
   );
 }
 
@@ -198,7 +220,7 @@ function RecordSearch({ entities, events }: { entities: { id: string; name: stri
       <label htmlFor="masa-arama" className="field-label mb-1.5 block">
         Varlık ya da olay ara
       </label>
-      <Search aria-hidden className="pointer-events-none absolute bottom-2.5 left-2.5 size-4 text-text-tertiary" />
+      <Search aria-hidden className="pointer-events-none absolute bottom-3 left-3 size-4 text-text-tertiary" />
       <Input
         id="masa-arama"
         type="search"
@@ -206,19 +228,19 @@ function RecordSearch({ entities, events }: { entities: { id: string; name: stri
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => e.key === "Escape" && setQuery("")}
         placeholder="Kişi, kurum, konum, olay"
-        className="h-9 pl-8.5"
+        className="pl-9.5"
       />
       <p aria-live="polite" className="sr-only">
         {q && `${hits.length} sonuç bulundu`}
       </p>
       {q && (
-        <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-80 overflow-y-auto rounded-2xl border border-line-strong/60 bg-popover p-1 shadow-xl shadow-black/50">
+        <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-80 overflow-y-auto rounded-xl bg-popover p-1.5 inset-ring inset-ring-[#ffffff1a] shadow-xl shadow-black/50">
           {hits.length === 0 && <li className="px-2.5 py-2 text-text-secondary">Eşleşen varlık ya da olay yok.</li>}
           {hits.map((h) => (
             <li key={h.key}>
-              <Link href={h.href} className="flex items-baseline justify-between gap-3 rounded-md px-2.5 py-2 hover:bg-line focus-visible:-outline-offset-2">
+              <Link href={h.href} className="flex items-baseline justify-between gap-3 rounded-md px-2.5 py-2 hover:bg-[#ffffff14] focus-visible:-outline-offset-2">
                 <span className="min-w-0 break-words">{h.title}</span>
-                <span className="shrink-0 text-[0.8125rem] text-text-tertiary">{h.kind}</span>
+                <span className="shrink-0 text-sm text-text-tertiary">{h.kind}</span>
               </Link>
             </li>
           ))}

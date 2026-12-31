@@ -53,7 +53,7 @@ export function EventDetail({ eventId }: { eventId: string }) {
           <>
             <section aria-label="Olayın güveni" className="max-w-2xl">
               <ConfidenceRuler state={event.knowledge_state} confidence={event.confidence} />
-              <p className="mt-2 text-[0.8125rem] text-text-tertiary">
+              <p className="mt-2 text-sm text-text-tertiary">
                 {claims.length ? `Olayın güveni, bağlı ${fmtInt(claims.length)} iddianın en iyi destekleneninden gelir.` : "Henüz iddia bağlı değil; olayın güveni iddialarından gelir."}
               </p>
             </section>
@@ -104,7 +104,7 @@ export function EventDetail({ eventId }: { eventId: string }) {
                       <Link href={`/entities/${e.id}`} className="font-medium break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
                         {e.name}
                       </Link>
-                      <span className="block text-[0.8125rem] text-text-tertiary">{entityTypeLabel(e.entity_type)}</span>
+                      <span className="block text-sm text-text-tertiary">{entityTypeLabel(e.entity_type)}</span>
                     </span>
                     <ConfirmButton
                       size="xs"
@@ -132,7 +132,7 @@ export function EventDetail({ eventId }: { eventId: string }) {
                     <Link href={`/sources/${s.id}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
                       {s.name}
                     </Link>
-                    <span className="block text-[0.8125rem] text-text-tertiary">{s.source_type}</span>
+                    <span className="block text-sm text-text-tertiary">{s.source_type}</span>
                   </li>
                 ))}
               </ul>
@@ -145,7 +145,7 @@ export function EventDetail({ eventId }: { eventId: string }) {
                     <Link href={`/investigations/${i.id}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
                       {i.title}
                     </Link>
-                    <span className="block text-[0.8125rem] text-text-tertiary">{statusLabel("investigation", i.status)}</span>
+                    <span className="block text-sm text-text-tertiary">{statusLabel("investigation", i.status)}</span>
                   </li>
                 ))}
               </ul>

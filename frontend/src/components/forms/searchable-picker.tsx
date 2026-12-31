@@ -96,10 +96,10 @@ export function SearchablePicker(props: SearchablePickerProps) {
           {selectedIds.map((sid) => {
             const item = items.find((i) => i.id === sid);
             return (
-              <li key={sid} className="flex min-h-8 items-center gap-2 rounded-md bg-line py-1 pr-1 pl-2.5 text-sm">
+              <li key={sid} className="flex min-h-10 items-center gap-2 rounded-md bg-[#ffffff17] py-1 pr-1 pl-2.5 text-base">
                 <span className="min-w-0 flex-1 break-words">
                   {item?.label ?? "Yükleniyor…"}
-                  {item?.sublabel && <span className="ml-2 text-[0.8125rem] text-text-secondary">{item.sublabel}</span>}
+                  {item?.sublabel && <span className="ml-2 text-sm text-text-secondary">{item.sublabel}</span>}
                 </span>
                 <button
                   type="button"
@@ -108,7 +108,7 @@ export function SearchablePicker(props: SearchablePickerProps) {
                     setTimeout(() => input.current?.focus(), 0);
                   }}
                   aria-label={`${item?.label ?? "Seçili kayıt"}: seçimi kaldır`}
-                  className="flex size-6 shrink-0 items-center justify-center rounded-sm text-text-secondary hover:text-foreground"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-sm text-text-secondary hover:text-foreground"
                 >
                   <X aria-hidden className="size-3.5" />
                 </button>
@@ -162,19 +162,19 @@ export function SearchablePicker(props: SearchablePickerProps) {
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseMove={() => setActive(i)}
                 onClick={() => toggle(item.id)}
-                className={cn("flex cursor-pointer items-start justify-between gap-2 rounded-sm px-2 py-1.5 text-sm", i === active && "bg-line")}
+                className={cn("flex cursor-pointer items-start justify-between gap-2 rounded-sm px-2 py-1.5 text-base", i === active && "bg-line")}
               >
                 <span className="min-w-0 break-words">
                   {item.label}
-                  {item.sublabel && <span className="ml-2 text-[0.8125rem] text-text-tertiary">{item.sublabel}</span>}
+                  {item.sublabel && <span className="ml-2 text-sm text-text-tertiary">{item.sublabel}</span>}
                 </span>
                 {selected && <Check aria-hidden className="mt-0.5 size-3.5 shrink-0" />}
               </div>
             );
           })}
-          {filtered.length === 0 && <p className="px-2 py-1.5 text-[0.8125rem] text-text-secondary">{props.loading ? "Liste yükleniyor…" : items.length ? emptyText : "Henüz kayıt yok"}</p>}
+          {filtered.length === 0 && <p className="px-2 py-1.5 text-sm text-text-secondary">{props.loading ? "Liste yükleniyor…" : items.length ? emptyText : "Henüz kayıt yok"}</p>}
           {filtered.length > LIMIT && (
-            <p className="px-2 py-1.5 text-[0.8125rem] text-text-tertiary">{filtered.length - LIMIT} kayıt daha var, aramayı daralt</p>
+            <p className="px-2 py-1.5 text-sm text-text-tertiary">{filtered.length - LIMIT} kayıt daha var, aramayı daralt</p>
           )}
         </div>
       )}

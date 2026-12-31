@@ -111,7 +111,7 @@ export default function EntitiesPage() {
                     <Link href={`/entities/${e.id}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
                       {e.name}
                     </Link>
-                    {e.aliases.length > 0 && <span className="block text-[0.8125rem] text-text-tertiary">{e.aliases.join(", ")}</span>}
+                    {e.aliases.length > 0 && <span className="block text-sm text-text-tertiary">{e.aliases.join(", ")}</span>}
                   </Td>
                   <Td className="whitespace-nowrap text-text-secondary">{entityTypeLabel(e.entity_type)}</Td>
                   <Td num>

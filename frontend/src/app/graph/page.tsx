@@ -107,7 +107,7 @@ function Legend() {
     </svg>
   );
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem] text-text-secondary">
+    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-text-secondary">
       <li className="flex items-center gap-2">
         <span aria-hidden className="size-2.5 rounded-full bg-text-secondary" /> varlık
       </li>

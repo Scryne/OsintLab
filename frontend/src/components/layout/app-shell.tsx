@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Menu, Search, X } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtInt } from "@/lib/format";
 import { CHAIN, STATIONS, TOOLS, locate, type NavPage, type NavStation } from "@/lib/nav";
@@ -49,75 +49,66 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <DocumentTitleProvider page={here?.page.label ?? null}>
       <a
         href="#icerik"
-        className="fixed top-2 left-2 z-100 -translate-y-16 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:translate-y-0"
+        className="fixed top-2 left-2 z-100 -translate-y-16 rounded-md bg-primary px-3 py-2 text-base font-medium text-primary-foreground focus:translate-y-0"
       >
         İçeriğe geç
       </a>
-      <div className="min-h-dvh lg:pl-52">
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-52 flex-col border-r border-line bg-well lg:flex">
-          <Link href="/" className="flex h-12 shrink-0 items-center gap-2.5 px-4 font-display text-base font-semibold tracking-tight">
-            <Mark />
-            OsintLab
+      <div className="min-h-dvh max-lg:pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pl-26">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-26 flex-col items-stretch lg:flex">
+          <Link href="/" aria-label="OsintLab, Masa" className="mx-auto mt-4 mb-3 flex size-12 items-center justify-center rounded-lg">
+            <Mark className="size-10" />
           </Link>
-          <button
-            type="button"
-            onClick={openPalette}
-            className="mx-3 mt-1 mb-5 flex h-8 items-center gap-2 rounded-md border border-line px-2.5 text-[0.8125rem] text-text-secondary transition-colors hover:border-line-strong hover:text-foreground"
-          >
-            <Search aria-hidden className="size-3.5" />
-            Ara
-            <Kbd className="ml-auto">Ctrl K</Kbd>
-          </button>
-          <nav aria-label="Analiz zinciri" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3">
-            <ol className="relative flex flex-col">
-              {CHAIN.map((s, i) => (
-                <StationLink key={s.key} station={s} active={here?.station.key === s.key} counts={counts} first={i === 0} last={i === CHAIN.length - 1} />
+          <nav aria-label="Analiz zinciri" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3 [scrollbar-width:none]">
+            <ol className="flex flex-col gap-1">
+              {CHAIN.map((s) => (
+                <li key={s.key}>
+                  <StationLink station={s} active={here?.station.key === s.key} counts={counts} />
+                </li>
               ))}
             </ol>
-            <div className="mt-6 border-t border-line pt-4">
+            <div className="mt-5">
               <StationLink station={TOOLS} active={here?.station.key === TOOLS.key} counts={counts} />
             </div>
           </nav>
-          <p role="status" className="shrink-0 px-4 py-4 text-xs leading-relaxed text-text-tertiary">
+          <p role="status" className="shrink-0 px-2 pb-4 text-center text-sm leading-snug text-text-tertiary">
             {offline ? <span className="text-priority-critical-text">Backend yanıt vermiyor</span> : "Yerelde çalışıyor"}
           </p>
         </aside>
 
-        <div className="sticky top-0 z-30 border-b border-line bg-background">
-          <div className="flex h-12 items-center gap-2 px-4 lg:hidden">
-            <Link href="/" className="flex items-center gap-2.5 font-display text-base font-semibold tracking-tight">
-              <Mark />
-              OsintLab
-            </Link>
-            <button type="button" aria-label="Ara" onClick={openPalette} className="ml-auto flex size-10 items-center justify-center rounded-md text-text-secondary hover:text-foreground">
-              <Search aria-hidden className="size-4.5" />
-            </button>
-            <PageHelpButton className="size-10" />
+        <div className="sticky top-0 z-30 bg-[linear-gradient(180deg,#164a54_70%,#164a5400)] lg:bg-none">
+          {/* Telefon: bulunulan sayfanın adı menünün kendisidir; yatay kayan sekme yok, hiçbir sayfa kesilmez. */}
+          <div className="flex h-14 items-center gap-1 pr-2 pl-3 lg:hidden">
             <button
               ref={menuButton}
               type="button"
-              aria-label={menuOpen ? "Menüyü kapat" : "Menüyü aç"}
               aria-expanded={menuOpen}
               aria-controls="mobil-menu"
               onClick={() => setMenuOpen((o) => !o)}
-              className="-mr-2 flex size-10 items-center justify-center rounded-md text-foreground"
+              className="flex h-11 min-w-0 items-center gap-2.5 rounded-md px-1 text-lg font-semibold"
             >
-              {menuOpen ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
+              <Mark className="size-7 shrink-0" />
+              <span className="truncate">{here?.page.label ?? "OsintLab"}</span>
+              <ChevronDown aria-hidden className={cn("size-4.5 shrink-0 text-text-secondary transition-transform duration-150", menuOpen && "rotate-180")} />
+              <span className="sr-only">{menuOpen ? "Menüyü kapat" : "Bütün sayfaları aç"}</span>
             </button>
+            <button type="button" aria-label="Ara" onClick={openPalette} className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-md text-text-secondary">
+              <Search aria-hidden className="size-5" />
+            </button>
+            <PageHelpButton className="size-11" />
           </div>
           {menuOpen && (
-            <nav id="mobil-menu" aria-label="Bütün sayfalar" className="max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain border-t border-line px-4 pt-2 pb-6 lg:hidden">
-              {STATIONS.map((s) => (
-                <div key={s.key} className="grid grid-cols-[5.5rem_minmax(0,1fr)] border-b border-line py-2 last:border-0">
-                  <span className="field-label pt-2.5">{s.label}</span>
-                  <div className="flex flex-col">
+            <nav id="mobil-menu" aria-label="Bütün sayfalar" className="max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain bg-surface px-3 pt-1 pb-6 shadow-2xl shadow-black/60 lg:hidden">
+              {[...STATIONS].sort((a, b) => Number(b.key === here?.station.key) - Number(a.key === here?.station.key)).map((s) => (
+                <div key={s.key} className="pt-4">
+                  <span className="field-label px-3">{s.label}</span>
+                  <div className="mt-1 grid grid-cols-2 gap-1">
                     {s.pages.map((p) => (
                       <Link
                         key={p.href}
                         href={p.href}
                         aria-current={here?.page.href === p.href ? "page" : undefined}
                         onClick={() => setMenuOpen(false)}
-                        className={cn("flex min-h-10 items-center justify-between gap-3 text-base", here?.page.href === p.href ? "font-medium text-foreground" : "text-text-secondary")}
+                        className={cn("flex min-h-11 items-center justify-between gap-2 rounded-md px-3 text-base", here?.page.href === p.href ? "secili-yuzey font-semibold" : "bg-[#ffffff0d] text-text-secondary")}
                       >
                         {p.label}
                         <PageCount page={p} counts={counts} />
@@ -126,43 +117,66 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </div>
                 </div>
               ))}
+              <p role="status" className="px-3 pt-5 text-sm text-text-tertiary">
+                {offline ? <span className="text-priority-critical-text">Backend yanıt vermiyor</span> : "Yerelde çalışıyor"}
+              </p>
             </nav>
           )}
-          {here && !menuOpen && (
-            <div className="flex items-stretch lg:h-12 lg:pr-5">
-              <PageTabs station={here.station} current={here.page.href} counts={counts} />
-              <PageHelpButton className="my-auto ml-auto hidden size-8 lg:flex" />
-            </div>
-          )}
+          <div className="hidden h-16 items-center gap-3 pr-8 pl-6 lg:flex">
+            {here && <PageTabs station={here.station} current={here.page.href} counts={counts} />}
+            <button
+              type="button"
+              onClick={openPalette}
+              className="ml-auto flex h-10 w-56 shrink-0 items-center gap-2.5 rounded-md bg-[#0000002e] px-3 text-base text-text-secondary shadow-[inset_0_1px_3px_#0006] transition-colors hover:text-foreground"
+            >
+              <Search aria-hidden className="size-4" />
+              Ara ya da git
+              <Kbd className="ml-auto">Ctrl K</Kbd>
+            </button>
+            <PageHelpButton className="size-10" />
+          </div>
         </div>
 
         <main id="icerik" tabIndex={-1} className="min-w-0 outline-none">
           {children}
         </main>
         <CommandPalette />
+        <nav aria-label="Duraklar" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 bg-[#123d46] px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-14px_24px_-14px_#000a,inset_0_1px_0_#ffffff1a] lg:hidden">
+          {CHAIN.map((s) => {
+            const on = here?.station.key === s.key;
+            const counted = s.pages.find((p) => p.count);
+            return (
+              <Link
+                key={s.key}
+                href={s.pages[0].href}
+                aria-current={on ? "true" : undefined}
+                className={cn("my-1.5 flex h-12 flex-col items-center justify-center rounded-md text-sm leading-tight font-medium", on ? "secili-yuzey" : "text-text-secondary")}
+              >
+                {s.label}
+                {counted && <PageCount page={counted} counts={counts} />}
+              </Link>
+            );
+          })}
+        </nav>
       </div>
     </DocumentTitleProvider>
   );
 }
 
 function PageTabs({ station, current, counts }: { station: NavStation; current: string; counts: Counts }) {
-  const active = useRef<HTMLAnchorElement>(null);
-  useEffect(() => {
-    active.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [current]);
+  if (station.pages.length < 2) return null;
   return (
-    <nav aria-label={`${station.label} sayfaları`} className="flex min-w-0 gap-6 overflow-x-auto px-4 [scrollbar-width:none] md:px-8">
+    <nav aria-label={`${station.label} sayfaları`} className="flex min-w-0 gap-1">
       {station.pages.map((p) => {
         const on = p.href === current;
         return (
           <Link
             key={p.href}
-            ref={on ? active : undefined}
             href={p.href}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "-mb-px flex h-10 shrink-0 items-center gap-1.5 border-b-2 font-display text-[0.9375rem] font-medium whitespace-nowrap transition-colors focus-visible:-outline-offset-2 lg:h-12",
-              on ? "border-primary text-foreground" : "border-transparent text-text-secondary hover:text-foreground"
+              "flex h-10 shrink-0 items-center gap-2 rounded-md px-3 text-base font-medium whitespace-nowrap transition-colors",
+              on ? "bg-[#ffffff1f] text-foreground shadow-[inset_0_1px_0_#ffffff24]" : "text-text-secondary hover:bg-[#ffffff0d] hover:text-foreground"
             )}
           >
             {p.label}
@@ -174,27 +188,21 @@ function PageTabs({ station, current, counts }: { station: NavStation; current: 
   );
 }
 
-function StationLink({ station, active, counts, first, last }: { station: NavStation; active: boolean; counts: Counts; first?: boolean; last?: boolean }) {
-  const chained = first !== undefined;
+function StationLink({ station, active, counts }: { station: NavStation; active: boolean; counts: Counts }) {
   const counted = station.pages.find((p) => p.count);
-  const inner = (
+  return (
     <Link
       href={station.pages[0].href}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "relative flex h-10 items-center gap-3 rounded-md px-1.5 font-display text-[0.9375rem] font-medium transition-colors",
-        active ? "text-foreground" : "text-text-secondary hover:text-foreground"
+        "flex min-h-12 flex-col items-center justify-center rounded-lg py-2 text-base font-medium transition-colors",
+        active ? "secili-yuzey" : "text-text-secondary hover:bg-[#ffffff0d] hover:text-foreground"
       )}
     >
-      {/* Zincir: duraklar arası ince çizgi, bulunulan durak dolu. */}
-      {chained && !first && <span aria-hidden className="absolute top-0 left-[0.65rem] h-[0.9rem] w-px bg-line-strong/60" />}
-      {chained && !last && <span aria-hidden className="absolute bottom-0 left-[0.65rem] h-[0.9rem] w-px bg-line-strong/60" />}
-      <span aria-hidden className={cn("size-[0.5625rem] shrink-0 border", active ? "border-primary bg-primary" : "border-line-strong")} />
       {station.label}
-      {counted && <PageCount page={counted} counts={counts} className="ml-auto" />}
+      {counted && <PageCount page={counted} counts={counts} />}
     </Link>
   );
-  return chained ? <li>{inner}</li> : inner;
 }
 
 /** Gelen Kutusu sayacı en acil kaydın öncelik renginde; kuyruk bir alarm değil iş yüküdür, renksiz. */
@@ -204,19 +212,20 @@ function PageCount({ page, counts, className }: { page: NavPage; counts: Counts;
   if (!n) return null;
   const color = page.count === "inbox" && counts.topPriority ? PRIORITY_TEXT_VAR[counts.topPriority] : undefined;
   return (
-    <span className={cn("text-[0.8125rem] text-text-tertiary tabular-nums", className)} style={color ? { color } : undefined}>
+    <span className={cn("text-sm font-semibold tabular-nums opacity-90", className)} style={color ? { color } : undefined}>
       <span className="sr-only">{page.count === "inbox" ? "yeni bildirim: " : "bekleyen gözlem: "}</span>
       {fmtInt(n)}
     </span>
   );
 }
 
-/** Marka işareti: eşik çentikli güven ekseni. */
+/** Marka işareti: iki kol tek yatağa iner. Üstte kaynak, altta bağımsız kaynak, ortada belge. */
 export function Mark({ className }: { className?: string }) {
   return (
-    <svg aria-hidden viewBox="0 0 20 20" className={cn("size-5", className)}>
-      <path d="M1.5 14.5h17M1.5 11.5v6M9.2 12.5v4M12.6 12.5v4M16 12.5v4" stroke="currentColor" strokeWidth="1.3" fill="none" />
-      <path d="M10.9 9.5 7.9 3.5h6z" fill="currentColor" />
+    <svg aria-hidden viewBox="0 0 40 40" className={cn("size-8", className)}>
+      <path d="M2 4h6c13 0 14 14 30 14v-7C26 11 24-3 8-3H2z" transform="translate(0 3)" fill="var(--kaynak)" />
+      <path d="M2 37h6c13 0 14-14 30-14v7C26 30 24 44 8 44H2z" transform="translate(0 -4)" fill="var(--bagimsiz)" />
+      <path d="M2 18.5h36v3H2z" fill="var(--belge)" />
     </svg>
   );
 }

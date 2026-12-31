@@ -51,7 +51,7 @@ function Body({ observation, onPromoted }: Props) {
     return (
       <div role="status" className="flex flex-col gap-4">
         <h3 className="section-title">Gözlem iddiaya dönüştü</h3>
-        <ConfidenceRuler state={claim.knowledge_state} confidence={claim.confidence} />
+        <ConfidenceRuler claimId={claim.id} state={claim.knowledge_state} confidence={claim.confidence} />
         {claim.confidence < SUPPORTED_THRESHOLD && <SingleSourceNote />}
         {result.why_matters.length > 0 && (
           <ProvenanceBlock type="SYSTEM_INFERENCE">

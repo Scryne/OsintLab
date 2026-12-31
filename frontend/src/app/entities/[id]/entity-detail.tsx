@@ -154,7 +154,7 @@ export function EntityDetail({ entityId }: { entityId: string }) {
                     <Link href={`/events/${e.id}`} className="leading-snug font-medium text-pretty hover:underline hover:decoration-line-strong hover:underline-offset-3">
                       {e.title}
                     </Link>
-                    <span className="mt-1 flex flex-wrap gap-x-3 text-[0.8125rem] text-text-tertiary">
+                    <span className="mt-1 flex flex-wrap gap-x-3 text-sm text-text-tertiary">
                       {e.occurred_at ? fmtDate(e.occurred_at) : `kayıt ${fmtDate(e.created_at)}`}
                       <ConfidenceBadge state={e.knowledge_state} confidence={e.confidence} />
                     </span>
@@ -170,7 +170,7 @@ export function EntityDetail({ entityId }: { entityId: string }) {
                     <Link href={`/investigations/${i.id}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
                       {i.title}
                     </Link>
-                    <span className="block text-[0.8125rem] text-text-tertiary">{statusLabel("investigation", i.status)}</span>
+                    <span className="block text-sm text-text-tertiary">{statusLabel("investigation", i.status)}</span>
                   </li>
                 ))}
               </ul>
@@ -242,7 +242,7 @@ function Timeline({ recall }: { recall: EntityRecall }) {
                   <Link href={i.href} className="leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
                     {i.title}
                   </Link>
-                  <span className="mt-1 flex flex-wrap items-center gap-x-3 text-[0.8125rem] text-text-tertiary">
+                  <span className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-text-tertiary">
                     <span className="text-text-secondary">{i.kind}</span>
                     <ConfidenceBadge state={i.state} confidence={i.confidence} />
                     {i.notes.filter(Boolean).map((n) => (
@@ -285,7 +285,7 @@ function Mentions({ items }: { items: EntityRecall["mentioned_in"] }) {
               </Link>
               <ConfidenceBadge state={m.knowledge_state} confidence={m.confidence} />
             </div>
-            <p className="mt-1 flex flex-wrap gap-x-4 text-[0.8125rem] text-text-tertiary">
+            <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-text-tertiary">
               {m.subject_entity_id ? (
                 <span>
                   Hakkında:{" "}
@@ -346,7 +346,7 @@ function Relations({ entityId, name, relations, candidates, onChanged }: { entit
                     {out ? other : self}
                   </span>
                   <span className="flex items-center gap-3">
-                    <span className="text-[0.8125rem] text-text-tertiary tabular-nums">güven {fmtScore(r.confidence)}</span>
+                    <span className="text-sm text-text-tertiary tabular-nums">güven {fmtScore(r.confidence)}</span>
                     <ConfirmButton
                       size="xs"
                       variant="ghost"
@@ -411,7 +411,7 @@ function RelationCandidateRow({ entityId, name, candidate: c, onCreated }: { ent
           <Link href={`/entities/${c.entity_id}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
             {c.name}
           </Link>
-          <p className="text-[0.8125rem] text-text-tertiary">
+          <p className="text-sm text-text-tertiary">
             {[entityTypeLabel(c.entity_type), c.shared_event_count > 0 && `${c.shared_event_count} ortak olay`, c.co_mention_count > 0 && `${c.co_mention_count} iddiada birlikte`].filter(Boolean).join(", ")}
           </p>
         </div>
@@ -429,7 +429,7 @@ function RelationCandidateRow({ entityId, name, candidate: c, onCreated }: { ent
       </div>
       {(c.evidence.length > 0 || c.shared_events.length > 0) && (
         <Disclosure label="Neden aday?" className="mt-1.5">
-          <ul className="flex flex-col gap-1.5 text-[0.8125rem] leading-relaxed text-text-secondary">
+          <ul className="flex flex-col gap-1.5 text-sm leading-relaxed text-text-secondary">
             {c.shared_events.map((e) => (
               <li key={e.id}>
                 Ortak olay:{" "}
@@ -536,7 +536,7 @@ function SameAs({ entityId, confirmed, onChanged }: { entityId: string; confirme
               <Link href={`/entities/${otherId}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
                 {other}
               </Link>
-              <span className="block text-[0.8125rem] text-text-tertiary">onayını bekliyor, ad benzerliği {fmtPercent(p.confidence)}</span>
+              <span className="block text-sm text-text-tertiary">onayını bekliyor, ad benzerliği {fmtPercent(p.confidence)}</span>
               <span className="mt-2 flex flex-wrap gap-2">
                 <ConfirmButton
                   size="xs"
@@ -560,7 +560,7 @@ function SameAs({ entityId, confirmed, onChanged }: { entityId: string; confirme
               <Link href={`/entities/${c.entity_id}`} className="font-medium hover:underline hover:decoration-line-strong hover:underline-offset-3">
                 {c.name}
               </Link>
-              <span className="block text-[0.8125rem] text-text-tertiary">ad benzerliği {fmtPercent(c.score)}</span>
+              <span className="block text-sm text-text-tertiary">ad benzerliği {fmtPercent(c.score)}</span>
             </span>
             <Button size="xs" variant="outline" disabled={busy} onClick={() => act(() => api.entities.suggestSameAs(entityId, c.entity_id), "Öneri eklendi, onayını bekliyor.")}>
               Aynı olabilir
@@ -568,7 +568,7 @@ function SameAs({ entityId, confirmed, onChanged }: { entityId: string; confirme
           </li>
         ))}
       </ul>
-      {(mine.length > 0 || open.length > 0) && <p className="mt-2 text-[0.8125rem] text-text-tertiary">{fmtInt(mine.length)} öneri onay bekliyor. Kayıtlar hiçbir durumda birleştirilmez.</p>}
+      {(mine.length > 0 || open.length > 0) && <p className="mt-2 text-sm text-text-tertiary">{fmtInt(mine.length)} öneri onay bekliyor. Kayıtlar hiçbir durumda birleştirilmez.</p>}
     </Section>
   );
 }

@@ -183,7 +183,7 @@ export function CommandPalette() {
             aria-label="Ara ya da çapraz sorgula"
             aria-controls="palette-results"
             aria-activedescendant={rows[active] ? `palette-${active}` : undefined}
-            className="h-12 w-full bg-transparent text-base text-foreground outline-none placeholder:text-text-tertiary"
+            className="h-12 w-full bg-transparent text-lg text-foreground outline-none placeholder:text-text-tertiary"
             autoComplete="off"
             spellCheck={false}
           />
@@ -226,7 +226,7 @@ export function CommandPalette() {
                     <ArrowRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-text-tertiary" />
                   )}
                   <span className="min-w-0 flex-1">
-                    <span className={cn("block truncate text-sm text-foreground", (row.group === "Çapraz sorgula" || row.group === "Seçiciler") && "font-mono text-xs")}>
+                    <span className={cn("block truncate text-base text-foreground", (row.group === "Çapraz sorgula" || row.group === "Seçiciler") && "font-mono text-xs")}>
                       {row.title}
                     </span>
                     {row.subtitle && <span className="block truncate text-xs text-text-tertiary">{row.subtitle}</span>}

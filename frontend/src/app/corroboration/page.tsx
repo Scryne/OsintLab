@@ -181,7 +181,7 @@ export default function CorroborationPage() {
           {tab === "pairs" && linkable.length > 0 && (
             <SelectionBar className="border-b-0">
               <Checkbox checked={selection.all} indeterminate={selection.some && !selection.all} onCheckedChange={selection.setAll} aria-label="Bütün çiftleri seç" />
-              <span className="text-[0.8125rem] text-text-secondary tabular-nums">
+              <span className="text-sm text-text-secondary tabular-nums">
                 {selection.some ? `${selection.selected.length} çift seçili` : `${fmtInt(linkable.length)} çift`}
               </span>
               {selection.some && (
@@ -277,7 +277,7 @@ function RowBody({ row }: { row: Row }) {
       <span className="min-w-0 flex-1">
         <span className="line-clamp-1 leading-snug break-words">{firstLine(first)}</span>
         <span className="mt-0.5 line-clamp-1 leading-snug break-words text-text-secondary">{firstLine(second)}</span>
-        <span className="mt-1 block truncate text-[0.8125rem] text-text-tertiary">{meta}</span>
+        <span className="mt-1 block truncate text-sm text-text-tertiary">{meta}</span>
       </span>
       <Shift from={from} to={to} />
     </span>
@@ -294,7 +294,7 @@ function Reasons({ reasons, overlap }: { reasons: string[]; overlap: number }) {
             <li key={r}>{r}</li>
           ))}
         </ul>
-        <p className="mt-2 text-[0.8125rem] text-text-tertiary">
+        <p className="mt-2 text-sm text-text-tertiary">
           Ortak ayırt edici terim oranı {fmtScore(overlap)}.
         </p>
       </ProvenanceBlock>
@@ -308,11 +308,11 @@ function ClaimSide({ claim, projected }: { claim: CandidateClaim; projected: num
       <Link href={`/claims/view?id=${encodeURIComponent(claim.id)}`} className="leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
         {firstLine(claim.text)}
       </Link>
-      <p className="mt-1.5 text-[0.8125rem] text-text-tertiary">
+      <p className="mt-1.5 text-sm text-text-tertiary">
         {claim.source_name}, {fmtDate(claim.valid_from)}
       </p>
-      <ConfidenceRuler labels={false} state={claim.knowledge_state} confidence={claim.confidence} projected={projected} className="mt-auto" />
-      <p className="mt-3 flex flex-wrap items-center gap-x-3 text-[0.8125rem]">
+      <ConfidenceRuler claimId={claim.id} labels={false} state={claim.knowledge_state} confidence={claim.confidence} projected={projected} className="mt-auto" />
+      <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm">
         <ConfidenceBadge state={claim.knowledge_state} />
         <Shift from={claim.confidence} to={projected} />
       </p>
@@ -403,9 +403,9 @@ function ObservationDetail({ candidate, busy, onPromote }: { candidate: Observat
         <Link href={`/claims/view?id=${encodeURIComponent(candidate.claim_id)}`} className="leading-snug text-pretty hover:underline hover:decoration-line-strong hover:underline-offset-3">
           {firstLine(candidate.claim_text)}
         </Link>
-        <p className="mt-1 text-[0.8125rem] text-text-tertiary">{candidate.claim_source_name}</p>
+        <p className="mt-1 text-sm text-text-tertiary">{candidate.claim_source_name}</p>
         {candidate.claim_knowledge_state && candidate.claim_confidence != null && (
-          <ConfidenceRuler state={candidate.claim_knowledge_state} confidence={candidate.claim_confidence} projected={candidate.projected_confidence} />
+          <ConfidenceRuler claimId={candidate.claim_id} state={candidate.claim_knowledge_state} confidence={candidate.claim_confidence} projected={candidate.projected_confidence} />
         )}
         <p className="mt-1">
           <Shift from={candidate.claim_confidence} to={candidate.projected_confidence} />
@@ -414,7 +414,7 @@ function ObservationDetail({ candidate, busy, onPromote }: { candidate: Observat
       <section>
         <h3 className="field-label mb-1.5">Gözlem</h3>
         <p className="leading-snug text-pretty">{firstLine(candidate.observation_text)}</p>
-        <p className="mt-1 flex flex-wrap gap-x-3 text-[0.8125rem] text-text-tertiary">
+        <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-text-tertiary">
           {candidate.suggested_source_name ?? candidate.observation_host ?? "Kaynağı çözülemedi"}
           {candidate.observation_url && (
             <a href={candidate.observation_url} target="_blank" rel="noreferrer noopener" className="link inline-flex items-center gap-1">
@@ -452,13 +452,13 @@ function LinkResult({ result, onDismiss }: { result: ClaimLinkBatchResult; onDis
         <h3 className="section-title">
           {fmtInt(result.linked)} bağ kuruldu{result.skipped > 0 && `, ${result.skipped} çift reddedildi`}
         </h3>
-        <button type="button" onClick={onDismiss} className="link text-[0.8125rem] text-text-secondary">
+        <button type="button" onClick={onDismiss} className="link text-sm text-text-secondary">
           Kapat
         </button>
       </div>
       <ul className="mt-2 flex flex-col gap-1">
         {changes.map((c) => (
-          <li key={c.id} className="flex flex-wrap items-center gap-x-3 text-[0.8125rem]">
+          <li key={c.id} className="flex flex-wrap items-center gap-x-3 text-sm">
             <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="font-mono text-xs text-text-secondary hover:text-foreground">
               {c.id.slice(0, 8)}
             </Link>
@@ -467,7 +467,7 @@ function LinkResult({ result, onDismiss }: { result: ClaimLinkBatchResult; onDis
           </li>
         ))}
         {refused.map((r) => (
-          <li key={`${r.claim_a_id}-${r.claim_b_id}`} className="text-[0.8125rem] leading-relaxed text-text-secondary">
+          <li key={`${r.claim_a_id}-${r.claim_b_id}`} className="text-sm leading-relaxed text-text-secondary">
             {r.message}
           </li>
         ))}

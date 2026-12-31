@@ -80,7 +80,7 @@ export function SunTool() {
           Güneşi hesapla
         </Button>
       </form>
-      {(badLat || badLon) && <p className="mt-2 text-[0.8125rem] text-priority-critical-text">Enlem −90 ile 90, boylam −180 ile 180 arasında olmalı.</p>}
+      {(badLat || badLon) && <p className="mt-2 text-sm text-priority-critical-text">Enlem −90 ile 90, boylam −180 ile 180 arasında olmalı.</p>}
       {sun && (
         <Facts
           className="mt-5"
@@ -106,7 +106,7 @@ export function SunTool() {
           Saati bul
         </Button>
       </form>
-      {(badDir || badRatio) && <p className="mt-2 text-[0.8125rem] text-priority-critical-text">Yön 0 ile 360 arasında, oran sıfırdan büyük olmalı.</p>}
+      {(badDir || badRatio) && <p className="mt-2 text-sm text-priority-critical-text">Yön 0 ile 360 arasında, oran sıfırdan büyük olmalı.</p>}
       {windows?.length === 0 && <p className="mt-4 text-text-secondary">O gün hiçbir saatte böyle bir gölge oluşmuyor. Ölçümü ya da tarihi kontrol et.</p>}
       {windows && windows.length > 0 && (
         <Table caption="Bu gölgenin oluştuğu saat aralıkları" className="mt-4">

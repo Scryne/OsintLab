@@ -8,12 +8,12 @@ function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
   return <TabsPrimitive.Root data-slot="tabs" className={cn("flex min-w-0 flex-col", className)} {...props} />
 }
 
-/** Alt çizgili sekme şeridi. Dar ekranda sayfa değil şerit kayar. */
+/** Sekme şeridi. Dar ekranda kaymaz, alt satıra iner: kesilen sekme görülmeyen sekmedir. */
 function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
-      className={cn("flex gap-5 overflow-x-auto border-b border-line [scrollbar-width:none]", className)}
+      className={cn("flex flex-wrap gap-1", className)}
       {...props}
     />
   )
@@ -24,7 +24,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "-mb-px inline-flex h-9 shrink-0 items-center gap-1.5 border-b-2 border-transparent font-display text-sm font-medium whitespace-nowrap text-text-secondary transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:text-text-tertiary data-active:border-primary data-active:text-foreground [&_svg:not([class*='size-'])]:size-4",
+        "inline-flex h-9 shrink-0 items-center gap-2 rounded-md px-3 text-base font-medium whitespace-nowrap text-text-secondary transition-colors hover:bg-[#ffffff0d] hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:text-text-tertiary data-active:bg-[#ffffff1f] data-active:text-foreground data-active:shadow-[inset_0_1px_0_#ffffff1f] [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}

@@ -83,7 +83,7 @@ function ClaimView() {
         main={
           <>
             <section aria-label="Güven">
-              <ConfidenceRuler state={claim.knowledge_state} confidence={claim.confidence} />
+              <ConfidenceRuler claimId={claim.id} state={claim.knowledge_state} confidence={claim.confidence} />
             </section>
             <Section title="Puanın hesabı">
               {/* Kanıt bağlanınca puan değişir; hesap da yeniden kurulur. */}
@@ -177,7 +177,7 @@ function ClaimView() {
                     <Link href={`/entities/${m.entity_id}`} className="hover:underline">
                       {m.name}
                     </Link>{" "}
-                    <span className="text-[0.8125rem] text-text-tertiary">{entityTypeLabel(m.entity_type)}</span>
+                    <span className="text-sm text-text-tertiary">{entityTypeLabel(m.entity_type)}</span>
                   </li>
                 ))}
               </ul>

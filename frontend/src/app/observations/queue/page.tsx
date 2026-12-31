@@ -2,18 +2,15 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ExternalLink, FileText } from "lucide-react";
 import { api } from "@/lib/api";
-import { errText, firstLine, fmtDateTime, fmtInt, fmtRelative, fmtScore, hostOf, matches, restLines } from "@/lib/format";
+import { errText, firstLine, fmtInt, fmtRelative, fmtScore, matches } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import type { ObservationQueue, QueueItem, QueueStats } from "@/lib/types";
-import { PageHeader, RawText } from "@/components/desk/page";
-import { SignalAccount, SignalMeter } from "@/components/desk/signal";
-import { DetailPane, ListRow, SelectionBar, Workbench, useListKeys, useSelection } from "@/components/desk/workbench";
-import { InjectionWarning } from "@/components/provenance/injection-warning";
+import { PageHeader } from "@/components/desk/page";
+import { SignalMeter } from "@/components/desk/signal";
+import { ListRow, SelectionBar, Workbench, useListKeys, useSelection } from "@/components/desk/workbench";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Disclosure } from "@/components/ui/disclosure";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,7 +19,7 @@ import { EmptyState, ErrorState } from "@/components/ui/state";
 import { TabCount, Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { BulkPromoteDialog } from "./bulk-promote";
-import { QuickPromote } from "./quick-promote";
+import { QueueRecord, type Havuz } from "./record";
 
 type View = "shortlist" | "high" | "all" | "noise";
 
@@ -60,6 +57,21 @@ export default function QueuePage() {
       }),
     [view, host, grouped]
   );
+  const sources = useApi(() => api.sources.list(), []);
+  const entities = useApi(() => api.entities.list(), []);
+  const claims = useApi(() => api.claims.list(), []);
+  const candidates = useApi(() => api.claims.observationCandidates({ includeCorroborated: true }), []);
+  const havuz: Havuz = {
+    sources: sources.data ?? [],
+    entities: entities.data ?? [],
+    claims: claims.data ?? [],
+    candidates: candidates.data ?? [],
+    reload: () => {
+      sources.reload();
+      claims.reload();
+      candidates.reload();
+    },
+  };
   const threshold = data?.high_signal_threshold ?? DEFAULT_THRESHOLD;
 
   const matching = useMemo(() => (data?.items ?? []).filter((i) => matches(query, i.raw_content, i.source_url)), [data, query]);
@@ -148,6 +160,7 @@ export default function QueuePage() {
   const stats = data?.stats;
   return (
     <Workbench
+      serbest
       listLabel="Bekleyen gözlemler"
       detailTitle={current ? firstLine(current.raw_content, 80) : "Gözlem"}
       open={opened && !!current}
@@ -183,8 +196,8 @@ export default function QueuePage() {
               </TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 md:pl-8">
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Metinde ara" aria-label="Kuyrukta ara" className="h-7 min-w-32 flex-1" />
+          <div className="flex flex-wrap items-center gap-2 px-4 pt-2 md:pr-1 md:pl-8">
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Metinde ara" aria-label="Kuyrukta ara" className="h-9 min-w-32 flex-1" />
             <Select value={host} onValueChange={(v) => v && setHost(v)}>
               <SelectTrigger size="sm" className="w-44" aria-label="Siteye göre süz">
                 <SelectValue>{(v: string) => <span className="truncate">{v === "all" ? "Bütün siteler" : v}</span>}</SelectValue>
@@ -203,7 +216,7 @@ export default function QueuePage() {
               </SelectContent>
             </Select>
             {view !== "shortlist" && (
-              <label className="flex cursor-pointer items-center gap-2 text-[0.8125rem] text-text-secondary">
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-text-secondary">
                 <Checkbox checked={grouped} onCheckedChange={setGrouped} aria-label="Aynı haberi tek satırda topla" />
                 Haberleri topla
               </label>
@@ -218,15 +231,15 @@ export default function QueuePage() {
             />
             {selection.some ? (
               <>
-                <span className="text-[0.8125rem] tabular-nums">{fmtInt(selectedCount)} gözlem seçili</span>
-                <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Eleme gerekçesi (isteğe bağlı)" aria-label="Eleme gerekçesi" className="h-7 min-w-40 flex-1" />
+                <span className="text-sm tabular-nums">{fmtInt(selectedCount)} gözlem seçili</span>
+                <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Eleme gerekçesi (isteğe bağlı)" aria-label="Eleme gerekçesi" className="h-9 min-w-40 flex-1" />
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => dismiss(selectedItems)}>
                   Ele <Kbd>E</Kbd>
                 </Button>
                 <BulkPromoteDialog items={selectedItems} onDone={reload} />
               </>
             ) : (
-              <span className="text-[0.8125rem] text-text-secondary tabular-nums">
+              <span className="text-sm text-text-secondary tabular-nums">
                 {data ? `${fmtInt(matching.length)} ${view === "shortlist" || grouped ? "haber" : "gözlem"}` : "Yükleniyor…"}
                 {data && data.matched > data.items.length && ` (ilk ${fmtInt(data.items.length)}, toplam ${fmtInt(data.matched)})`}
               </span>
@@ -277,7 +290,7 @@ export default function QueuePage() {
                 <span className="flex items-start gap-4">
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 leading-snug break-words">{firstLine(item.raw_content)}</span>
-                    <span className="mt-1 flex flex-wrap items-center gap-x-2.5 text-[0.8125rem] text-text-tertiary">
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2.5 text-sm text-text-tertiary">
                       <span className="max-w-48 truncate">{item.host ?? item.from_evidence?.file_name ?? "elle girildi"}</span>
                       <span>{fmtRelative(item.observed_at ?? item.created_at)}</span>
                       {(view === "shortlist" || grouped) && item.story_ids.length > 1 && (
@@ -288,7 +301,7 @@ export default function QueuePage() {
                       {item.matched_entities[0] && <span className="truncate text-text-secondary">{item.matched_entities[0].name}</span>}
                     </span>
                   </span>
-                  <SignalMeter score={item.signal_score} threshold={threshold} className="mt-0.5" />
+                  <SignalMeter score={item.signal_total} threshold={threshold} className="mt-0.5" />
                 </span>
               </ListRow>
             ))}
@@ -304,8 +317,9 @@ export default function QueuePage() {
       }
       detail={
         current ? (
-          <QueueDetail
+          <QueueRecord
             key={current.id}
+            havuz={havuz}
             item={current}
             threshold={threshold}
             busy={busy}
@@ -349,75 +363,5 @@ function QueueHealth({ stats, threshold }: { stats: QueueStats; threshold: numbe
         </>
       )}
     </>
-  );
-}
-
-function QueueDetail({
-  item,
-  threshold,
-  busy,
-  onDismiss,
-  onDone,
-}: {
-  item: QueueItem;
-  threshold: number;
-  busy: boolean;
-  onDismiss: () => void;
-  onDone: () => void;
-}) {
-  const body = restLines(item.raw_content);
-  const others = item.story_ids.length - 1;
-  return (
-    <DetailPane>
-      <div className="max-lg:pr-10">
-        <h2 className="font-display text-xl leading-snug font-medium text-pretty break-words">{firstLine(item.raw_content, 400)}</h2>
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-text-secondary">
-          {item.source_url ? (
-            <a href={item.source_url} target="_blank" rel="noreferrer noopener" className="link inline-flex items-center gap-1">
-              {hostOf(item.source_url)}
-              <ExternalLink aria-hidden className="size-3" />
-            </a>
-          ) : (
-            !item.from_evidence && <span>Elle girildi</span>
-          )}
-          {item.from_evidence && (
-            <span className="inline-flex items-center gap-1">
-              <FileText aria-hidden className="size-3.5" />
-              {item.from_evidence.file_name ?? "Belge"}, sayfa {item.from_evidence.page_from}
-            </span>
-          )}
-          <span>{fmtDateTime(item.observed_at ?? item.created_at)}</span>
-          {item.text_source === "ocr" && <span className="text-priority-medium-text">OCR ile okundu, metni denetle</span>}
-          {item.prior_decision && <span>{item.prior_decision === "DISMISSED" ? "Bu sayfanın önceki sürümünü elemiştin" : "Bu sayfanın önceki sürümünü tutmuştun"}</span>}
-        </p>
-        {others > 0 && (
-          <p className="mt-2 text-[0.8125rem] text-text-secondary">
-            Aynı haberin {others} kaydı daha var{item.story_hosts.length > 1 && `: ${item.story_hosts.join(", ")}`}. Haber topluyken eleme hepsine uygulanır, terfi yalnızca bu kayda.
-          </p>
-        )}
-      </div>
-
-      <InjectionWarning hits={item.injection_hits} />
-
-      <section aria-label="Karar" className="border-y border-line-strong/60 py-5">
-        <QuickPromote item={item} onDone={onDone}>
-          <Button type="button" variant="outline" disabled={busy} onClick={onDismiss}>
-            Ele <Kbd>E</Kbd>
-          </Button>
-        </QuickPromote>
-      </section>
-
-      <section aria-label="Sinyal hesabı">
-        <h3 className="section-title mb-1">Neden bu sırada?</h3>
-        <SignalAccount reasons={item.signal_reasons} score={item.signal_score} threshold={threshold} />
-      </section>
-
-      {body && (
-        <Disclosure defaultOpen={body.length < 1500} label={`Ham metin, ${fmtInt(item.raw_content.length)} karakter`}>
-          <RawText className="max-h-96 overflow-y-auto">{body}</RawText>
-        </Disclosure>
-      )}
-      {item.source_url && <p className="font-mono text-xs break-all text-text-tertiary">{item.source_url}</p>}
-    </DetailPane>
   );
 }

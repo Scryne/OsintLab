@@ -45,7 +45,7 @@ export function PivotGraphView({ selectorId }: { selectorId: string }) {
   }
   return (
     <div>
-      <p className="mb-2 text-[0.8125rem] text-text-tertiary">
+      <p className="mb-2 text-sm text-text-tertiary">
         İki adım içinde {fmtInt(data.nodes.length)} kayıt, {fmtInt(data.edges.length)} bağ{data.truncated ? ". İlk 150 kayıtta kesildi" : ""}.
       </p>
       <ForceGraph data={graph} onSelect={(n) => router.push(n.id.startsWith("entity:") ? `/entities/${n.id.slice(7)}` : selectorHref(n.id))} />

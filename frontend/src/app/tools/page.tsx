@@ -88,7 +88,7 @@ export default function ToolsPage() {
           }}
           options={[{ value: ALL, label: "Hepsi", count: data?.tools.length }, ...(data?.categories ?? []).map((c) => ({ value: c.id, label: c.label, count: c.count }))]}
         />
-        <p role="status" className="mt-4 text-[0.8125rem] text-text-tertiary">
+        <p role="status" className="mt-4 text-sm text-text-tertiary">
           {data ? `${fmtInt(tools.length)} araç` : ""}
         </p>
         {loading && !data && <SkeletonRows count={6} />}
@@ -100,8 +100,8 @@ export default function ToolsPage() {
               <a href={t.url} target="_blank" rel="noopener noreferrer nofollow" className="group flex h-full items-start justify-between gap-3 py-3">
                 <span className="min-w-0">
                   <span className="font-medium group-hover:underline group-hover:underline-offset-3">{t.name}</span>
-                  {t.note && <span className="block text-[0.8125rem] leading-snug text-pretty text-text-secondary">{t.note}</span>}
-                  <span className="mt-0.5 block text-[0.8125rem] text-text-tertiary">
+                  {t.note && <span className="block text-sm leading-snug text-pretty text-text-secondary">{t.note}</span>}
+                  <span className="mt-0.5 block text-sm text-text-tertiary">
                     {[t.category_label, COST[t.cost], t.account && "hesap gerekir"].filter(Boolean).join(", ")}
                     {!!t.via?.length && `. Paylaşan: ${t.via.map((v) => sources.get(v) ?? v).join(", ")}`}
                   </span>

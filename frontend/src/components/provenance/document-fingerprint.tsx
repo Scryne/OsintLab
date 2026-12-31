@@ -46,9 +46,9 @@ function Fingerprint({ evidenceId }: { evidenceId: string }) {
                     <dt className="font-mono text-xs text-text-tertiary">{f.field}</dt>
                     <dd className="min-w-0">
                       <span className="font-mono text-xs break-words">{f.value}</span>
-                      {f.note && <span className="block text-[0.8125rem] text-text-secondary">{f.note}</span>}
+                      {f.note && <span className="block text-sm text-text-secondary">{f.note}</span>}
                       {links.map((l) => (
-                        <span key={l.entity_id} className="mt-1 flex flex-wrap items-center gap-2 text-[0.8125rem]">
+                        <span key={l.entity_id} className="mt-1 flex flex-wrap items-center gap-2 text-sm">
                           <Link href={`/entities/${l.entity_id}`} className="link">
                             {l.entity_name}
                           </Link>

@@ -119,7 +119,7 @@ export default function EntityCandidatesPage() {
             {tab === "PENDING" && (
               <Checkbox checked={selection.all} indeterminate={selection.some && !selection.all} onCheckedChange={selection.setAll} aria-label="Görünen bütün adayları seç" />
             )}
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ad ara" aria-label="Adaylarda ara" className="h-7 min-w-32 flex-1" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ad ara" aria-label="Adaylarda ara" className="h-9 min-w-32 flex-1" />
             {selection.some && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => dismiss(selection.selected)}>
                 {selection.selected.length} adayı ele <Kbd>E</Kbd>
@@ -159,7 +159,7 @@ export default function EntityCandidatesPage() {
               >
                 <span className="flex items-baseline justify-between gap-4">
                   <span className="min-w-0 break-words">{c.name}</span>
-                  <span className="shrink-0 text-[0.8125rem] text-text-tertiary tabular-nums">
+                  <span className="shrink-0 text-sm text-text-tertiary tabular-nums">
                     {c.source_count} kaynak, {c.claim_count} iddia
                   </span>
                 </span>

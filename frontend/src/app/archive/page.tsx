@@ -117,7 +117,7 @@ export default function ArchivePage() {
           }}
           options={[{ value: "all" as Filter, label: "Hepsi", count: all.length }, ...(Object.keys(STATUS) as ArchiveStatus[]).map((s) => ({ value: s as Filter, label: STATUS[s].label, count: count(s) }))]}
         />
-        <p className="mt-2 text-[0.8125rem] text-text-tertiary">Bakmak her kaynağın sayfasını yeniden indirir. Onlarca kayıtta dakikalar sürebilir.</p>
+        <p className="mt-2 text-sm text-text-tertiary">Bakmak her kaynağın sayfasını yeniden indirir. Onlarca kayıtta dakikalar sürebilir.</p>
       </div>
       {error && <ErrorState error={error} onRetry={reload} />}
       {loading && !data && <SkeletonRows count={6} />}
@@ -149,7 +149,7 @@ function Row({ r, selected, onToggle }: { r: ArchiveRecord; selected: boolean; o
             {r.claim_headline || "Başlıksız iddia"}
           </Link>
           <p className="mt-0.5 text-pretty text-text-secondary">{r.archive_note ?? r.archive_status_label}</p>
-          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[0.8125rem] text-text-tertiary">
+          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-sm text-text-tertiary">
             <a className="link" href={api.evidence.textUrl(r.evidence_id)} target="_blank" rel="noopener noreferrer">
               Arşivdeki metin
             </a>
@@ -172,7 +172,7 @@ function Row({ r, selected, onToggle }: { r: ArchiveRecord; selected: boolean; o
             {st.label}
             {r.scored && <span className="font-normal text-text-secondary">, puana giriyor</span>}
           </span>
-          {r.claim_state && <ConfidenceBadge state={r.claim_state} confidence={r.claim_confidence ?? undefined} />}
+          {r.claim_state && <ConfidenceBadge claimId={r.claim_id} state={r.claim_state} confidence={r.claim_confidence ?? undefined} />}
         </div>
       </div>
     </li>

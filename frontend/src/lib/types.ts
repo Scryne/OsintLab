@@ -488,6 +488,8 @@ export interface SignalReason {
 
 export interface QueueItem extends Observation {
   signal_score: number;
+  /** Gerekçelerin kırpılmamış toplamı; sıralama bununla yapılır. */
+  signal_total: number;
   signal_reasons: SignalReason[];
   matched_entities: { id: string; name: string; matched_on: string }[];
   /** Hızlı promote'un "önerilir, kullanıcı onaylar" tarafı (Design Principle #7). */
@@ -665,6 +667,20 @@ export interface EventFromClusterResult {
 }
 
 /** Faz 18 yan onarımı: confidence kırılımı artık skorun KAYNAĞINI da taşıyor. */
+export type PartKey = "source_quality" | "independence" | "evidence" | "corroboration";
+
+/** `/claims/basis`: her iddianın puan dökümü. `parts` ağırlıklı katkılardır; toplamları puandan
+ *  büyükse fark, çürüten kanıtın düşürdüğü paydır. */
+export interface ClaimBasis {
+  claim_id: string;
+  confidence: number;
+  parts: Record<PartKey, number>;
+  corroborated_by: string[];
+  contradicts: string[];
+  evidence_for: string[];
+  evidence_against: string[];
+}
+
 export interface ClaimExplain {
   claim_id: string;
   source_quality: number;
@@ -821,6 +837,8 @@ export interface GraphEdge {
   target: string;
   kind: "relation" | "involved_in" | "same_as";
   label: string;
+  /** Yalnız ilişkide: kullanıcının verdiği güven. */
+  confidence?: number | null;
 }
 
 export interface EntityGraphData {

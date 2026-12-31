@@ -10,13 +10,13 @@ export function InjectionWarning({ hits, compact = false }: { hits: InjectionHit
   if (!hits || hits.length === 0) return null;
   return (
     <div className="border-l-2 border-priority-high py-0.5 pl-3">
-      <p className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-priority-high-text">
+      <p className="flex items-center gap-1.5 text-sm font-medium text-priority-high-text">
         <ShieldAlert aria-hidden className="size-3.5 shrink-0" />
         {hits.length === 1 ? "Bu içerikte talimat görünümlü bir ifade var" : `Bu içerikte talimat görünümlü ${hits.length} ifade var`}
       </p>
       {!compact && (
         <>
-          <p className="mt-1 text-[0.8125rem] leading-relaxed text-text-secondary">
+          <p className="mt-1 text-sm leading-relaxed text-text-secondary">
             Açık kaynaktan gelen metin komut olarak işlenmez. İçerik engellenmedi, olduğu gibi saklandı.
           </p>
           <ul className="mt-2 flex flex-col gap-1.5">
@@ -27,7 +27,7 @@ export function InjectionWarning({ hits, compact = false }: { hits: InjectionHit
               </li>
             ))}
           </ul>
-          {hits.length > 4 && <p className="mt-1.5 text-[0.8125rem] text-text-tertiary">ve {hits.length - 4} ifade daha</p>}
+          {hits.length > 4 && <p className="mt-1.5 text-sm text-text-tertiary">ve {hits.length - 4} ifade daha</p>}
         </>
       )}
     </div>

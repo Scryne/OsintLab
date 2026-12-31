@@ -60,10 +60,10 @@ export default function SameAsQueuePage() {
                 { id: p.entity_b_id, name: p.entity_b_name, type: p.entity_b_type },
               ].map((e, i) => (
                 <div key={e.id} className="min-w-0">
-                  <Link href={`/entities/${e.id}`} className="text-base font-medium break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                  <Link href={`/entities/${e.id}`} className="text-lg font-medium break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
                     {e.name}
                   </Link>
-                  <p className="text-[0.8125rem] text-text-tertiary tabular-nums">
+                  <p className="text-sm text-text-tertiary tabular-nums">
                     {entityTypeLabel(e.type)}
                     {i === 1 && `, ad benzerliği ${fmtScore(p.confidence)}, ${fmtRelative(p.created_at)} önerildi`}
                   </p>

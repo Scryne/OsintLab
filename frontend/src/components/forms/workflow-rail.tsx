@@ -25,7 +25,7 @@ export function WorkflowRail({ steps }: { steps: Record<WorkflowStep, boolean> }
           return (
             <li key={s.key} className="relative flex-1">
               {i > 0 && <span aria-hidden className="absolute top-[0.8125rem] right-1/2 left-[-50%] h-px bg-line" />}
-              <a href={s.href} className="group flex min-w-22 flex-col items-center gap-1.5 px-2 pt-2 pb-1 text-[0.8125rem]">
+              <a href={s.href} className="group flex min-w-22 flex-col items-center gap-1.5 px-2 pt-2 pb-1 text-sm">
                 <span aria-hidden className={cn("relative size-2.5 border", done ? "border-foreground bg-foreground" : "border-line-strong bg-background")} />
                 <span className={cn("font-display group-hover:underline group-hover:underline-offset-3", done ? "text-foreground" : "text-text-tertiary")}>
                   {s.label}

@@ -17,7 +17,7 @@ type Many = Base & { multiple: true; value: string[]; onChange: (ids: string[]) 
 function Loaded({ items, loading, error, onRetry, noun, ...one }: (One | Many) & { items: PickerItem[]; loading: boolean; error: Error | null; onRetry: () => void; noun: string }) {
   if (error) {
     return (
-      <p role="alert" className="text-[0.8125rem] text-priority-critical-text">
+      <p role="alert" className="text-sm text-priority-critical-text">
         {noun} listesi alınamadı: {error.message}{" "}
         <button type="button" onClick={onRetry} className="link">
           Yeniden dene

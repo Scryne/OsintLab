@@ -48,7 +48,7 @@ export default function InvestigationsPage() {
                   <span className="mt-1 block text-text-secondary">{i.title}</span>
                 </span>
                 <span className="text-text-secondary">{statusLabel("investigation", i.status)}</span>
-                <span className="text-[0.8125rem] text-text-tertiary">{fmtRelative(i.updated_at)} güncellendi</span>
+                <span className="text-sm text-text-tertiary">{fmtRelative(i.updated_at)} güncellendi</span>
               </Link>
             </li>
           ))}

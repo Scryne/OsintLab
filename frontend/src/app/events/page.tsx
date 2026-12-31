@@ -84,7 +84,7 @@ export default function EventsPage() {
                     <Td className="whitespace-nowrap text-text-secondary tabular-nums">
                       {fmtDate(e.occurred_at ?? e.created_at)}
                       {/* Olduğu gün ile kaydedildiği gün ayrı bilgilerdir. */}
-                      {!e.occurred_at && <span className="block text-[0.8125rem] text-text-tertiary">kayıt tarihi</span>}
+                      {!e.occurred_at && <span className="block text-sm text-text-tertiary">kayıt tarihi</span>}
                     </Td>
                     <Td className="min-w-64">
                       <Link href={`/events/${e.id}`} className="font-medium text-pretty hover:underline hover:decoration-line-strong hover:underline-offset-3">
@@ -161,7 +161,7 @@ function Candidate({ candidate, types }: { candidate: EventCandidate; types: str
   return (
     <form onSubmit={create} className="grid gap-x-12 gap-y-5 border-t border-line-strong pt-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0">
-        <p className="text-[0.8125rem] text-text-secondary">
+        <p className="text-sm text-text-secondary">
           {fmtInt(candidate.claim_count)} iddia, {fmtInt(candidate.independent_source_count)} bağımsız kaynak
           {candidate.source_count !== candidate.independent_source_count && ` (${fmtInt(candidate.source_count)} kaynağın bir kısmı aynı kökten)`}
         </p>
@@ -176,8 +176,8 @@ function Candidate({ candidate, types }: { candidate: EventCandidate; types: str
               />
               <div className="min-w-0 flex-1">
                 <p className="leading-snug text-pretty break-words">{firstLine(c.text)}</p>
-                <p className="mt-1 flex flex-wrap gap-x-4 text-[0.8125rem] text-text-tertiary">
-                  <ConfidenceBadge state={c.knowledge_state} confidence={c.confidence} />
+                <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-text-tertiary">
+                  <ConfidenceBadge claimId={c.id} state={c.knowledge_state} confidence={c.confidence} />
                   {c.source_name}
                   {c.about_entity_name && <span>şu an {c.about_entity_name} hakkında</span>}
                 </p>
@@ -198,7 +198,7 @@ function Candidate({ candidate, types }: { candidate: EventCandidate; types: str
             <Input id={`${base}-gun`} type="date" value={day} onChange={(e) => setDay(e.target.value)} />
           </Field>
         </div>
-        <p className="text-[0.8125rem] leading-relaxed text-pretty text-text-tertiary">
+        <p className="text-sm leading-relaxed text-pretty text-text-tertiary">
           {fmtInt(selected.length)} iddia bu olaya bağlanır.
           {candidate.entities.length > 0 && ` ${candidate.entities.map((e) => e.name).join(", ")} olaya karışan taraf olarak bağlı kalır.`}
         </p>

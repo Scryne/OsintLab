@@ -129,7 +129,7 @@ function Upload({ types, onUploaded }: { types: string[]; onUploaded: () => void
           }}
           className="file:mr-3 file:rounded-sm file:border-0 file:bg-line file:px-2 file:text-foreground"
         />
-        {tooBig && <p className="text-[0.8125rem] text-priority-critical-text">Dosya 50 MB sınırını aşıyor.</p>}
+        {tooBig && <p className="text-sm text-priority-critical-text">Dosya 50 MB sınırını aşıyor.</p>}
       </Field>
       <Field id="kanit-turu" label="Tür">
         <TypeCombo id="kanit-turu" value={type} onChange={setType} suggestions={[...EVIDENCE_TYPES, ...types]} placeholder="Örnek: ekran görüntüsü" />
@@ -148,7 +148,7 @@ function Item({ item, onChanged }: { item: EvidenceVaultItem; onChanged: () => v
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-80">
           <h2 className="font-medium break-all">{name ?? "Dosya adı yok"}</h2>
-          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[0.8125rem] text-text-tertiary">
+          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-text-tertiary">
             <span className="text-text-secondary">{item.evidence_type}</span>
             <span>{fmtDate(item.collected_at ?? item.created_at)}</span>
             {item.content_hash && (
@@ -201,16 +201,16 @@ function Item({ item, onChanged }: { item: EvidenceVaultItem; onChanged: () => v
         {image ? <MediaPanel evidenceId={item.id} /> : read && <DocumentFingerprint evidenceId={item.id} />}
       </div>
       {item.linked_claims.length === 0 ? (
-        <p className="mt-2 text-[0.8125rem] text-text-tertiary">Hiçbir iddiaya bağlı değil, bu haliyle hiçbir puanı etkilemiyor.</p>
+        <p className="mt-2 text-sm text-text-tertiary">Hiçbir iddiaya bağlı değil, bu haliyle hiçbir puanı etkilemiyor.</p>
       ) : (
         <ul className="mt-3 flex flex-col gap-2 border-l border-line pl-4">
           {item.linked_claims.map((c) => (
             <li key={`${c.claim_id}-${c.stance}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <span className="w-20 shrink-0 text-[0.8125rem] text-text-tertiary">{c.stance === "CONTRADICTS" ? "çürütüyor" : "destekliyor"}</span>
+              <span className="w-20 shrink-0 text-sm text-text-tertiary">{c.stance === "CONTRADICTS" ? "çürütüyor" : "destekliyor"}</span>
               <Link href={`/claims/view?id=${encodeURIComponent(c.claim_id)}`} className="min-w-0 flex-1 basis-60 leading-snug break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
                 {c.headline}
               </Link>
-              <ConfidenceBadge state={c.knowledge_state} confidence={c.confidence} />
+              <ConfidenceBadge claimId={c.claim_id} state={c.knowledge_state} confidence={c.confidence} />
             </li>
           ))}
         </ul>

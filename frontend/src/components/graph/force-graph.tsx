@@ -501,7 +501,7 @@ export function ForceGraph({
         <Button size="icon-sm" variant="ghost" onClick={() => zoomBy(1 / ZOOM_STEP)} disabled={zoom <= ZOOM_MIN} aria-label="Uzaklaştır">
           <Minus aria-hidden />
         </Button>
-        <span className="min-w-11 text-center font-display text-[0.8125rem] text-text-secondary tabular-nums">%{Math.round(zoom * 100)}</span>
+        <span className="min-w-11 text-center font-display text-sm text-text-secondary tabular-nums">%{Math.round(zoom * 100)}</span>
         <Button size="icon-sm" variant="ghost" onClick={() => zoomBy(ZOOM_STEP)} disabled={zoom >= ZOOM_MAX} aria-label="Yakınlaştır">
           <Plus aria-hidden />
         </Button>
@@ -510,7 +510,7 @@ export function ForceGraph({
         </Button>
       </div>
 
-      <p className="mt-2 text-[0.8125rem] text-text-tertiary">
+      <p className="mt-2 text-sm text-text-tertiary">
         Kaydı sürükleyip ayırabilir, boş alanı sürükleyip çizimi kaydırabilirsin. Bir kayda tıklamak sayfasını açar.
         {pinnedCount > 0 && ` ${pinnedCount} kayıt taşındı.`}
       </p>

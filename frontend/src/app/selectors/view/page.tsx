@@ -155,7 +155,7 @@ function Detail({ data, reload }: { data: SelectorDetail; reload: () => void }) 
                 {data.co_occurring.map((c) => (
                   <li key={c.id} className="inline-flex max-w-full items-center gap-1.5">
                     <SelectorChip id={c.id} kind={c.kind} value={c.value} />
-                    <span className="shrink-0 text-[0.8125rem] text-text-tertiary tabular-nums">{fmtInt(c.shared)} metin</span>
+                    <span className="shrink-0 text-sm text-text-tertiary tabular-nums">{fmtInt(c.shared)} metin</span>
                   </li>
                 ))}
               </ul>
@@ -240,7 +240,7 @@ function Seen({ data }: { data: SelectorDetail }) {
   }
   return (
     <div>
-      {data.source_hosts.length > 0 && <p className="mb-3 text-[0.8125rem] text-text-secondary">Göründüğü siteler: {data.source_hosts.join(", ")}</p>}
+      {data.source_hosts.length > 0 && <p className="mb-3 text-sm text-text-secondary">Göründüğü siteler: {data.source_hosts.join(", ")}</p>}
       <ul className="divide-y divide-line border-t border-line">
         {data.documents.map((d) => (
           <li key={d.evidence_id} className="py-3">
@@ -253,7 +253,7 @@ function Seen({ data }: { data: SelectorDetail }) {
         {/* Bir gözlemden birden çok iddia çıkmışsa aynı gözlem her iddia için bir satır döner. */}
         {data.sightings.map((s, i) => (
           <li key={`${s.observation_id}-${s.claim_id ?? i}`} className="py-3">
-            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[0.8125rem] text-text-tertiary">
+            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-sm text-text-tertiary">
               <Link href={`/observations?ids=${s.observation_id}`} className="link tabular-nums">
                 {fmtDateTime(s.observed_at)}
               </Link>
@@ -274,7 +274,7 @@ function Seen({ data }: { data: SelectorDetail }) {
           </li>
         ))}
       </ul>
-      {data.observation_count > data.sightings.length && <p className="mt-3 text-[0.8125rem] text-text-tertiary">İlk {fmtInt(data.sightings.length)} geçiş gösteriliyor.</p>}
+      {data.observation_count > data.sightings.length && <p className="mt-3 text-sm text-text-tertiary">İlk {fmtInt(data.sightings.length)} geçiş gösteriliyor.</p>}
     </div>
   );
 }
@@ -317,7 +317,7 @@ function EntityLinks({ data, onChanged }: { data: SelectorDetail; onChanged: () 
               <Link href={`/entities/${e.id}`} className="font-medium hover:underline">
                 {e.name}
               </Link>
-              <span className="ml-3 text-[0.8125rem] text-text-tertiary">{entityTypeLabel(e.entity_type)}</span>
+              <span className="ml-3 text-sm text-text-tertiary">{entityTypeLabel(e.entity_type)}</span>
             </span>
             <ConfirmButton
               variant="ghost"

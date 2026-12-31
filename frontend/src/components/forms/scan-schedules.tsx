@@ -149,12 +149,12 @@ function ScheduleRow({ schedule: s, onChanged }: { schedule: ScanSchedule; onCha
         <div className="min-w-0 flex-1 basis-80">
           <p className="font-medium">
             {name}
-            <span className="ml-3 text-[0.8125rem] font-normal text-text-secondary">
+            <span className="ml-3 text-sm font-normal text-text-secondary">
               {MODE_SHORT[s.mode] ?? s.mode}, {intervalLabel(s.interval_minutes)}
             </span>
           </p>
           <p className="mt-0.5 font-mono text-xs break-all text-text-tertiary">{s.url}</p>
-          <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-text-secondary tabular-nums">
+          <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-secondary tabular-nums">
             {s.last_run_at ? (
               <span title={fmtDateTime(s.last_run_at)}>
                 Son tarama {fmtRelative(s.last_run_at)}
@@ -269,7 +269,7 @@ function ScheduleForm({ onCreated }: { onCreated: () => void }) {
         <Checkbox checked={watch} onCheckedChange={setWatch} aria-label="Kaynağı izle" className="mt-0.5" />
         <span>
           Kaynağı izle
-          <span className="block text-[0.8125rem] text-text-tertiary">Kapalıysa tarama yine çalışır ama Gelen Kutusu&apos;na bildirim düşmez.</span>
+          <span className="block text-sm text-text-tertiary">Kapalıysa tarama yine çalışır ama Gelen Kutusu&apos;na bildirim düşmez.</span>
         </span>
       </label>
     </DialogForm>

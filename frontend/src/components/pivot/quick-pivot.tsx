@@ -66,7 +66,7 @@ export function QuickPivot() {
           {det?.exists === false ? "Ekle ve aç" : "Aç"}
         </Button>
       </div>
-      <p className="mt-1.5 min-h-5 text-[0.8125rem] text-text-tertiary" aria-live="polite">
+      <p className="mt-1.5 min-h-5 text-sm text-text-tertiary" aria-live="polite">
         {!typed && "Alan adı, IP, adres, özet, CVE, ATT&CK tekniği, ASN, kripto adresi ya da koordinat. hxxp ve [.] yazımı da okunur."}
         {typed && det?.kind && `${det.label} olarak tanındı, ${det.exists ? "kayıtta var" : "kayıtta yok"}: ${det.value}`}
         {typed && det && !det.kind && "Bu değerin türü tanınamadı."}
