@@ -21,7 +21,6 @@ bittiğinde `asama` alanını sırayla güncelle: `fikir` → `denetim` → `fin
 - `DESIGN.md` (proje kökünde) — bu projeye özel frontend kimliği. Google DESIGN.md
   spec'i (alpha): normatif token değerleri YAML frontmatter'da, gerekçe Markdown'da.
   `npx @google/design.md lint DESIGN.md` ile doğrulanır.
-- `docs/Design.md` — kontrast ölçümü. Token değeri içermez.
 - `docs/denetim-2026-12-30.md` — son denetim: bulgular, kararlar, özellik listesi
 
 ## Nasıl çalıştırılır
@@ -154,14 +153,14 @@ toparlarken `improve-ui` ile başla. Ayrıntı: global `~/.claude/CLAUDE.md`.
 `fixing-metadata` bu projede çalıştırılmaz: tek kullanıcılı, `localhost`'ta çalışan bir
 araçta OG etiketi/canonical üretmek boş iş.
 
-### Arayüz (2026-12-30'da baştan tasarlandı)
+### Arayüz (2026-12-31'de baştan tasarlandı)
 
-- Yön, gerekçe ve reddedilen seçenekler `DESIGN.md`'de ("Tartı masası"). Renk yalnız güven ve öncelik söyler;
-  arayüzün kendisi renksizdir. Kart yok, bölme var; tek dolu düğme; en küçük metin 12 px.
+- Yön ve gerekçe `DESIGN.md`'de ("Havza"). Beş renk dayanağı söyler: kaynak, bağımsız kaynak, belge, doğrulayan
+  iddia, eksik; her birinin dokusu da var. Krem yalnız seçim ve karardır.
 - Gezinme tek yerde: `frontend/src/lib/nav.ts`. Ekran dili: `docs/Terim-Sozlugu.md`; ham enum ekrana çıkmaz.
 - **Kapalı diyalog veri çekmez** (`FormDialog` gövdeyi açılınca kurar). Koşulsuz çekim `/observations`'ta tek
   açılışta 2336 isteğe yol açmıştı.
-- Metinde ham rampa rengi kullanılmaz, `-text` hâli kullanılır; ölçüm `docs/Design.md`.
+- Metinde ham rampa rengi kullanılmaz, `-text` hâli kullanılır; ölçüm `DESIGN.md`.
 - Toplu ya da tek tuşlu karar "Geri al" ile gelir; terfi geri alınamadığı için `T` yalnız düğmeye götürür.
 - Deneme ve ekran görüntüsü için `scripts/demo_veri.py`, ayrı `OSINTLAB_DATA_DIR` ile. `data/` gerçek veridir.
 
