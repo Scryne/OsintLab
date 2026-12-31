@@ -188,7 +188,7 @@ function ScheduleRow({ schedule: s, onChanged }: { schedule: ScanSchedule; onCha
         </div>
       </div>
       {failing && s.last_error && (
-        <p className="mt-3 max-w-prose border-l-2 border-priority-high pl-3 leading-relaxed text-pretty text-text-secondary">
+        <p className="mt-3 max-w-prose rounded-lg bg-priority-high/15 px-4 py-3 leading-relaxed text-pretty text-text-secondary">
           {s.last_error}
           {s.consecutive_failures > 1 && ` ${fmtInt(s.consecutive_failures)} deneme üst üste başarısız, aralık kendiliğinden uzatıldı.`}
         </p>

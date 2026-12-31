@@ -236,7 +236,7 @@ function Extract({ onAdded }: { onAdded: () => void }) {
       </Field>
       {found?.length === 0 && <p className="text-text-secondary">Bu metinde seçici bulunamadı.</p>}
       {!!found?.length && (
-        <ul className="max-h-72 divide-y divide-line overflow-y-auto border-y border-line">
+        <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-lg bg-well px-3">
           {found.map((f) => (
             <li key={f.id} className="flex items-start gap-3 py-2.5 pl-1">
               <Checkbox

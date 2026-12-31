@@ -96,7 +96,7 @@ export function EnrichmentPanel({
           </Button>
         )}
       </div>
-      <ul className="divide-y divide-line border-y border-line">
+      <ul className="divide-y divide-line">
         {data.map((mod) => (
           <ModuleRow key={mod.name} mod={mod} onStart={start} onPivotsChanged={onPivotsChanged} onSuggest={onSuggest} />
         ))}
@@ -159,7 +159,7 @@ function ModuleRow({ mod, onStart, onPivotsChanged, onSuggest }: { mod: Enrichme
         )}
       </div>
       {open && finished && (
-        <div className="mt-3 flex flex-col gap-4 border-l border-line pl-4">
+        <div className="mt-3 flex flex-col gap-4 rounded-xl bg-well/60 p-4">
           <RunSummary run={run} onSuggest={onSuggest} />
           {!!run.pivots?.length && (
             <div>
@@ -249,7 +249,7 @@ export function RunFooter({ run, onConverted }: { run: EnrichmentRun; onConverte
           <p className={cn("text-sm", raw.integrity_ok ? "text-text-secondary" : "text-priority-critical-text")}>
             {raw.integrity_ok ? "Dosya koşudan beri değişmemiş." : "Dosya koşudan sonra değişmiş, bu kayda güvenme."}
           </p>
-          <pre tabIndex={0} aria-label="Ham kayıt" className="untrusted max-h-80 overflow-auto rounded-md border border-line p-3 font-mono text-xs leading-relaxed text-text-secondary">
+          <pre tabIndex={0} aria-label="Ham kayıt" className="untrusted max-h-80 overflow-auto rounded-lg p-3 font-mono text-xs leading-relaxed text-text-secondary">
             {JSON.stringify(raw.record, null, 2)}
           </pre>
         </>

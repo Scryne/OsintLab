@@ -55,7 +55,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex max-w-2xl flex-col items-start gap-2 border-l-2 border-priority-critical py-1 pl-4 text-base"
+      className="flex max-w-2xl flex-col items-start gap-2 rounded-xl bg-priority-critical/15 px-5 py-4 text-base"
     >
       <div className="flex items-center gap-2 text-priority-critical-text">
         <AlertTriangle aria-hidden className="h-4 w-4" />

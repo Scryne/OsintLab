@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { errText, firstLine, fmtDate, fmtInt, matches } from "@/lib/format";
@@ -12,7 +12,11 @@ import { Table, Td, Th } from "@/components/desk/table";
 import { dayToIso, EVENT_TYPES, NewEventDialog } from "@/components/forms/event-form";
 import { Field } from "@/components/forms/form-dialog";
 import { TypeCombo } from "@/components/forms/type-combo";
-import { ConfidenceBadge } from "@/components/provenance/confidence";
+import { Akis } from "@/components/havza/akis";
+import { Savak } from "@/components/havza/savak";
+import { ConfidenceBadge, Puan } from "@/components/provenance/confidence";
+import { useBasis } from "@/lib/basis";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -122,7 +126,7 @@ export default function EventsPage() {
               Birbirini doğrulayan iddialar aynı olayı anlatıyor olabilir. Kümeye ait olmayanı çıkar, olaya adını sen ver.
             </p>
           )}
-          <div className="flex flex-col gap-12">
+          <div className="flex flex-col gap-5">
             {candidates.data?.map((c) => (
               <Candidate key={c.claims.map((x) => x.id).join()} candidate={c} types={types} />
             ))}
@@ -141,7 +145,21 @@ function Candidate({ candidate, types }: { candidate: EventCandidate; types: str
   const [type, setType] = useState("");
   const [day, setDay] = useState("");
   const [busy, setBusy] = useState(false);
+  const root = useRef<HTMLFormElement>(null);
+  const basis = useBasis(candidate.claims);
   const base = `aday-${candidate.claims[0]?.id}`;
+  // Kollar olayın kenarında üst üste binmez: her biri bir öncekinin bittiği yerden girer.
+  const chosen = candidate.claims.filter((c) => selected.includes(c.id));
+  const width = (c: { confidence: number }) => 4 + c.confidence * 18;
+  const total = chosen.reduce((n, c) => n + width(c), 0);
+  const kollar = chosen.map((c, i) => ({
+    from: `aday/${c.id}`,
+    to: `olay/${base}`,
+    color: "var(--yatak)",
+    w: width(c),
+    wTo: width(c),
+    dyTo: chosen.slice(0, i).reduce((n, x) => n + width(x), 0) + width(c) / 2 - total / 2,
+  }));
   const ready = !!title.trim() && !!type.trim() && selected.length > 0;
 
   async function create(e: React.FormEvent) {
@@ -159,34 +177,35 @@ function Candidate({ candidate, types }: { candidate: EventCandidate; types: str
   }
 
   return (
-    <form onSubmit={create} className="grid gap-x-12 gap-y-5 border-t border-line-strong pt-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <form ref={root} onSubmit={create} className="satir-sanal panel relative grid gap-x-28 gap-y-5 p-4 sm:p-6 xl:grid-cols-[minmax(0,1fr)_23rem]">
       <div className="min-w-0">
         <p className="text-sm text-text-secondary">
           {fmtInt(candidate.claim_count)} iddia, {fmtInt(candidate.independent_source_count)} bağımsız kaynak
           {candidate.source_count !== candidate.independent_source_count && ` (${fmtInt(candidate.source_count)} kaynağın bir kısmı aynı kökten)`}
         </p>
-        <ul className="mt-2 divide-y divide-line">
+        <ul className="mt-2">
           {candidate.claims.map((c) => (
-            <li key={c.id} className="flex items-start gap-3 py-3">
+            <li key={c.id} data-kol={`aday/${c.id}`} className={cn("flex items-start gap-3 py-3", !selected.includes(c.id) && "opacity-55")}>
               <Checkbox
                 checked={selected.includes(c.id)}
                 onCheckedChange={(on) => setSelected((s) => (on ? [...s, c.id] : s.filter((x) => x !== c.id)))}
                 aria-label={`Olaya kat: ${firstLine(c.text, 80)}`}
                 className="mt-0.5"
               />
+              <Savak confidence={c.confidence} basis={basis.get(c.id)} contradicted={c.knowledge_state === "CONTRADICTED"} className="h-14 w-6" />
               <div className="min-w-0 flex-1">
                 <p className="leading-snug text-pretty break-words">{firstLine(c.text)}</p>
                 <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-text-tertiary">
-                  <ConfidenceBadge claimId={c.id} state={c.knowledge_state} confidence={c.confidence} />
                   {c.source_name}
                   {c.about_entity_name && <span>şu an {c.about_entity_name} hakkında</span>}
                 </p>
               </div>
+              <Puan state={c.knowledge_state} confidence={c.confidence} />
             </li>
           ))}
         </ul>
       </div>
-      <div className="flex flex-col gap-4">
+      <div data-kol={`olay/${base}`} className="tas flex flex-col gap-4 self-center rounded-xl p-5">
         <Field id={`${base}-baslik`} label="Ne oldu?">
           <Input id={`${base}-baslik`} value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
@@ -206,6 +225,7 @@ function Candidate({ candidate, types }: { candidate: EventCandidate; types: str
           {busy ? "Kuruluyor…" : "Olayı kur"}
         </Button>
       </div>
+      <Akis kap={root} kollar={kollar} className="max-xl:hidden" />
     </form>
   );
 }

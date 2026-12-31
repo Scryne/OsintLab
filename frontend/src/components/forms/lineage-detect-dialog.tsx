@@ -55,7 +55,7 @@ function Body({ onDetected }: { onDetected: () => void }) {
         <ClaimPicker id="turetme-b" value={b} onChange={(v) => (setB(v), setResult(null))} rank={rankB} />
       </Field>
       {result && (
-        <div role="status" className="border-l-2 border-line-strong pl-3 leading-relaxed text-text-secondary">
+        <div role="status" className="tas rounded-lg px-4 py-3 leading-relaxed text-text-secondary">
           <p className="text-foreground">
             {result.edge_created ? "Türetilmiş: kaynakların arasına köken bağı kuruldu." : result.is_derived ? "Türetilmiş görünüyor, köken bağı zaten vardı." : "Türetme izi yok."}
           </p>

@@ -342,7 +342,7 @@ function Epss({ s }: { s: S }) {
         <span className="ml-2.5 text-text-secondary">olasılıkla 30 gün içinde sömürülür</span>
       </p>
       <Plain>Puanlanan açıkların {fmtPercent(s.percentile)} kadarından yüksek.</Plain>
-      <div className="h-1.5 w-full max-w-md bg-line" aria-hidden>
+      <div className="h-2.5 w-full max-w-md overflow-hidden rounded-full bg-well" aria-hidden>
         <div className="h-full bg-priority-high" style={{ width: `${Math.max(1, s.percentile * 100)}%` }} />
       </div>
       <p className="text-sm text-text-tertiary">FIRST EPSS, {day(s.date)}</p>

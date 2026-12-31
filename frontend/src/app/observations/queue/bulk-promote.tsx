@@ -163,7 +163,7 @@ function Result({ result }: { result: ObservationPromoteBatchResult }) {
   ];
   return (
     <div className="grid gap-5">
-      <dl className="grid grid-cols-3 gap-4 border-y border-line py-4">
+      <dl className="grid grid-cols-3 tas gap-4 rounded-xl px-5 py-4">
         {rows.map((r) => (
           <div key={r.label}>
             <dt className="field-label">{r.label}</dt>

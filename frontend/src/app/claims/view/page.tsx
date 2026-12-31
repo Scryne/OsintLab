@@ -72,7 +72,7 @@ function ClaimView() {
         actions={<EvidenceLinkDialog claimId={claim.id} onLinked={reload} />}
       />
       {claim.superseded_by_claim_id && (
-        <p className="max-w-2xl border-l-2 border-line-strong pl-3">
+        <p className="max-w-2xl tas rounded-lg px-4 py-3">
           Bu iddianın yerini daha yeni bir iddia aldı.{" "}
           <Link href={`/claims/view?id=${encodeURIComponent(claim.superseded_by_claim_id)}`} className="link">
             Yeni iddiayı aç

@@ -48,7 +48,7 @@ function Media({ evidenceId }: { evidenceId: string }) {
 
   return (
     <div className="grid gap-6 pb-2 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-      <img src={`${API_BASE}/evidence/${evidenceId}/preview`} alt="Kanıt görselinin önizlemesi" className="max-h-80 w-full border border-line object-contain" />
+      <img src={`${API_BASE}/evidence/${evidenceId}/preview`} alt="Kanıt görselinin önizlemesi" className="max-h-80 w-full rounded-lg object-contain" />
       <div className="flex min-w-0 flex-col gap-5">
         {a.flags.length > 0 && (
           <ul className="flex flex-col gap-1">
@@ -88,7 +88,7 @@ function Media({ evidenceId }: { evidenceId: string }) {
           </section>
         )}
         {embedded.length > 0 && (
-          <section className="untrusted rounded-md border border-line px-3 py-2">
+          <section className="untrusted rounded-lg px-3 py-2">
             <h4 className="field-label mb-1">Dosyaya gömülü metin, güvenilmeyen veri</h4>
             <FactList items={embedded.map(([k, v]) => ({ label: k, value: mono(v) }))} />
           </section>

@@ -129,5 +129,5 @@ export function Field({
 
 /** Bir eylemin sonucunu, onaylamadan önce söyleyen satır. */
 export function Consequence({ children }: { children: React.ReactNode }) {
-  return <p className="border-l-2 border-line-strong pl-3 leading-relaxed text-pretty text-text-secondary">{children}</p>;
+  return <p className="tas rounded-lg px-4 py-3 leading-relaxed text-pretty text-text-secondary">{children}</p>;
 }

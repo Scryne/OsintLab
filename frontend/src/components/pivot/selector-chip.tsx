@@ -24,7 +24,7 @@ export function SelectorChip({
       <span className={cn("min-w-0 truncate font-mono text-xs text-foreground", ignored && "text-text-tertiary line-through")}>{value}</span>
     </>
   );
-  const cls = cn("inline-flex min-h-7 max-w-full min-w-0 items-center gap-2 rounded-md border border-line px-2", link && "transition-colors hover:border-line-strong hover:bg-line/50", className);
+  const cls = cn("inline-flex min-h-7 max-w-full min-w-0 items-center gap-2 rounded-md bg-[#ffffff12] px-2", link && "transition-colors hover:border-line-strong hover:bg-line/50", className);
   const title = ignored ? `${value} (çıkarılmış)` : value;
   return link ? (
     <Link href={selectorHref(id)} className={cls} title={title}>

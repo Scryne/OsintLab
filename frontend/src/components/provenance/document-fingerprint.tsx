@@ -36,7 +36,7 @@ function Fingerprint({ evidenceId }: { evidenceId: string }) {
       {data.groups
         .filter((g) => g.fields.length > 0)
         .map((g) => (
-          <section key={g.key} className="untrusted rounded-md border border-line">
+          <section key={g.key} className="untrusted rounded-lg">
             <h4 className="field-label border-b border-line px-3 py-1.5">{g.label}</h4>
             <dl className="divide-y divide-line px-3">
               {g.fields.map((f) => {

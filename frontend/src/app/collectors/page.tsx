@@ -156,7 +156,7 @@ function FetchForm({ noHosts }: { noHosts: boolean }) {
         </p>
       )}
       {result && (
-        <div role="status" className="border-l-2 border-line-strong pl-3">
+        <div role="status" className="tas rounded-lg px-4 py-3">
           <p>{result.observations_created ? `${fmtInt(result.observations_created)} yeni gözlem eklendi.` : "Yeni bir şey yok, hepsi zaten kayıtlıydı."}</p>
           <p className="mt-1 text-sm text-text-secondary">
             Adreste {fmtInt(result.items_available)} öğe vardı, {fmtInt(result.items_considered)} tanesine bakıldı

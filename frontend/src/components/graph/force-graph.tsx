@@ -206,12 +206,19 @@ function placeLabels(nodes: Positioned[], W: number, H: number): Map<string, Lab
 
 const EDGE_STYLE: Record<GraphEdge["kind"], { stroke: string; dash?: string }> = {
   // İlişki türü kullanıcının kurduğu bağ — en belirgin çizgi.
-  relation: { stroke: "var(--text-secondary)" },
+  relation: { stroke: "var(--yatak)" },
   // Olaya karışma otomatik türetilebilen bir bağ; daha soluk.
   involved_in: { stroke: "var(--line-strong)" },
   // Aynılık bir ilişki DEĞİL; kesik çizgi bunu görsel olarak da ayırıyor.
   same_as: { stroke: "var(--text-tertiary)", dash: "4 4" },
 };
+
+/** Hafif kavisli kol: iki kaydın arası düz çizgi değil akış olarak okunur, üst üste binen kollar ayrışır. */
+function bend(a: { x: number; y: number }, b: { x: number; y: number }): string {
+  const mx = (a.x + b.x) / 2 - (b.y - a.y) * 0.1;
+  const my = (a.y + b.y) / 2 + (b.x - a.x) * 0.1;
+  return `M${a.x} ${a.y} Q${mx} ${my} ${b.x} ${b.y}`;
+}
 
 // Bir işaretçi hareketinin "sürükleme" sayılması için gereken en az mesafe (ekran pikseli).
 const DRAG_THRESHOLD_PX = 4;
@@ -368,7 +375,7 @@ export function ForceGraph({
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full touch-none border border-line bg-well"
+        className="w-full touch-none rounded-2xl bg-well shadow-[inset_0_2px_10px_#00000047]"
         // `img` değil `group`: img rolü alt öğeleri sunumsal yapar ve odaklanabilir düğüm
         // düğmeleri ekran okuyucuya hiç ulaşmıyordu.
         role="group"
@@ -388,13 +395,14 @@ export function ForceGraph({
               const faded = hovered ? hovered !== edge.source && hovered !== edge.target : false;
               return (
                 <g key={`${edge.source}-${edge.target}-${edge.kind}-${i}`} opacity={faded ? 0.15 : 1}>
-                  <line
-                    x1={s.x}
-                    y1={s.y}
-                    x2={t.x}
-                    y2={t.y}
+                  {/* Kol kalınlığı ilişkiye duyulan güvendir; "Kim kime bağlı" görünümüyle aynı kural. */}
+                  <path
+                    d={bend(s, t)}
+                    fill="none"
                     stroke={style.stroke}
-                    strokeWidth={edge.kind === "relation" ? 1.6 : 1}
+                    strokeOpacity={edge.kind === "relation" ? 0.75 : 1}
+                    strokeWidth={edge.kind === "relation" ? 1.5 + (edge.confidence ?? 0.2) * 7 : 1.25}
+                    strokeLinecap="round"
                     strokeDasharray={style.dash}
                   />
                   {/* Kenar etiketi yalnızca kullanıcının kurduğu ilişkilerde ve yalnızca fare
@@ -422,8 +430,8 @@ export function ForceGraph({
                 node.kind === "event"
                   ? CONFIDENCE_COLOR_VAR[node.knowledge_state ?? "OBSERVED"]
                   : node.degree > 0
-                    ? "var(--text-secondary)"
-                    : "var(--line-strong)";
+                    ? "var(--foreground)"
+                    : "var(--text-tertiary)";
               return (
                 <g
                   key={node.id}
@@ -497,11 +505,11 @@ export function ForceGraph({
         </g>
       </svg>
 
-      <div className="absolute top-2 right-2 flex items-center border border-line bg-surface-raised">
+      <div className="absolute top-2 right-2 flex items-center rounded-lg bg-surface-raised p-0.5 shadow-[0_4px_14px_#0000004d,inset_0_1px_0_#ffffff1f]">
         <Button size="icon-sm" variant="ghost" onClick={() => zoomBy(1 / ZOOM_STEP)} disabled={zoom <= ZOOM_MIN} aria-label="Uzaklaştır">
           <Minus aria-hidden />
         </Button>
-        <span className="min-w-11 text-center font-display text-sm text-text-secondary tabular-nums">%{Math.round(zoom * 100)}</span>
+        <span className="min-w-11 text-center text-sm text-text-secondary tabular-nums">%{Math.round(zoom * 100)}</span>
         <Button size="icon-sm" variant="ghost" onClick={() => zoomBy(ZOOM_STEP)} disabled={zoom >= ZOOM_MAX} aria-label="Yakınlaştır">
           <Plus aria-hidden />
         </Button>

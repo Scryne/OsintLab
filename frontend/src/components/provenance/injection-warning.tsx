@@ -9,7 +9,7 @@ const where = (w: string) => (w.startsWith("metadata") ? ["üst veri", w.split("
 export function InjectionWarning({ hits, compact = false }: { hits: InjectionHit[] | null | undefined; compact?: boolean }) {
   if (!hits || hits.length === 0) return null;
   return (
-    <div className="border-l-2 border-priority-high py-0.5 pl-3">
+    <div className="rounded-lg bg-priority-high/15 px-4 py-3">
       <p className="flex items-center gap-1.5 text-sm font-medium text-priority-high-text">
         <ShieldAlert aria-hidden className="size-3.5 shrink-0" />
         {hits.length === 1 ? "Bu içerikte talimat görünümlü bir ifade var" : `Bu içerikte talimat görünümlü ${hits.length} ifade var`}

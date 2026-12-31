@@ -215,7 +215,7 @@ function Note({ id, note, onSaved }: { id: string; note: string; onSaved: () => 
   const [value, setValue] = useState(note);
   return (
     <div className="-mt-4 flex flex-wrap items-start gap-x-4 gap-y-1">
-      {note && <p className="max-w-prose border-l-2 border-line-strong pl-3 whitespace-pre-wrap">{note}</p>}
+      {note && <p className="tas max-w-prose rounded-lg px-4 py-3 whitespace-pre-wrap">{note}</p>}
       <FormDialog trigger={<Button size="sm" variant="ghost" className={note ? "" : "-ml-2.5"} onClick={() => setValue(note)}>{note ? "Notu düzenle" : "Not ekle"}</Button>} title="Seçici notu" description="Senin yorumun. Güven puanına girmez.">
         <DialogForm
           submitLabel="Notu kaydet"

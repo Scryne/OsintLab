@@ -52,7 +52,7 @@ export default function SameAsQueuePage() {
         />
       )}
       {data && data.length > 0 && (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className="divide-y divide-line">
           {data.map((p) => (
             <li key={p.entity_a_id + p.entity_b_id} className="grid items-center gap-x-8 gap-y-3 py-4 md:grid-cols-[1fr_1fr_auto]">
               {[
