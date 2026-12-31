@@ -38,14 +38,13 @@ export function ClaimRecord({ claim, onChanged, action }: { claim: ClaimRecordDa
       <Savak confidence={claim.confidence} basis={basis.get(claim.id)} contradicted={claim.knowledge_state === "CONTRADICTED"} className="h-16 w-7" />
       <div className="min-w-0 flex-1">
       <div className="flex items-start justify-between gap-x-6 gap-y-2">
+        <div className="min-w-0 flex-1">
         <Link
           href={`/claims/view?id=${encodeURIComponent(claim.id)}`}
-          className={`min-w-0 flex-1 leading-snug font-medium text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3 ${old ? "text-text-secondary" : ""}`}
+          className={`leading-snug font-medium text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3 ${old ? "text-text-secondary" : ""}`}
         >
           {firstLine(claim.text, 400)}
         </Link>
-        <Puan state={claim.knowledge_state} confidence={claim.confidence} />
-      </div>
       <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-tertiary">
         {claim.source_name &&
           (claim.source_id ? (
@@ -65,6 +64,9 @@ export function ClaimRecord({ claim, onChanged, action }: { claim: ClaimRecordDa
         {claim.via_entity_name && <span>aynı varlık olan {claim.via_entity_name} kaydından</span>}
         {old && <span className="text-text-secondary">yerini daha yeni bir iddia aldı</span>}
       </p>
+        </div>
+        <Puan state={claim.knowledge_state} confidence={claim.confidence} />
+      </div>
       <div className="mt-2 flex flex-wrap items-start gap-x-5 gap-y-2">
         {body && (
           <Disclosure label="Metnin tamamı" className="open-wide">

@@ -45,7 +45,7 @@ export function Savak({
       aria-label={`Güven ${fmtScore(confidence)}${parts ? `: ${PARTS.filter((p) => (parts[p.key] ?? 0) > 0).map((p) => `${p.label.toLocaleLowerCase("tr")} ${fmtScore((parts[p.key] ?? 0) * scale)}`).join(", ")}` : ""}${lost > 0.005 ? `; çürüten kanıt ${fmtScore(lost)} düşürdü` : ""}${after ? `; bağ kurulursa ${fmtScore(total(after))}` : ""}`}
       data-kol={kol}
       className={cn(
-        "dolgu-eksik relative isolate flex shrink-0 overflow-hidden rounded-xs ring-1 ring-[#ffffff2b]",
+        "dolgu-eksik relative isolate bg-[#0f333b] flex shrink-0 overflow-hidden rounded-xs ring-1 ring-[#ffffff2b]",
         yatay ? "h-3 w-20 flex-row" : "h-16 w-7 flex-col",
         className
       )}
@@ -77,6 +77,16 @@ export function Savak({
       {contradicted && <span aria-hidden className={cn("absolute z-10 bg-karsi", yatay ? "inset-x-0 top-0 h-0.5" : "inset-y-0 left-0 w-1")} />}
     </span>
   );
+}
+
+/** Bağ kurulunca kazanılacak payın dökümü. Toplam API'nin söylediğidir; bir doğrulayan iddia en çok 0,05
+ * katar (`backend/app/confidence.py`), gerisi bağımsız kaynaktandır. */
+export function sonrasi(basis: Pick<ClaimBasis, "parts"> | undefined, confidence: number, projected: number | null): Record<PartKey, number> | null {
+  if (!basis || projected == null || projected <= confidence) return null;
+  const { parts } = basis;
+  const gain = projected - confidence;
+  const from = Math.min(0.05, gain, Math.max(0, 0.15 - parts.corroboration));
+  return { ...parts, corroboration: parts.corroboration + from, independence: parts.independence + gain - from };
 }
 
 /** Dolgunun küçük örneği: hesap satırında ve lejantta aynı parça. */

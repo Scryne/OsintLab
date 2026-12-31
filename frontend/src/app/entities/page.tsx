@@ -8,12 +8,14 @@ import { fmtDate, fmtInt, fmtScore, matches } from "@/lib/format";
 import { entityTypeLabel, entityTypeSuggestions, entityTypeValue } from "@/lib/labels";
 import { useApi } from "@/lib/use-api";
 import { Page, PageHeader } from "@/components/desk/page";
-import { CellBar, Table, Td, Th } from "@/components/desk/table";
+import { Profil } from "@/components/havza/profil";
+import { Table, Td, Th } from "@/components/desk/table";
 import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
 import { TypeCombo } from "@/components/forms/type-combo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { Claim } from "@/lib/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state";
 
@@ -27,11 +29,11 @@ export default function EntitiesPage() {
   const [type, setType] = useState(ALL);
 
   const stats = useMemo(() => {
-    const m = new Map<string, { n: number; best: number }>();
+    const m = new Map<string, { n: number; best: number; list: Claim[] }>();
     for (const c of claims ?? []) {
       if (!c.about_entity_id || c.valid_to) continue;
-      const s = m.get(c.about_entity_id) ?? { n: 0, best: 0 };
-      m.set(c.about_entity_id, { n: s.n + 1, best: Math.max(s.best, c.confidence) });
+      const s = m.get(c.about_entity_id) ?? { n: 0, best: 0, list: [] };
+      m.set(c.about_entity_id, { n: s.n + 1, best: Math.max(s.best, c.confidence), list: [...s.list, c] });
     }
     return m;
   }, [claims]);
@@ -47,7 +49,6 @@ export default function EntitiesPage() {
         .sort((a, b) => (stats.get(b.id)?.n ?? 0) - (stats.get(a.id)?.n ?? 0) || a.name.localeCompare(b.name, "tr")),
     [entities, type, query, stats]
   );
-  const most = Math.max(1, ...[...stats.values()].map((s) => s.n));
   const typeItems = { [ALL]: "Bütün türler", ...Object.fromEntries(types.map(([t, n]) => [t, `${t} (${n})`])) };
 
   return (
@@ -98,6 +99,7 @@ export default function EntitiesPage() {
               <Th>Varlık</Th>
               <Th>Tür</Th>
               <Th num>İddia</Th>
+              <Th>Ne kadar doldular</Th>
               <Th num>En yüksek güven</Th>
               <Th num>Eklenme</Th>
             </tr>
@@ -116,8 +118,8 @@ export default function EntitiesPage() {
                   <Td className="whitespace-nowrap text-text-secondary">{entityTypeLabel(e.entity_type)}</Td>
                   <Td num>
                     {claims ? fmtInt(s?.n ?? 0) : "–"}
-                    <CellBar value={s?.n ?? 0} max={most} />
                   </Td>
+                  <Td className="w-64">{s && <Profil claims={s.list} />}</Td>
                   <Td num>{s ? fmtScore(s.best) : <span className="text-text-tertiary">–</span>}</Td>
                   <Td num className="text-text-tertiary">
                     {fmtDate(e.created_at)}

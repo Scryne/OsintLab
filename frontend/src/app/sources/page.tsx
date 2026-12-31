@@ -5,6 +5,8 @@ import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { fmtInt, fmtScore, hostOf, matches } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
+import type { Claim } from "@/lib/types";
+import { Profil } from "@/components/havza/profil";
 import { Page, PageHeader } from "@/components/desk/page";
 import { CellBar, Table, Td, Th } from "@/components/desk/table";
 import { LineageDetectDialog } from "@/components/forms/lineage-detect-dialog";
@@ -19,9 +21,9 @@ export default function SourcesPage() {
   const { data: schedules } = useApi(() => api.collectors.schedules(), []);
   const [query, setQuery] = useState("");
 
-  const claimCount = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const c of claims ?? []) m.set(c.source_id, (m.get(c.source_id) ?? 0) + 1);
+  const bySource = useMemo(() => {
+    const m = new Map<string, Claim[]>();
+    for (const c of claims ?? []) m.set(c.source_id, [...(m.get(c.source_id) ?? []), c]);
     return m;
   }, [claims]);
   const scanned = useMemo(() => new Set((schedules ?? []).filter((s) => s.active).map((s) => s.source_id)), [schedules]);
@@ -29,10 +31,9 @@ export default function SourcesPage() {
     () =>
       (sources ?? [])
         .filter((s) => matches(query, s.name, s.source_type, s.url))
-        .sort((a, b) => (claimCount.get(b.id) ?? 0) - (claimCount.get(a.id) ?? 0) || a.name.localeCompare(b.name, "tr")),
-    [sources, query, claimCount]
+        .sort((a, b) => (bySource.get(b.id)?.length ?? 0) - (bySource.get(a.id)?.length ?? 0) || a.name.localeCompare(b.name, "tr")),
+    [sources, query, bySource]
   );
-  const most = Math.max(1, ...claimCount.values());
 
   return (
     <Page>
@@ -62,6 +63,7 @@ export default function SourcesPage() {
               <Th>Tarama</Th>
               <Th num>Güvenilirlik</Th>
               <Th num>İddia</Th>
+              <Th>Ne kadar doldular</Th>
             </tr>
           </thead>
           <tbody>
@@ -83,12 +85,12 @@ export default function SourcesPage() {
                 <Td className="text-text-tertiary">{scanned.has(s.id) ? <span className="text-text-secondary">otomatik</span> : "yok"}</Td>
                 <Td num>
                   {fmtScore(s.reliability)}
-                  <CellBar value={s.reliability} max={1} />
+                  <CellBar value={s.reliability} max={1} className="bg-kaynak" />
                 </Td>
                 <Td num>
-                  {claims ? fmtInt(claimCount.get(s.id) ?? 0) : "–"}
-                  <CellBar value={claimCount.get(s.id) ?? 0} max={most} />
+                  {claims ? fmtInt(bySource.get(s.id)?.length ?? 0) : "–"}
                 </Td>
+                <Td className="w-56">{claims && <Profil claims={bySource.get(s.id) ?? []} />}</Td>
               </tr>
             ))}
           </tbody>

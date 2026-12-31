@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { api } from "@/lib/api";
-import { errText, fileName, fmtDateTime, fmtInt, fmtScore, hostOf } from "@/lib/format";
+import { errText, fileName, fmtDateTime, fmtInt, hostOf } from "@/lib/format";
 import { statusLabel } from "@/lib/labels";
 import { useApi } from "@/lib/use-api";
-import type { Hypothesis, InvestigationStatus, KnowledgeState } from "@/lib/types";
+import type { EntityGraphData, Hypothesis, HypothesisEvidenceLink, InvestigationStatus } from "@/lib/types";
 import { Columns, Page, PageHeader, Section } from "@/components/desk/page";
 import { AddFindingDialog } from "@/components/forms/add-finding-dialog";
 import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
@@ -17,7 +17,9 @@ import { InvestigationScope } from "@/components/forms/investigation-scope";
 import { WorkflowRail } from "@/components/forms/workflow-rail";
 import { AchMatrix } from "@/components/pivot/ach-matrix";
 import { ReportExport } from "@/components/pivot/report-export";
-import { ConfidenceBadge, ConfidenceDistribution, ConfidenceFilter } from "@/components/provenance/confidence";
+import { DosyaAkisi } from "@/components/havza/dosya-akisi";
+import { KimeBagli } from "@/components/havza/kime-bagli";
+import { ConfidenceBadge } from "@/components/provenance/confidence";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
@@ -63,15 +65,30 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
   const { data: ws, error, reload } = useApi(() => api.investigations.workspace(investigationId), [investigationId]);
   const findings = useApi(() => api.investigations.findings(investigationId), [investigationId]);
   const [transitioning, setTransitioning] = useState(false);
-  const [filter, setFilter] = useState<KnowledgeState | null>(null);
-  const counts = useMemo(() => {
-    const m: Partial<Record<KnowledgeState, number>> = {};
-    for (const c of ws?.claims ?? []) m[c.knowledge_state] = (m[c.knowledge_state] ?? 0) + 1;
+  const graph = useApi(() => api.entities.graph(), []);
+  // Kanıt bağları değişince matris ve hipotez satırları da tazelenir.
+  const revision = JSON.stringify((ws?.hypotheses ?? []).map((h) => [h.id, h.status])) + (ws?.evidence.length ?? 0);
+  const links = useApi(
+    async () => new Map(await Promise.all((ws?.hypotheses ?? []).map(async (h) => [h.id, await api.investigations.hypothesisEvidence(h.id)] as const))),
+    [revision]
+  );
+  const belgeHipotez = useMemo(() => {
+    const m = new Map<string, { hypothesis: string; against: boolean }[]>();
+    links.data?.forEach((list, hypothesis) => list.forEach((l) => m.set(l.evidence_id, [...(m.get(l.evidence_id) ?? []), { hypothesis, against: l.stance !== "SUPPORTS" }])));
     return m;
-  }, [ws]);
+  }, [links.data]);
+  /** Kapsamdaki kayıtlar ve bir adım komşuları. */
+  const net = useMemo<EntityGraphData | null>(() => {
+    if (!ws || !graph.data) return null;
+    const scope = new Set([...ws.scope.entities, ...ws.scope.events].map((x) => x.id));
+    const edges = graph.data.edges.filter((e) => scope.has(e.source) || scope.has(e.target));
+    const ids = new Set(edges.flatMap((e) => [e.source, e.target]));
+    return edges.length ? { edges, nodes: graph.data.nodes.filter((n) => ids.has(n.id)) } : null;
+  }, [ws, graph.data]);
 
   function reloadAll() {
     reload();
+    links.reload();
     findings.reload();
   }
 
@@ -93,10 +110,7 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
 
   const inv = ws.investigation;
   const readOnly = inv.status === "CLOSED" || inv.status === "ARCHIVED";
-  const claims = filter ? ws.claims.filter((c) => c.knowledge_state === filter) : ws.claims;
   const needsConclusion = inv.status === "RESOLVED" && !inv.conclusion;
-  // Kanıt bağları değişince matris de tazelenir.
-  const revision = JSON.stringify(ws.hypotheses.map((h) => [h.id, h.status])) + ws.evidence.length;
 
   return (
     <Page>
@@ -125,14 +139,14 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
         })}
       />
       {readOnly && (
-        <p className="max-w-2xl border-l-2 border-line-strong pl-3 leading-relaxed text-text-secondary">
+        <p className="max-w-2xl rounded-lg bg-[#ffffff0f] px-4 py-3 leading-relaxed text-text-secondary">
           {inv.status === "CLOSED"
             ? "Bu soruşturma kapandı. Kapsamı, bulguları ve metni değişmez; bulguları doğrulanmış bilgi sayılıyor."
             : "Bu soruşturma arşivlendi. Kayıt olduğu gibi duruyor, bulguları doğrulanmış sayılmadı."}
         </p>
       )}
       {needsConclusion && (
-        <p className="max-w-2xl border-l-2 border-line-strong pl-3 leading-relaxed">
+        <p className="max-w-2xl rounded-lg bg-[#ffffff0f] px-4 py-3 leading-relaxed">
           Kapatmadan önce{" "}
           <a href="#sonuc" className="link">
             sonucu yaz
@@ -142,48 +156,26 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
       )}
       <WorkflowRail steps={ws.steps} />
 
+      <DosyaAkisi ws={ws} belgeHipotez={belgeHipotez}>
+        <Section id="hipotezler" title="Hipotezler" count={ws.hypotheses.length} aside={!readOnly && <NewHypothesis investigationId={investigationId} onCreated={reloadAll} />}>
+          {ws.hypotheses.length === 0 && <EmptyState title="Henüz hipotez yok" description="Sorunun olası cevaplarını yaz. En az ikisi olunca kanıtlar onları karşılaştırır." />}
+          <ul className="-mt-2 divide-y divide-line">
+            {ws.hypotheses.map((h) => (
+              <HypothesisRow key={h.id} hypothesis={h} links={links.data?.get(h.id)} error={links.error} readOnly={readOnly} onChanged={reloadAll} />
+            ))}
+          </ul>
+        </Section>
+      </DosyaAkisi>
+
+      {net && (
+        <Section title="Kim kime bağlı" hint="Kapsamdaki kayıtlar ve komşuları. Kol ne kadar kalınsa ilişkiye o kadar güveniyorsun.">
+          <KimeBagli data={net} initial={[...ws.scope.entities].sort((a, b) => (net.nodes.find((n) => n.id === b.id)?.degree ?? 0) - (net.nodes.find((n) => n.id === a.id)?.degree ?? 0))[0]?.id} />
+        </Section>
+      )}
+
       <Columns
         main={
           <>
-            <Section id="iddialar" title="İddialar" count={ws.claims.length}>
-              {ws.claims.length === 0 ? (
-                <EmptyState title="Henüz iddia yok" description="Kapsama bir varlık ya da olay ekle; hakkındaki iddialar buraya gelir." />
-              ) : (
-                <>
-                  <ConfidenceDistribution claims={ws.claims} height={48} />
-                  <div className="mt-4">
-                    <ConfidenceFilter active={filter} counts={counts} onSelect={setFilter} />
-                  </div>
-                </>
-              )}
-              <ul className="mt-2 divide-y divide-line">
-                {claims.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 py-3">
-                    <span className="min-w-0 flex-1 basis-72">
-                      <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className={`leading-snug text-pretty break-words ${recordLink} ${c.superseded ? "text-text-secondary" : ""}`}>
-                        {c.headline}
-                      </Link>
-                      {(c.is_finding || c.superseded) && (
-                        <span className="mt-1 flex flex-wrap gap-x-3 text-sm text-text-tertiary">
-                          {c.is_finding && <Badge>Bulgu</Badge>}
-                          {c.superseded && <span>yerini daha yeni bir iddia aldı</span>}
-                        </span>
-                      )}
-                    </span>
-                    <ConfidenceBadge state={c.knowledge_state} confidence={c.confidence} />
-                  </li>
-                ))}
-              </ul>
-            </Section>
-
-            <Section id="hipotezler" title="Hipotezler" count={ws.hypotheses.length} aside={!readOnly && <NewHypothesis investigationId={investigationId} onCreated={reloadAll} />}>
-              {ws.hypotheses.length === 0 && <EmptyState title="Henüz hipotez yok" description="Sorunun olası cevaplarını yaz. En az ikisi olunca kanıtlar onları karşılaştırır." />}
-              <ul className="-mt-3 divide-y divide-line">
-                {ws.hypotheses.map((h) => (
-                  <HypothesisRow key={h.id} hypothesis={h} revision={revision} readOnly={readOnly} onChanged={reloadAll} />
-                ))}
-              </ul>
-            </Section>
             <AchMatrix investigationId={investigationId} revision={revision} readOnly={readOnly} onChanged={reloadAll} />
 
             <InvestigationNarrative
@@ -215,7 +207,7 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
                     </Link>
                     <span className="flex flex-wrap items-center gap-3">
                       {f.validated && <Badge variant="secondary">Kapanışta doğrulandı</Badge>}
-                      <ConfidenceBadge state={f.knowledge_state} confidence={f.confidence} />
+                      <ConfidenceBadge claimId={f.id} state={f.knowledge_state} confidence={f.confidence} />
                       {!readOnly && (
                         <ConfirmButton
                           size="xs"
@@ -254,19 +246,6 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
         side={
           <>
             <InvestigationScope investigationId={investigationId} scope={ws.scope} readOnly={readOnly} onChanged={reloadAll} />
-            <Section id="kaynaklar" title="Kaynaklar" count={ws.sources.length}>
-              {ws.sources.length === 0 && <p className="text-text-tertiary">Kapsamdaki iddiaların kaynakları burada listelenir.</p>}
-              <ul className="-mt-2 divide-y divide-line">
-                {ws.sources.map((s) => (
-                  <li key={s.id} className="flex items-baseline justify-between gap-3 py-2.5">
-                    <Link href={`/sources/${s.id}`} className={`min-w-0 break-words ${recordLink}`}>
-                      {s.name}
-                    </Link>
-                    <span className="shrink-0 text-sm text-text-tertiary tabular-nums">güvenilirlik {fmtScore(s.reliability)}</span>
-                  </li>
-                ))}
-              </ul>
-            </Section>
             <Section id="gozlemler" title="Gözlemler" count={ws.observations.length}>
               {ws.observations.length === 0 && <p className="text-text-tertiary">Bu iddialar bir gözlemden gelmiyor, elle girilmiş.</p>}
               <CappedList
@@ -327,15 +306,11 @@ function CappedList<T>({ items, render }: { items: T[]; render: (item: T) => Rea
 }
 
 /** Hipotez ve durumunu belirleyen kanıtlar: "neden çürütüldü" sorusunun cevabı satırın altındadır. */
-function HypothesisRow({ hypothesis, revision, readOnly, onChanged }: { hypothesis: Hypothesis; revision: string; readOnly: boolean; onChanged: () => void }) {
+function HypothesisRow({ hypothesis, links, error, readOnly, onChanged }: { hypothesis: Hypothesis; links?: HypothesisEvidenceLink[]; error: Error | null; readOnly: boolean; onChanged: () => void }) {
   const toast = useToast();
-  const { data: links, error, reload } = useApi(() => api.investigations.hypothesisEvidence(hypothesis.id), [hypothesis.id, revision]);
-  const changed = () => {
-    reload();
-    onChanged();
-  };
+  const changed = onChanged;
   return (
-    <li className="py-3.5">
+    <li data-kol={`hipotez/${hypothesis.id}`} className="-mx-4 px-4 py-3.5 sm:-mx-6 sm:px-6">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <p className="min-w-0 flex-1 basis-72 leading-snug text-pretty break-words">{hypothesis.text}</p>
         <div className="flex items-center gap-3">

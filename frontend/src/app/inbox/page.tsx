@@ -15,7 +15,9 @@ import { PRIORITY_COLOR_VAR, PRIORITY_LABEL_TR, PRIORITY_ORDER, PriorityBadge } 
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SkeletonRows } from "@/components/ui/skeleton";
+import { CONFIDENCE_LABEL_TR } from "@/components/provenance/confidence";
+import { ConfidenceExplain } from "@/components/provenance/confidence-explain";
+import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state";
 import { TabCount, Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
@@ -311,6 +313,8 @@ function InboxDetail({ item }: { item: InboxItem }) {
         </p>
       </div>
 
+      {typeof d.claim_id === "string" && <ClaimNotice claimId={d.claim_id} />}
+
       {failure && (
         <section>
           <h3 className="section-title mb-2">Neden başarısız oldu</h3>
@@ -364,5 +368,23 @@ function InboxDetail({ item }: { item: InboxItem }) {
         </section>
       )}
     </>
+  );
+}
+
+/** Bildirimin söz ettiği iddia: metni ve puanının bugünkü hesabı. */
+function ClaimNotice({ claimId }: { claimId: string }) {
+  const { data: claim, error, reload } = useApi(() => api.claims.get(claimId), [claimId]);
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (!claim) return <Skeleton className="h-64 w-full" />;
+  return (
+    <section className="flex flex-col gap-5">
+      <div>
+        <h3 className="field-label mb-1.5">{CONFIDENCE_LABEL_TR[claim.knowledge_state]} iddia</h3>
+        <Link href={`/claims/view?id=${encodeURIComponent(claim.id)}`} className="text-lg leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-4">
+          {firstLine(claim.text, 400)}
+        </Link>
+      </div>
+      <ConfidenceExplain claimId={claim.id} />
+    </section>
   );
 }

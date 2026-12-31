@@ -8,6 +8,7 @@ import { fmtInt } from "@/lib/format";
 import type { GraphEdge, GraphNode } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { Page, PageHeader, Section } from "@/components/desk/page";
+import { KimeBagli } from "@/components/havza/kime-bagli";
 import { ForceGraph } from "@/components/graph/force-graph";
 import { Button } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choice";
@@ -24,6 +25,7 @@ const EDGE_GROUPS: { kind: GraphEdge["kind"]; title: string }[] = [
 export default function GraphPage() {
   const router = useRouter();
   const { data, error, loading, reload } = useApi(() => api.entities.graph(), []);
+  const [mode, setMode] = useState<"focus" | "net">("focus");
   const [filter, setFilter] = useState<"connected" | "all">("connected");
 
   const view = useMemo(() => {
@@ -51,6 +53,18 @@ export default function GraphPage() {
       />
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <Choices
+          label="Görünüm"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "focus", label: "Tek kayıt" },
+            { value: "net", label: "Bütün ağ" },
+          ]}
+        />
+        {mode === "net" ? <Legend /> : <p className="text-sm text-text-tertiary">Kalın kol: ilişkiye güvenin yüksek. Noktalı: aynı varlık sayılan. Bir komşuya bas, odak ona geçsin.</p>}
+      </div>
+      {mode === "net" && (
+        <Choices
           label="Gösterilen kayıtlar"
           value={filter}
           onChange={setFilter}
@@ -59,16 +73,15 @@ export default function GraphPage() {
             { value: "all", label: "Hepsi", count: data?.nodes.length },
           ]}
         />
-        <Legend />
-      </div>
+      )}
       {loading && !data && <Skeleton className="h-[420px] w-full" />}
       {error && <ErrorState error={error} onRetry={reload} />}
       {data && view.nodes.length === 0 && <EmptyState title="Gösterilecek bağ yok" description="İlişki adaylarından ilk bağı kur ya da bir olaya varlık bağla." />}
       {view.nodes.length > 0 && (
         <>
-          <ForceGraph data={view} onSelect={(n) => router.push(hrefOf(n))} />
+          {mode === "focus" ? <KimeBagli data={view} /> : <ForceGraph data={view} onSelect={(n) => router.push(hrefOf(n))} />}
           {/* Çizim tek erişim yolu değil: aynı bağlar liste olarak da okunur. */}
-          <div className="grid gap-x-12 gap-y-8 xl:grid-cols-2">
+          <div className="grid items-start gap-5 xl:grid-cols-2">
             {EDGE_GROUPS.map(({ kind, title }) => {
               const edges = view.edges.filter((e) => e.kind === kind && byId.has(e.source) && byId.has(e.target));
               if (!edges.length) return null;

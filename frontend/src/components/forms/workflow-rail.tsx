@@ -15,21 +15,21 @@ const STEPS: { key: WorkflowStep; label: string; href: string }[] = [
 ];
 
 /** Soruşturmanın adımları. İlerleme çubuğu değil kontrol listesi: adımlar sırayla dolmak zorunda
- * değildir, şerit "neresi boş" sorusunu cevaplar ve o bölüme götürür. */
+ * değildir. Dolan adımın yatağı açık, boş kalanı taralıdır; şerit "neresi boş" sorusunu cevaplar ve o
+ * bölüme götürür. */
 export function WorkflowRail({ steps }: { steps: Record<WorkflowStep, boolean> }) {
   return (
-    <nav aria-label="Soruşturma adımları" className="overflow-x-auto">
-      <ol className="flex min-w-max">
-        {STEPS.map((s, i) => {
+    <nav aria-label="Soruşturma adımları">
+      <ol className="grid grid-cols-5 gap-x-0.5 gap-y-2 lg:grid-cols-10">
+        {STEPS.map((s) => {
           const done = steps[s.key];
           return (
-            <li key={s.key} className="relative flex-1">
-              {i > 0 && <span aria-hidden className="absolute top-[0.8125rem] right-1/2 left-[-50%] h-px bg-line" />}
-              <a href={s.href} className="group flex min-w-22 flex-col items-center gap-1.5 px-2 pt-2 pb-1 text-sm">
-                <span aria-hidden className={cn("relative size-2.5 border", done ? "border-foreground bg-foreground" : "border-line-strong bg-background")} />
-                <span className={cn("font-display group-hover:underline group-hover:underline-offset-3", done ? "text-foreground" : "text-text-tertiary")}>
+            <li key={s.key}>
+              <a href={s.href} className="group block py-1 text-sm">
+                <span aria-hidden className={cn("block h-2.5", done ? "bg-yatak" : "dolgu-eksik")} />
+                <span className={cn("mt-1.5 block group-hover:underline group-hover:underline-offset-3", done ? "text-text-secondary" : "font-medium text-foreground")}>
                   {s.label}
-                  <span className="sr-only">{done ? ", dolu" : ", boş"}</span>
+                  <span className={done ? "sr-only" : "font-normal text-text-tertiary"}>{done ? ", dolu" : " boş"}</span>
                 </span>
               </a>
             </li>

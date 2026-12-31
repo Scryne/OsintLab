@@ -14,7 +14,10 @@ import { EVIDENCE_TYPES } from "@/components/forms/evidence-source";
 import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
 import { TypeCombo } from "@/components/forms/type-combo";
 import { isImagePath, MediaPanel } from "@/components/pivot/media-panel";
-import { ConfidenceBadge } from "@/components/provenance/confidence";
+import { useBasis } from "@/lib/basis";
+import { Akis } from "@/components/havza/akis";
+import { Savak } from "@/components/havza/savak";
+import { Puan } from "@/components/provenance/confidence";
 import { DocumentFingerprint } from "@/components/provenance/document-fingerprint";
 import { InjectionWarning } from "@/components/provenance/injection-warning";
 import { Button } from "@/components/ui/button";
@@ -44,6 +47,7 @@ function Vault() {
   const [live, setLive] = useState(false);
   const { data, error, loading, reload } = useApi(() => api.evidence.list(), [], { pollMs: live ? 1500 : undefined });
   const [query, setQuery] = useState("");
+  const flow = useRef<HTMLDivElement>(null);
   const busy = (data ?? []).filter(isBusy).length;
   if (live !== busy > 0) setLive(busy > 0);
 
@@ -79,7 +83,7 @@ function Vault() {
         }
       />
       {busy > 0 && (
-        <p role="status" className="border-l-2 border-line-strong pl-3 text-text-secondary">
+        <p role="status" className="rounded-lg bg-[#ffffff0f] px-4 py-3 text-text-secondary">
           {fmtInt(busy)} belge işleniyor, liste kendiliğinden yenilenir.
         </p>
       )}
@@ -89,11 +93,28 @@ function Vault() {
       {data && rows.length === 0 && (
         <EmptyState title={query || only ? "Eşleşen kanıt yok" : "Henüz kanıt yok"} description={query ? "Aramayı gevşet." : "Bir belge ya da görsel yükle, sonra desteklediği iddiaya bağla."} />
       )}
-      <ul className="-mt-4 divide-y divide-line">
-        {rows.map((item) => (
-          <Item key={item.id} item={item} onChanged={reload} />
-        ))}
-      </ul>
+      {/* Belgenin payı bağlandığı iddianın kanıt dolgusuna akar; çürüten belge mercandır. */}
+      <div ref={flow} className="relative">
+        <ul className="flex flex-col gap-3">
+          {rows.map((item) => (
+            <Item key={item.id} item={item} onChanged={reload} />
+          ))}
+        </ul>
+        <Akis
+          kap={flow}
+          className="max-lg:hidden"
+          kollar={rows.flatMap((e) =>
+            e.linked_claims.map((c, i) => ({
+              from: `belge/${e.id}`,
+              to: c.stance === "CONTRADICTS" ? `iddia/${e.id}/${c.claim_id}` : `iddia/${e.id}/${c.claim_id}/evidence`,
+              color: c.stance === "CONTRADICTS" ? "var(--karsi)" : "var(--belge)",
+              w: Math.max(4, 28 / e.linked_claims.length),
+              dy: (i - (e.linked_claims.length - 1) / 2) * (32 / e.linked_claims.length),
+              wTo: 10,
+            }))
+          )}
+        />
+      </div>
     </Page>
   );
 }
@@ -142,11 +163,13 @@ function Item({ item, onChanged }: { item: EvidenceVaultItem; onChanged: () => v
   const st = item.extraction_status;
   const name = item.file_path?.match(STORED)?.[1] ?? item.file_path;
   const image = isImagePath(item.file_path);
+  const basis = useBasis(item.linked_claims.map((c) => ({ id: c.claim_id, confidence: c.confidence })));
   const read = st === "DONE" || st === "NO_TEXT_LAYER";
   return (
-    <li className="py-5">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 flex-1 basis-80">
+    <li className="satir-sanal grid gap-x-28 gap-y-4 rounded-xl bg-[#ffffff0a] p-4 sm:p-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div data-kol={`belge/${item.id}`} className="min-w-0 self-start">
+      <div className="flex flex-col gap-3">
+        <div className="min-w-0">
           <h2 className="font-medium break-all">{name ?? "Dosya adı yok"}</h2>
           <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-text-tertiary">
             <span className="text-text-secondary">{item.evidence_type}</span>
@@ -200,17 +223,24 @@ function Item({ item, onChanged }: { item: EvidenceVaultItem; onChanged: () => v
       <div className="mt-2">
         {image ? <MediaPanel evidenceId={item.id} /> : read && <DocumentFingerprint evidenceId={item.id} />}
       </div>
+      </div>
       {item.linked_claims.length === 0 ? (
-        <p className="mt-2 text-sm text-text-tertiary">Hiçbir iddiaya bağlı değil, bu haliyle hiçbir puanı etkilemiyor.</p>
+        <p className="text-sm text-text-tertiary">Hiçbir iddiaya bağlı değil, bu haliyle hiçbir puanı etkilemiyor.</p>
       ) : (
-        <ul className="mt-3 flex flex-col gap-2 border-l border-line pl-4">
+        <ul className="flex flex-col gap-4">
           {item.linked_claims.map((c) => (
-            <li key={`${c.claim_id}-${c.stance}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <span className="w-20 shrink-0 text-sm text-text-tertiary">{c.stance === "CONTRADICTS" ? "çürütüyor" : "destekliyor"}</span>
-              <Link href={`/claims/view?id=${encodeURIComponent(c.claim_id)}`} className="min-w-0 flex-1 basis-60 leading-snug break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
-                {c.headline}
-              </Link>
-              <ConfidenceBadge claimId={c.claim_id} state={c.knowledge_state} confidence={c.confidence} />
+            <li key={`${c.claim_id}-${c.stance}`} className="flex items-start gap-3.5">
+              <Savak kol={`iddia/${item.id}/${c.claim_id}`} confidence={c.confidence} basis={basis.get(c.claim_id)} contradicted={c.knowledge_state === "CONTRADICTED"} className="h-20 w-7" />
+              <div className="min-w-0 flex-1">
+                <Link href={`/claims/view?id=${encodeURIComponent(c.claim_id)}`} className="leading-snug break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                  {c.headline}
+                </Link>
+                <p className="mt-1 text-sm text-text-tertiary">
+                  {c.stance === "CONTRADICTS" ? "bu belge çürütüyor" : "bu belge destekliyor"}
+                  {c.source_name && `, kaynağı ${c.source_name}`}
+                </p>
+              </div>
+              <Puan state={c.knowledge_state} confidence={c.confidence} />
             </li>
           ))}
         </ul>

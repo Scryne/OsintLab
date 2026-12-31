@@ -133,9 +133,9 @@ export function Akis({ kap, kollar, className }: { kap: React.RefObject<HTMLElem
             d={s.d}
             fill="none"
             stroke={paint}
-            strokeWidth={s.kol.dotted ? 2.5 : (s.kol.w ?? 5)}
+            strokeWidth={s.kol.w ?? (s.kol.dotted ? 2.5 : 5)}
             strokeLinecap="round"
-            strokeDasharray={s.kol.dotted ? "0.1 7" : undefined}
+            strokeDasharray={s.kol.dotted ? `0.1 ${(s.kol.w ?? 2.5) * 1.9 + 2}` : undefined}
             opacity={s.kol.faded ? 0.22 : 1}
           />
         ) : (

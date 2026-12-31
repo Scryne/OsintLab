@@ -20,6 +20,7 @@
   --dogrulayan: #d470b8;
   --karsi: #ff9d8f;
   --karar: #f7f3d6;
+  --yatak: #7fb0ad;
   --karar-ink: #12313a;
   --tarama: repeating-linear-gradient(135deg, #ffffff2e 0 1.5px, #ffffff08 1.5px 6px);
 
@@ -134,6 +135,7 @@
   --color-belge: var(--belge);
   --color-dogrulayan: var(--dogrulayan);
   --color-karsi: var(--karsi);
+  --color-yatak: var(--yatak);
   --color-karar: var(--karar);
   --color-karar-ink: var(--karar-ink);
 
@@ -256,6 +258,12 @@
     --line: #12313a2e;
     --line-strong: #45656b;
     --confidence-contradicted-text: #a3301f;
+    --confidence-unknown-text: #45656b;
+    --confidence-observed-text: #45656b;
+    --confidence-reported-text: #2c4f57;
+    --confidence-supported-text: var(--karar-ink);
+    --confidence-corroborated-text: var(--karar-ink);
+    --confidence-high_confidence-text: var(--karar-ink);
     --priority-medium-text: #2c4f57;
     --priority-high-text: #a3301f;
     --priority-critical-text: #a3301f;

@@ -29,10 +29,10 @@ export function Td({ children, num, className, ...props }: React.ComponentProps<
 }
 
 /** Hücre altı küçük oran çubuğu: sütunun en büyüğüne göre. */
-export function CellBar({ value, max }: { value: number; max: number }) {
+export function CellBar({ value, max, className }: { value: number; max: number; className?: string }) {
   return (
     <span aria-hidden className="mt-1 ml-auto block h-1 w-16 overflow-hidden rounded-full bg-[#ffffff1a]">
-      <span className="block h-full rounded-full bg-text-tertiary" style={{ width: `${max && value ? Math.max(3, (value / max) * 100) : 0}%` }} />
+      <span className={cn("block h-full rounded-full bg-text-tertiary", className)} style={{ width: `${max && value ? Math.max(3, (value / max) * 100) : 0}%` }} />
     </span>
   );
 }

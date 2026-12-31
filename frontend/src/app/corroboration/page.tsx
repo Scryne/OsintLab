@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
+import { useBasis } from "@/lib/basis";
+import { cn } from "@/lib/utils";
+import { Akis } from "@/components/havza/akis";
+import { Savak, sonrasi } from "@/components/havza/savak";
 import { api } from "@/lib/api";
 import { errText, firstLine, fmtDate, fmtInt, fmtScore, restLines } from "@/lib/format";
 import { statusLabel } from "@/lib/labels";
@@ -10,7 +14,7 @@ import { useApi } from "@/lib/use-api";
 import type { CandidateClaim, CandidateKind, ClaimLinkBatchResult, CorroborationCandidate, ObservationCorroborationCandidate } from "@/lib/types";
 import { PageHeader, RawText } from "@/components/desk/page";
 import { DetailPane, ListRow, SelectionBar, Workbench, useListKeys, useSelection } from "@/components/desk/workbench";
-import { ConfidenceBadge, ConfidenceRuler, SUPPORTED_THRESHOLD } from "@/components/provenance/confidence";
+import { CONFIDENCE_LABEL_TR, SUPPORTED_THRESHOLD } from "@/components/provenance/confidence";
 import { ProvenanceBlock } from "@/components/provenance/provenance-label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -302,20 +306,50 @@ function Reasons({ reasons, overlap }: { reasons: string[]; overlap: number }) {
   );
 }
 
-function ClaimSide({ claim, projected }: { claim: CandidateClaim; projected: number | null }) {
+/** İki iddia karşı karşıya: her birinin kaynağı ötekinin bağımsız tanığı olur. Noktalı kol öneridir,
+ * kesik kenarlı dolgu bağ kurulursa gelecek paydır. */
+function Karsilikli({ candidate, linkable }: { candidate: CorroborationCandidate; linkable: boolean }) {
+  const root = useRef<HTMLDivElement>(null);
+  const sides = [
+    { claim: candidate.claim_a, projected: linkable ? candidate.projected_a : null, id: "a" },
+    { claim: candidate.claim_b, projected: linkable ? candidate.projected_b : null, id: "b" },
+  ];
+  const basis = useBasis(sides.map((s) => s.claim));
   return (
-    <div className="flex min-w-0 flex-col">
-      <Link href={`/claims/view?id=${encodeURIComponent(claim.id)}`} className="leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
-        {firstLine(claim.text)}
-      </Link>
-      <p className="mt-1.5 text-sm text-text-tertiary">
-        {claim.source_name}, {fmtDate(claim.valid_from)}
-      </p>
-      <ConfidenceRuler claimId={claim.id} labels={false} state={claim.knowledge_state} confidence={claim.confidence} projected={projected} className="mt-auto" />
-      <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm">
-        <ConfidenceBadge state={claim.knowledge_state} />
-        <Shift from={claim.confidence} to={projected} />
-      </p>
+    <div ref={root} className="relative grid grid-cols-2 gap-x-16 sm:gap-x-24">
+      {sides.map(({ claim, projected, id }) => (
+        <div key={id} className={cn("flex min-w-0 flex-col gap-4 xl:flex-row", id === "a" ? "items-end xl:flex-row-reverse xl:items-start xl:text-right" : "items-start")}>
+          <Savak
+            kol={id}
+            confidence={claim.confidence}
+            basis={basis.get(claim.id)}
+            after={sonrasi(basis.get(claim.id), claim.confidence, projected)}
+            contradicted={claim.knowledge_state === "CONTRADICTED"}
+            className="h-52 w-14 rounded-md"
+          />
+          <div className={cn("min-w-0 flex-1", id === "a" && "max-xl:self-start")}>
+            <p className="text-3xl leading-none font-medium whitespace-nowrap tabular-nums">
+              {fmtScore(projected ?? claim.confidence)}
+            </p>
+            <p className="mt-1.5 text-sm text-text-tertiary tabular-nums">{projected != null ? `bağlarsan, şimdi ${fmtScore(claim.confidence)}` : CONFIDENCE_LABEL_TR[claim.knowledge_state]}</p>
+            <Link href={`/claims/view?id=${encodeURIComponent(claim.id)}`} className="mt-3 block leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+              {firstLine(claim.text)}
+            </Link>
+            <p className="mt-1.5 text-sm text-text-tertiary">
+              {claim.source_name}, {fmtDate(claim.valid_from)}
+            </p>
+          </div>
+        </div>
+      ))}
+      {linkable && (
+        <Akis
+          kap={root}
+          kollar={[
+            { from: "a/source_quality", to: "b/independence", color: "var(--bagimsiz)", colorFrom: "var(--kaynak)", dotted: true, w: 7 },
+            { from: "a/independence", to: "b/source_quality", color: "var(--kaynak)", colorFrom: "var(--bagimsiz)", dotted: true, w: 7 },
+          ]}
+        />
+      )}
     </div>
   );
 }
@@ -363,10 +397,7 @@ function PairDetail({
           {duplicate && " Aynı haberin iki kaydıysa yinelemeyi kapatabilirsin."}
         </p>
       )}
-      <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
-        <ClaimSide claim={candidate.claim_a} projected={linkable ? candidate.projected_a : null} />
-        <ClaimSide claim={candidate.claim_b} projected={linkable ? candidate.projected_b : null} />
-      </div>
+      <Karsilikli candidate={candidate} linkable={linkable} />
       <Reasons reasons={candidate.reasons} overlap={candidate.rare_overlap} />
     </DetailPane>
   );
@@ -374,6 +405,8 @@ function PairDetail({
 
 function ObservationDetail({ candidate, busy, onPromote }: { candidate: ObservationCorroborationCandidate; busy: boolean; onPromote: () => void }) {
   const body = restLines(candidate.observation_text);
+  const root = useRef<HTMLDivElement>(null);
+  const basis = useBasis(candidate.claim_confidence != null ? [{ id: candidate.claim_id, confidence: candidate.claim_confidence }] : []);
   return (
     <DetailPane
       actions={
@@ -398,33 +431,47 @@ function ObservationDetail({ candidate, busy, onPromote }: { candidate: Observat
       }
     >
       <h2 className="font-display text-xl font-medium max-lg:pr-10">Bekleyen bir gözlem bu iddiayı doğrulayabilir</h2>
-      <section>
-        <h3 className="field-label mb-1.5">İddia</h3>
-        <Link href={`/claims/view?id=${encodeURIComponent(candidate.claim_id)}`} className="leading-snug text-pretty hover:underline hover:decoration-line-strong hover:underline-offset-3">
-          {firstLine(candidate.claim_text)}
-        </Link>
-        <p className="mt-1 text-sm text-text-tertiary">{candidate.claim_source_name}</p>
-        {candidate.claim_knowledge_state && candidate.claim_confidence != null && (
-          <ConfidenceRuler claimId={candidate.claim_id} state={candidate.claim_knowledge_state} confidence={candidate.claim_confidence} projected={candidate.projected_confidence} />
-        )}
-        <p className="mt-1">
-          <Shift from={candidate.claim_confidence} to={candidate.projected_confidence} />
-        </p>
-      </section>
-      <section>
-        <h3 className="field-label mb-1.5">Gözlem</h3>
-        <p className="leading-snug text-pretty">{firstLine(candidate.observation_text)}</p>
-        <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-text-tertiary">
-          {candidate.suggested_source_name ?? candidate.observation_host ?? "Kaynağı çözülemedi"}
-          {candidate.observation_url && (
-            <a href={candidate.observation_url} target="_blank" rel="noreferrer noopener" className="link inline-flex items-center gap-1">
-              Sayfayı aç
-              <ExternalLink aria-hidden className="size-3" />
-            </a>
+      <div ref={root} className="relative grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-14 sm:gap-x-20">
+        <section data-kol="gozlem" className="min-w-0 self-start">
+          <h3 className="field-label mb-1.5">Bekleyen gözlem</h3>
+          <p className="leading-snug text-pretty break-words">{firstLine(candidate.observation_text)}</p>
+          <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-text-tertiary">
+            {candidate.suggested_source_name ?? candidate.observation_host ?? "Kaynağı çözülemedi"}
+            {candidate.observation_url && (
+              <a href={candidate.observation_url} target="_blank" rel="noreferrer noopener" className="link inline-flex items-center gap-1">
+                Sayfayı aç
+                <ExternalLink aria-hidden className="size-3" />
+              </a>
+            )}
+            {candidate.observation_dismissed && <span className="text-priority-medium-text">Daha önce elenmişti</span>}
+          </p>
+        </section>
+        <section className="flex min-w-0 items-start gap-4 max-sm:flex-col">
+          {candidate.claim_confidence != null && (
+            <Savak
+              kol="iddia"
+              confidence={candidate.claim_confidence}
+              basis={basis.get(candidate.claim_id)}
+              after={sonrasi(basis.get(candidate.claim_id), candidate.claim_confidence, candidate.projected_confidence)}
+              contradicted={candidate.claim_knowledge_state === "CONTRADICTED"}
+              className="h-52 w-14 rounded-md"
+            />
           )}
-          {candidate.observation_dismissed && <span className="text-priority-medium-text">Daha önce elenmişti</span>}
-        </p>
-        {body && <RawText className="mt-3 max-h-64 overflow-y-auto">{body}</RawText>}
+          <div className="min-w-0 flex-1">
+            <h3 className="field-label mb-1.5">İddia</h3>
+            <p className="text-3xl leading-none font-medium tabular-nums">{fmtScore(candidate.projected_confidence ?? candidate.claim_confidence)}</p>
+            {candidate.projected_confidence != null && <p className="mt-1.5 text-sm text-text-tertiary tabular-nums">doğruluyorsa, şimdi {fmtScore(candidate.claim_confidence)}</p>}
+            <Link href={`/claims/view?id=${encodeURIComponent(candidate.claim_id)}`} className="mt-3 block leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+              {firstLine(candidate.claim_text)}
+            </Link>
+            <p className="mt-1.5 text-sm text-text-tertiary">{candidate.claim_source_name}</p>
+          </div>
+        </section>
+        {candidate.projected_confidence != null && <Akis kap={root} kollar={[{ from: "gozlem", to: "iddia/independence", color: "var(--bagimsiz)", colorFrom: "var(--kaynak)", dotted: true, w: 7 }]} />}
+      </div>
+      <section>
+        <h3 className="field-label mb-1.5">Gözlemin metni</h3>
+        {body && <RawText className="max-h-64 overflow-y-auto">{body}</RawText>}
       </section>
       <Reasons reasons={candidate.reasons} overlap={candidate.rare_overlap} />
     </DetailPane>
