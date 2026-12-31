@@ -237,7 +237,7 @@ function Inbox() {
                 }}
                 lead={<span aria-hidden className="mt-1.5 block size-2" style={{ backgroundColor: PRIORITY_COLOR_VAR[item.priority], opacity: item.status === "NEW" ? 1 : 0.45 }} />}
               >
-                <span className={`line-clamp-2 leading-snug break-words ${item.status === "NEW" ? "" : "text-text-secondary"}`}>{firstLine(item.title)}</span>
+                <span className={`line-clamp-2 leading-snug wrap-anywhere ${item.status === "NEW" ? "" : "text-text-secondary"}`}>{firstLine(item.title)}</span>
                 <span className="mt-1 flex flex-wrap gap-x-2.5 text-sm text-text-tertiary">
                   <span>{statusLabel("inboxItem", item.item_type)}</span>
                   <span>{fmtRelative(item.created_at)}</span>
@@ -304,7 +304,7 @@ function InboxDetail({ item }: { item: InboxItem }) {
           {statusLabel("inboxItem", item.item_type)}
           <span className="text-text-tertiary">{fmtDateTime(item.created_at)}</span>
         </p>
-        <h2 className="mt-3 font-display text-xl leading-snug font-medium text-pretty break-words">{item.title}</h2>
+        <h2 className="mt-3 font-display text-xl leading-snug font-medium text-pretty wrap-anywhere">{item.title}</h2>
         <p className="mt-3 flex flex-wrap gap-x-5 text-text-secondary">
           {target && (
             <Link href={target.href(item.target_id)} className="link">
@@ -367,7 +367,7 @@ function InboxDetail({ item }: { item: InboxItem }) {
           {Boolean(d.module_label ?? d.module) && <p className="text-sm text-text-tertiary">{String(d.module_label ?? d.module)}</p>}
           <ul className="divide-y divide-line">
             {changes.map((c) => (
-              <li key={c.code + c.text} className="py-2 font-mono text-xs leading-relaxed break-words">
+              <li key={c.code + c.text} className="py-2 font-mono text-xs leading-relaxed wrap-anywhere">
                 {c.text}
               </li>
             ))}
@@ -387,7 +387,7 @@ function ClaimNotice({ claimId }: { claimId: string }) {
     <section className="flex flex-col gap-5">
       <div>
         <h3 className="field-label mb-1.5">{CONFIDENCE_LABEL_TR[claim.knowledge_state]} iddia</h3>
-        <Link href={`/claims/view?id=${encodeURIComponent(claim.id)}`} className="text-lg leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-4">
+        <Link href={`/claims/view?id=${encodeURIComponent(claim.id)}`} className="text-lg leading-snug text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-4">
           {firstLine(claim.text, 400)}
         </Link>
       </div>

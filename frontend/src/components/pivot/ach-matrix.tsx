@@ -79,7 +79,7 @@ export function AchMatrix({ investigationId, revision, readOnly, onChanged }: { 
             {data.evidence.map((e) => (
               <tr key={e.id} className="border-b border-line align-top">
                 <th scope="row" className="max-w-64 min-w-44 py-2.5 pr-4 font-normal">
-                  <span className="block break-words">{fileName(e.name)}</span>
+                  <span className="block wrap-anywhere">{fileName(e.name)}</span>
                   <span className="text-sm text-text-tertiary">{e.diagnostic ? e.evidence_type : `${e.evidence_type}, ayırt edici değil`}</span>
                 </th>
                 {hyps.map((h) => {

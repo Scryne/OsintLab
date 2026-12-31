@@ -28,7 +28,7 @@ function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
       {shown.map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="field-label pt-0.5">{k}</dt>
-          <dd className="min-w-0 break-words">{v}</dd>
+          <dd className="min-w-0 wrap-anywhere">{v}</dd>
         </div>
       ))}
     </dl>

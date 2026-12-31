@@ -104,7 +104,7 @@ export function DosyaAkisi({ ws, belgeHipotez, children }: { ws: InvestigationWo
                 href={`/sources/${s.id}`}
                 className={cn("flex min-h-9 items-center gap-2.5 rounded-md py-1 pl-1.5 leading-tight hover:bg-[#ffffff0d] max-lg:min-h-11 lg:justify-end lg:text-right", feeds.has(s.id) ? "font-medium text-foreground" : "text-text-secondary")}
               >
-                <span className="min-w-0 break-words">
+                <span className="min-w-0 wrap-anywhere">
                   {s.name}
                   <span className="sr-only">
                     , güvenilirlik {fmtScore(s.reliability)}, {perSource.get(s.id) ?? 0} iddia
@@ -148,7 +148,7 @@ export function DosyaAkisi({ ws, belgeHipotez, children }: { ws: InvestigationWo
                 >
                   <Savak kol={`olgu/${o.id}`} confidence={o.head.confidence} basis={basis.get(o.head.id)} contradicted={o.head.knowledge_state === "CONTRADICTED"} className={cn("w-6", on ? "h-20" : "h-12")} />
                   <span className="min-w-0 flex-1">
-                    <span className={cn("block leading-snug text-pretty break-words", on && "font-medium", o.head.superseded && "text-text-tertiary line-through")}>{o.head.headline}</span>
+                    <span className={cn("block leading-snug text-pretty wrap-anywhere", on && "font-medium", o.head.superseded && "text-text-tertiary line-through")}>{o.head.headline}</span>
                     <span className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-text-tertiary">
                       {n > 1 ? `${n} kaynak söylüyor` : "tek kaynak"}
                       {o.members.some((m) => m.is_finding) && <span className="font-medium text-text-secondary">Bulgu</span>}
@@ -193,14 +193,14 @@ function Kayit({
   const names = new Map(ws.sources.map((s) => [s.id, s.name]));
   return (
     <section aria-label="Seçili olgu" data-kol="kayit" className={cn("panel p-5", className)}>
-      <h3 className="text-lg leading-snug font-medium text-pretty break-words">{olgu.head.headline}</h3>
+      <h3 className="text-lg leading-snug font-medium text-pretty wrap-anywhere">{olgu.head.headline}</h3>
       <ul className="mt-3 flex flex-col gap-1">
         {olgu.members.map((m, i) => (
           <li key={m.id} className="flex items-center gap-3">
             <Savak yatay confidence={m.confidence} basis={basis.get(m.id)} contradicted={m.knowledge_state === "CONTRADICTED"} className="w-24" />
             <span className="w-9 shrink-0 font-semibold tabular-nums">{fmtScore(m.confidence)}</span>
             <Link href={`/claims/view?id=${encodeURIComponent(m.id)}`} title={m.headline} className="flex min-h-8 min-w-0 flex-1 items-center leading-snug hover:underline hover:underline-offset-3 max-lg:min-h-11">
-              <span className="min-w-0 break-words">
+              <span className="min-w-0 wrap-anywhere">
                 {(m.source_id && names.get(m.source_id)) || "Kaynağı aç"}
                 <span className="text-sm text-text-tertiary">
                   {m.superseded ? ", yerini yenisi aldı" : i > 0 ? ", doğruluyor" : ""}
@@ -216,7 +216,7 @@ function Kayit({
           {docs.map((d) => (
             <li key={d.id} data-kol={`belge/${d.id}`} className="-mx-5 flex items-center gap-2.5 px-5">
               <Dolgu kind={d.against ? "karsi" : "evidence"} />
-              <Link href={`/evidence?id=${encodeURIComponent(d.id)}`} className="min-w-0 break-words hover:underline hover:underline-offset-3">
+              <Link href={`/evidence?id=${encodeURIComponent(d.id)}`} className="min-w-0 wrap-anywhere hover:underline hover:underline-offset-3">
                 {d.name}
               </Link>
               <span className="text-sm text-text-tertiary">{d.against ? "çürütüyor" : "destekliyor"}</span>

@@ -97,7 +97,7 @@ export function SearchablePicker(props: SearchablePickerProps) {
             const item = items.find((i) => i.id === sid);
             return (
               <li key={sid} className="flex min-h-10 items-center gap-2 rounded-md bg-[#ffffff17] py-1 pr-1 pl-2.5 text-base">
-                <span className="min-w-0 flex-1 break-words">
+                <span className="min-w-0 flex-1 wrap-anywhere">
                   {item?.label ?? "Yükleniyor…"}
                   {item?.sublabel && <span className="ml-2 text-sm text-text-secondary">{item.sublabel}</span>}
                 </span>
@@ -164,7 +164,7 @@ export function SearchablePicker(props: SearchablePickerProps) {
                 onClick={() => toggle(item.id)}
                 className={cn("flex cursor-pointer items-start justify-between gap-2 rounded-sm px-2 py-1.5 text-base", i === active && "bg-line")}
               >
-                <span className="min-w-0 break-words">
+                <span className="min-w-0 wrap-anywhere">
                   {item.label}
                   {item.sublabel && <span className="ml-2 text-sm text-text-tertiary">{item.sublabel}</span>}
                 </span>

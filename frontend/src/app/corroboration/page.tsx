@@ -279,8 +279,8 @@ function RowBody({ row }: { row: Row }) {
   return (
     <span className="flex items-start gap-4">
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-1 leading-snug break-words">{firstLine(first)}</span>
-        <span className="mt-0.5 line-clamp-1 leading-snug break-words text-text-secondary">{firstLine(second)}</span>
+        <span className="line-clamp-1 leading-snug wrap-anywhere">{firstLine(first)}</span>
+        <span className="mt-0.5 line-clamp-1 leading-snug wrap-anywhere text-text-secondary">{firstLine(second)}</span>
         <span className="mt-1 block truncate text-sm text-text-tertiary">{meta}</span>
       </span>
       <Shift from={from} to={to} />
@@ -332,7 +332,7 @@ function Karsilikli({ candidate, linkable }: { candidate: CorroborationCandidate
               {fmtScore(projected ?? claim.confidence)}
             </p>
             <p className="mt-1.5 text-sm text-text-tertiary tabular-nums">{projected != null ? `bağlarsan, şimdi ${fmtScore(claim.confidence)}` : CONFIDENCE_LABEL_TR[claim.knowledge_state]}</p>
-            <Link href={`/claims/view?id=${encodeURIComponent(claim.id)}`} className="mt-3 block leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+            <Link href={`/claims/view?id=${encodeURIComponent(claim.id)}`} className="mt-3 block leading-snug text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
               {firstLine(claim.text)}
             </Link>
             <p className="mt-1.5 text-sm text-text-tertiary">
@@ -434,7 +434,7 @@ function ObservationDetail({ candidate, busy, onPromote }: { candidate: Observat
       <div ref={root} className="relative grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-14 sm:gap-x-20">
         <section data-kol="gozlem" className="min-w-0 self-start">
           <h3 className="field-label mb-1.5">Bekleyen gözlem</h3>
-          <p className="leading-snug text-pretty break-words">{firstLine(candidate.observation_text)}</p>
+          <p className="leading-snug text-pretty wrap-anywhere">{firstLine(candidate.observation_text)}</p>
           <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-text-tertiary">
             {candidate.suggested_source_name ?? candidate.observation_host ?? "Kaynağı çözülemedi"}
             {candidate.observation_url && (
@@ -461,7 +461,7 @@ function ObservationDetail({ candidate, busy, onPromote }: { candidate: Observat
             <h3 className="field-label mb-1.5">İddia</h3>
             <p className="text-3xl leading-none font-medium tabular-nums">{fmtScore(candidate.projected_confidence ?? candidate.claim_confidence)}</p>
             {candidate.projected_confidence != null && <p className="mt-1.5 text-sm text-text-tertiary tabular-nums">doğruluyorsa, şimdi {fmtScore(candidate.claim_confidence)}</p>}
-            <Link href={`/claims/view?id=${encodeURIComponent(candidate.claim_id)}`} className="mt-3 block leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+            <Link href={`/claims/view?id=${encodeURIComponent(candidate.claim_id)}`} className="mt-3 block leading-snug text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
               {firstLine(candidate.claim_text)}
             </Link>
             <p className="mt-1.5 text-sm text-text-tertiary">{candidate.claim_source_name}</p>

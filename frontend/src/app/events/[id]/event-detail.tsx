@@ -101,7 +101,7 @@ export function EventDetail({ eventId }: { eventId: string }) {
                 {recall.related_entities.map((e) => (
                   <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
                     <span className="min-w-0">
-                      <Link href={`/entities/${e.id}`} className="font-medium break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                      <Link href={`/entities/${e.id}`} className="font-medium wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
                         {e.name}
                       </Link>
                       <span className="block text-sm text-text-tertiary">{entityTypeLabel(e.entity_type)}</span>

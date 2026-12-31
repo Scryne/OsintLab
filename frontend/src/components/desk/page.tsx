@@ -32,8 +32,8 @@ export function PageHeader({
             {back.label}
           </Link>
         )}
-        <h1 className="text-2xl leading-[1.15] font-medium text-balance break-words text-foreground md:text-[2rem]">{title}</h1>
-        {lead && <div className="mt-2.5 max-w-4xl leading-relaxed text-pretty text-text-secondary">{lead}</div>}
+        <h1 className="text-2xl leading-[1.15] font-medium text-balance wrap-anywhere text-foreground md:text-[2rem]">{title}</h1>
+        {lead && <div className="mt-2.5 max-w-4xl leading-relaxed wrap-anywhere text-pretty text-text-secondary">{lead}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -91,7 +91,7 @@ export function Facts({ items, className }: { items: { label: string; value: Rea
       {items.map((f) => (
         <div key={f.label} className="min-w-0">
           <dt className="field-label">{f.label}</dt>
-          <dd className="mt-1 text-base break-words text-foreground tabular-nums">{f.value}</dd>
+          <dd className="mt-1 text-base wrap-anywhere text-foreground tabular-nums">{f.value}</dd>
         </div>
       ))}
     </dl>
@@ -105,7 +105,7 @@ export function FactList({ items, className }: { items: { label: string; value: 
       {items.map((f) => (
         <div key={f.label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 py-2">
           <dt className="field-label pt-0.5">{f.label}</dt>
-          <dd className="text-base break-words text-foreground tabular-nums">{f.value}</dd>
+          <dd className="text-base wrap-anywhere text-foreground tabular-nums">{f.value}</dd>
         </div>
       ))}
     </dl>
@@ -117,7 +117,7 @@ export function Columns({ main, side }: { main: React.ReactNode; side: React.Rea
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="flex min-w-0 flex-col gap-5">{main}</div>
-      <aside className="flex min-w-0 flex-col gap-5">{side}</aside>
+      <aside aria-label="Kayıt bilgileri" className="flex min-w-0 flex-col gap-5">{side}</aside>
     </div>
   );
 }
@@ -127,7 +127,7 @@ export function RawText({ children, label = "Toplanan metin", className }: { chi
   return (
     <figure className={cn("untrusted rounded-lg", className)}>
       <figcaption className="px-4 pt-3 text-sm font-medium text-text-tertiary">{label}</figcaption>
-      <div className="px-4 pt-1.5 pb-4 leading-relaxed break-words whitespace-pre-wrap">{children}</div>
+      <div className="px-4 pt-1.5 pb-4 leading-relaxed wrap-anywhere whitespace-pre-wrap">{children}</div>
     </figure>
   );
 }

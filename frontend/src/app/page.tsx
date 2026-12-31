@@ -101,7 +101,7 @@ export default function DeskPage() {
             {queue.data?.items.map((i) => (
               <li key={i.id} className="flex items-start gap-5 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 leading-snug text-pretty break-words">{firstLine(i.raw_content)}</p>
+                  <p className="line-clamp-2 leading-snug text-pretty wrap-anywhere">{firstLine(i.raw_content)}</p>
                   <p className="mt-1 text-sm text-text-tertiary">
                     {i.story_hosts.length > 1 ? `${i.story_hosts.length} site` : (i.host ?? "elle girildi")}, {fmtRelative(i.observed_at ?? i.created_at)}
                   </p>
@@ -130,7 +130,7 @@ export default function DeskPage() {
             {urgent.map((item) => (
               <li key={item.id} className="flex items-start gap-5 py-3">
                 <div className="min-w-0 flex-1">
-                  <Link href={`/inbox?id=${encodeURIComponent(item.id)}`} className="line-clamp-2 leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                  <Link href={`/inbox?id=${encodeURIComponent(item.id)}`} className="line-clamp-2 leading-snug text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
                     {firstLine(item.title)}
                   </Link>
                   <p className="mt-1 text-sm text-text-tertiary">
@@ -239,7 +239,7 @@ function RecordSearch({ entities, events }: { entities: { id: string; name: stri
           {hits.map((h) => (
             <li key={h.key}>
               <Link href={h.href} className="flex items-baseline justify-between gap-3 rounded-md px-2.5 py-2 hover:bg-[#ffffff14] focus-visible:-outline-offset-2">
-                <span className="min-w-0 break-words">{h.title}</span>
+                <span className="min-w-0 wrap-anywhere">{h.title}</span>
                 <span className="shrink-0 text-sm text-text-tertiary">{h.kind}</span>
               </Link>
             </li>

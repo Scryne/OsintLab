@@ -85,7 +85,7 @@ export function InvestigationNarrative({
           </div>
         </div>
       ) : value ? (
-        <p className="max-w-3xl leading-relaxed break-words whitespace-pre-wrap">{value}</p>
+        <p className="max-w-3xl leading-relaxed wrap-anywhere whitespace-pre-wrap">{value}</p>
       ) : (
         <p className="max-w-2xl leading-relaxed text-pretty text-text-tertiary">{readOnly ? "Yazılmadan kapatıldı." : empty}</p>
       )}

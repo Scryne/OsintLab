@@ -289,7 +289,7 @@ export default function QueuePage() {
               >
                 <span className="flex items-start gap-4">
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 leading-snug break-words">{firstLine(item.raw_content)}</span>
+                    <span className="line-clamp-2 leading-snug wrap-anywhere">{firstLine(item.raw_content)}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-2.5 text-sm text-text-tertiary">
                       <span className="max-w-48 truncate">{item.host ?? item.from_evidence?.file_name ?? "elle girildi"}</span>
                       <span>{fmtRelative(item.observed_at ?? item.created_at)}</span>

@@ -41,7 +41,7 @@ export function ClaimRecord({ claim, onChanged, action }: { claim: ClaimRecordDa
         <div className="min-w-0 flex-1">
         <Link
           href={`/claims/view?id=${encodeURIComponent(claim.id)}`}
-          className={`leading-snug font-medium text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3 ${old ? "text-text-secondary" : ""}`}
+          className={`leading-snug font-medium text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3 ${old ? "text-text-secondary" : ""}`}
         >
           {firstLine(claim.text, 400)}
         </Link>

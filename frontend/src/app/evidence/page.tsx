@@ -232,7 +232,7 @@ function Item({ item, onChanged }: { item: EvidenceVaultItem; onChanged: () => v
             <li key={`${c.claim_id}-${c.stance}`} className="flex items-start gap-3.5">
               <Savak kol={`iddia/${item.id}/${c.claim_id}`} confidence={c.confidence} basis={basis.get(c.claim_id)} contradicted={c.knowledge_state === "CONTRADICTED"} className="h-20 w-7" />
               <div className="min-w-0 flex-1">
-                <Link href={`/claims/view?id=${encodeURIComponent(c.claim_id)}`} className="leading-snug break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                <Link href={`/claims/view?id=${encodeURIComponent(c.claim_id)}`} className="leading-snug wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
                   {c.headline}
                 </Link>
                 <p className="mt-1 text-sm text-text-tertiary">

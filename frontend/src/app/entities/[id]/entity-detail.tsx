@@ -239,7 +239,7 @@ function Timeline({ recall }: { recall: EntityRecall }) {
               <li key={i.kind + i.id} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 py-3">
                 <span className="text-right text-text-tertiary tabular-nums">{new Date(i.at).getDate()}</span>
                 <span className="min-w-0">
-                  <Link href={i.href} className="leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                  <Link href={i.href} className="leading-snug text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
                     {i.title}
                   </Link>
                   <span className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-text-tertiary">
@@ -280,7 +280,7 @@ function Mentions({ items }: { items: EntityRecall["mentioned_in"] }) {
         {items.map((m) => (
           <li key={m.id} className="py-3">
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
-              <Link href={`/claims/view?id=${encodeURIComponent(m.id)}`} className="min-w-0 flex-1 basis-72 leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+              <Link href={`/claims/view?id=${encodeURIComponent(m.id)}`} className="min-w-0 flex-1 basis-72 leading-snug text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
                 {firstLine(m.text)}
               </Link>
               <ConfidenceBadge state={m.knowledge_state} confidence={m.confidence} />

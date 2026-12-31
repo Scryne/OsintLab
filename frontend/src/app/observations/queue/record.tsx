@@ -106,8 +106,8 @@ export function QueueRecord({
     <div ref={root} className="relative grid gap-y-5 lg:h-full lg:grid-rows-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_21rem] xl:grid-rows-1 xl:gap-x-14">
       <form onSubmit={submit} data-kol="kayit" data-kol-kap className="relative flex min-h-0 min-w-0 flex-col lg:panel lg:overflow-y-auto lg:overscroll-contain">
         <div className="flex flex-1 flex-col gap-6 px-4 pt-6 pb-6 md:px-7">
-          <div className="max-lg:pr-10">
-            <h2 className="text-xl leading-snug font-medium text-pretty break-words">{firstLine(item.raw_content, 400)}</h2>
+          <div className="max-lg:pr-10 lg:max-xl:-order-2">
+            <h2 className="text-xl leading-snug font-medium text-pretty wrap-anywhere">{firstLine(item.raw_content, 400)}</h2>
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-secondary">
               {item.source_url ? (
                 <a href={item.source_url} target="_blank" rel="noreferrer noopener" title={item.source_url} className="link inline-flex items-center gap-1">
@@ -129,7 +129,11 @@ export function QueueRecord({
             </p>
           </div>
 
-          <InjectionWarning hits={item.injection_hits} />
+          {item.injection_hits?.length > 0 && (
+            <div className="lg:max-xl:-order-1">
+              <InjectionWarning hits={item.injection_hits} />
+            </div>
+          )}
 
           {result ? (
             <Promoted result={result} />
@@ -168,7 +172,12 @@ export function QueueRecord({
             </div>
           )}
 
-          {body && <Metin key={item.id} text={body} />}
+          {/* Yan sütun yokken panel alçalır: okunacak metin seçimlerin önüne geçer. */}
+          {body && (
+            <div className="lg:max-xl:-order-1">
+              <Metin key={item.id} text={body} />
+            </div>
+          )}
 
           {others > 0 && (
             <p className="text-sm leading-relaxed text-pretty text-text-secondary">
@@ -211,7 +220,7 @@ export function QueueRecord({
         <span aria-hidden data-kol="bag" className="pointer-events-none absolute top-60 right-0 h-10 w-px max-xl:hidden" />
       </form>
 
-      <aside data-kol-kap aria-label="Nereye bağlanır" className="flex min-h-0 min-w-0 flex-col gap-5 max-lg:px-4 max-lg:pb-6 lg:max-xl:grid lg:max-xl:max-h-56 lg:max-xl:grid-cols-2 lg:max-xl:gap-8 lg:overflow-y-auto lg:overscroll-contain xl:pr-1">
+      <aside data-kol-kap aria-label="Nereye bağlanır" className="flex min-h-0 min-w-0 flex-col gap-5 max-lg:px-4 max-lg:pb-6 lg:max-xl:grid lg:max-xl:max-h-44 lg:max-xl:grid-cols-2 lg:max-xl:gap-8 lg:overflow-y-auto lg:overscroll-contain xl:pr-1">
         <NewClaim source={source} share={share} result={result} />
         {targets.length > 0 && (
           <Targets
@@ -291,7 +300,7 @@ function Targets({
               <Savak kol={`hedef/${c.id}`} confidence={c.confidence} basis={basis.get(c.id)} contradicted={c.knowledge_state === "CONTRADICTED"} className="h-20 w-7" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start gap-3">
-                  <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="line-clamp-2 min-w-0 flex-1 leading-snug break-words hover:underline hover:underline-offset-3">
+                  <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="line-clamp-2 min-w-0 flex-1 leading-snug wrap-anywhere hover:underline hover:underline-offset-3">
                     {firstLine(c.text)}
                   </Link>
                   <Puan state={c.knowledge_state} confidence={c.confidence} className="[&>span:first-child]:text-lg" />
@@ -365,7 +374,7 @@ function Metin({ text }: { text: string }) {
   const [open, setOpen] = useState(!long);
   return (
     <section aria-label="Kaynağın metni">
-      <div className={cn("untrusted relative rounded-lg px-4 py-3.5 leading-relaxed break-words whitespace-pre-wrap", !open && "max-h-52 overflow-hidden [mask-image:linear-gradient(#000_70%,transparent)]")}>{text}</div>
+      <div className={cn("untrusted relative rounded-lg px-4 py-3.5 leading-relaxed wrap-anywhere whitespace-pre-wrap", !open && "max-h-52 overflow-hidden [mask-image:linear-gradient(#000_70%,transparent)]")}>{text}</div>
       {long && (
         <Button type="button" size="sm" variant="ghost" className="mt-1.5 -ml-2" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? "Metni kısalt" : `Metnin tamamı, ${fmtInt(text.length)} karakter`}

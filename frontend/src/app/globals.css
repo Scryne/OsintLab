@@ -192,6 +192,10 @@
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
+  /* Toplanan adlar ve adresler boşluksuz uzayabilir: metin nerede olursa olsun kırılır, sayfayı genişletmez. */
+  :is(main, [role="dialog"], [role="status"]) :is(h1, h2, h3, p, a, dd, li > span) {
+    overflow-wrap: anywhere;
+  }
   /* Düğme bir denetimdir: uzun basınca yazısı seçilmez. */
   button, [role="button"], [role="tab"] {
     -webkit-user-select: none;

@@ -158,7 +158,7 @@ export default function EntityCandidatesPage() {
                 lead={tab === "PENDING" ? <Checkbox checked={selection.has(c.key)} onCheckedChange={(on) => selection.toggle(c.key, on)} aria-label={`Adayı seç: ${c.name}`} /> : undefined}
               >
                 <span className="flex items-baseline justify-between gap-4">
-                  <span className="min-w-0 break-words">{c.name}</span>
+                  <span className="min-w-0 wrap-anywhere">{c.name}</span>
                   <span className="shrink-0 text-sm text-text-tertiary tabular-nums">
                     {c.source_count} kaynak, {c.claim_count} iddia
                   </span>
@@ -215,7 +215,7 @@ function CandidateDetail({
   return (
     <DetailPane>
       <div className="max-lg:pr-10">
-        <h2 className="font-display text-xl font-medium break-words">{candidate.name}</h2>
+        <h2 className="font-display text-xl font-medium wrap-anywhere">{candidate.name}</h2>
         <p className="mt-1.5 text-text-secondary">
           {candidate.source_count} kaynakta, {candidate.claim_count} iddiada geçiyor: {candidate.source_names.join(", ")}
         </p>

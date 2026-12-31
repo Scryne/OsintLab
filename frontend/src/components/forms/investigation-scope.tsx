@@ -79,7 +79,7 @@ export function InvestigationScope({
         {rows.map((r) => (
           <li key={r.id} className="flex items-center justify-between gap-3 py-2.5">
             <span className="min-w-0">
-              <Link href={r.href} className="font-medium break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+              <Link href={r.href} className="font-medium wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
                 {r.name}
               </Link>
               <span className="block text-sm text-text-tertiary">{r.type}</span>

@@ -186,7 +186,7 @@ function DorkBuilder() {
         ))}
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line pt-4">
-        <output className="min-w-0 flex-1 basis-72 font-mono text-xs break-words" aria-label="Kurulan sorgu">
+        <output className="min-w-0 flex-1 basis-72 font-mono text-xs wrap-anywhere" aria-label="Kurulan sorgu">
           {query || <span className="text-text-tertiary">Sorgu, alanları doldurdukça burada kurulur.</span>}
         </output>
         <div className="flex flex-wrap gap-1.5">

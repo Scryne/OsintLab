@@ -202,7 +202,7 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
               <ul className="-mt-3 divide-y divide-line">
                 {findings.data?.map((f) => (
                   <li key={f.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-3">
-                    <Link href={`/claims/view?id=${encodeURIComponent(f.id)}`} className={`min-w-0 flex-1 basis-72 leading-snug text-pretty break-words ${recordLink}`}>
+                    <Link href={`/claims/view?id=${encodeURIComponent(f.id)}`} className={`min-w-0 flex-1 basis-72 leading-snug text-pretty wrap-anywhere ${recordLink}`}>
                       {f.headline}
                     </Link>
                     <span className="flex flex-wrap items-center gap-3">
@@ -256,11 +256,11 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
                 items={ws.observations}
                 render={(o) => (
                   <li key={o.id} className="py-2.5">
-                    <Link href={`/observations?ids=${encodeURIComponent(o.id)}`} className={`leading-snug text-pretty break-words ${recordLink}`}>
+                    <Link href={`/observations?ids=${encodeURIComponent(o.id)}`} className={`block py-0.5 leading-snug text-pretty wrap-anywhere ${recordLink}`}>
                       {o.headline}
                     </Link>
                     {o.source_url && (
-                      <a href={o.source_url} target="_blank" rel="noreferrer noopener" className="block truncate text-sm text-text-tertiary hover:text-foreground">
+                      <a href={o.source_url} target="_blank" rel="noreferrer noopener" className="block truncate py-1 text-sm text-text-tertiary hover:text-foreground">
                         {hostOf(o.source_url)}
                       </a>
                     )}
@@ -274,7 +274,7 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
                 items={ws.evidence}
                 render={(e) => (
                   <li key={`${e.id}-${e.stance}`} className="py-2.5">
-                    <Link href={`/evidence?id=${encodeURIComponent(e.id)}`} className={`break-words ${recordLink}`}>
+                    <Link href={`/evidence?id=${encodeURIComponent(e.id)}`} className={`wrap-anywhere ${recordLink}`}>
                       {e.file_path ? fileName(e.file_path) : e.evidence_type}
                     </Link>
                     <span className="block text-sm text-text-tertiary">
@@ -313,7 +313,7 @@ function HypothesisRow({ hypothesis, links, error, readOnly, onChanged }: { hypo
   return (
     <li data-kol={`hipotez/${hypothesis.id}`} className="-mx-4 px-4 py-3.5 sm:-mx-6 sm:px-6">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-        <p className="min-w-0 flex-1 basis-72 leading-snug text-pretty break-words">{hypothesis.text}</p>
+        <p className="min-w-0 flex-1 basis-72 leading-snug text-pretty wrap-anywhere">{hypothesis.text}</p>
         <div className="flex items-center gap-3">
           <Badge variant="secondary">{statusLabel("hypothesis", hypothesis.status)}</Badge>
           {!readOnly && <HypothesisEvidenceDialog hypothesisId={hypothesis.id} onLinked={changed} />}
@@ -325,7 +325,7 @@ function HypothesisRow({ hypothesis, links, error, readOnly, onChanged }: { hypo
         <ul className="mt-2 flex flex-col gap-1">
           {links.map((l) => (
             <li key={l.evidence_id} className="flex flex-wrap items-center gap-x-3 text-sm text-text-secondary">
-              <span className="min-w-0 break-words">
+              <span className="min-w-0 wrap-anywhere">
                 {l.file_path ? fileName(l.file_path) : l.evidence_type} {statusLabel("stance", l.stance)}
               </span>
               {!readOnly && (

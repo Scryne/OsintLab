@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         İçeriğe geç
       </a>
       <div className="min-h-dvh max-lg:pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pl-26">
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-26 flex-col items-stretch lg:flex">
+        <aside aria-label="Kenar çubuğu" className="fixed inset-y-0 left-0 z-30 hidden w-26 flex-col items-stretch lg:flex">
           <Link href="/" aria-label="OsintLab, Masa" className="mx-auto mt-4 mb-3 flex size-12 items-center justify-center rounded-lg">
             <Mark className="size-10" />
           </Link>
@@ -127,11 +127,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={openPalette}
-              className="ml-auto flex h-10 w-56 shrink-0 items-center gap-2.5 rounded-md bg-[#0000002e] px-3 text-base text-text-secondary shadow-[inset_0_1px_3px_#0006] transition-colors hover:text-foreground"
+              className="ml-auto flex h-10 shrink-0 xl:w-56 items-center gap-2.5 rounded-md bg-[#0000002e] px-3 text-base text-text-secondary shadow-[inset_0_1px_3px_#0006] transition-colors hover:text-foreground"
             >
               <Search aria-hidden className="size-4" />
-              Ara ya da git
-              <Kbd className="ml-auto">Ctrl K</Kbd>
+              <span>
+                Ara<span className="max-xl:sr-only"> ya da git</span>
+              </span>
+              <Kbd className="ml-auto max-xl:hidden">Ctrl K</Kbd>
             </button>
             <PageHelpButton className="size-10" />
           </div>

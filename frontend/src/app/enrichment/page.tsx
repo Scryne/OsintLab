@@ -116,7 +116,7 @@ function Modules({ rows, reload }: { rows: EnrichmentModule[]; reload: () => voi
             <Td ad="Görünürlük">
               <OpsecBadge opsec={m.opsec} title={m.opsec_note} />
             </Td>
-            <Td ad="Nereye gider" className="min-w-40 font-mono text-xs leading-5 break-words text-text-secondary">
+            <Td ad="Nereye gider" className="min-w-40 font-mono text-xs leading-5 wrap-anywhere text-text-secondary">
               {m.hosts.length ? m.hosts.join(", ") : <span className="font-sans text-base">{m.opsec === "LOCAL" ? "Dışarı çıkmaz" : "Hedefin sunucusu"}</span>}
             </Td>
             <Td ad="Yanıtı saklar" num className="text-text-secondary">

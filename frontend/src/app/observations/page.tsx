@@ -152,16 +152,16 @@ function Row({ o, onChanged }: { o: Observation; onChanged: () => void }) {
       <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0 flex-1 basis-80">
-          <p className="leading-snug text-pretty break-words">{title}</p>
+          <p className="leading-snug text-pretty wrap-anywhere">{title}</p>
           <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-text-tertiary">
             <span>{fmtDateTime(o.observed_at ?? o.created_at)}</span>
             {o.source_url && (
-              <a href={o.source_url} target="_blank" rel="noreferrer noopener" className="text-text-secondary hover:text-foreground hover:underline">
+              <a href={o.source_url} target="_blank" rel="noreferrer noopener" className="inline-block py-0.5 text-text-secondary hover:text-foreground hover:underline">
                 {hostOf(o.source_url)}
               </a>
             )}
             {o.from_evidence && (
-              <Link href={`/evidence?id=${encodeURIComponent(o.from_evidence.evidence_id)}`} className="text-text-secondary hover:text-foreground hover:underline">
+              <Link href={`/evidence?id=${encodeURIComponent(o.from_evidence.evidence_id)}`} className="inline-block py-0.5 text-text-secondary hover:text-foreground hover:underline">
                 {o.from_evidence.file_name ?? "belge"}, {pages}
               </Link>
             )}

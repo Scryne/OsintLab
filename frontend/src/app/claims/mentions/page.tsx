@@ -145,7 +145,7 @@ export default function MentionsPage() {
                     />
                   }
                 >
-                  <span className="line-clamp-2 leading-snug break-words">{firstLine(g.text)}</span>
+                  <span className="line-clamp-2 leading-snug wrap-anywhere">{firstLine(g.text)}</span>
                   <span className="mt-1 block text-sm text-text-secondary">{g.candidates.map((c) => c.name).join(", ")}</span>
                 </ListRow>
               );
@@ -169,7 +169,7 @@ export default function MentionsPage() {
             }
           >
             <div className="max-lg:pr-10">
-              <h2 className="font-display text-xl leading-snug font-medium text-pretty break-words">
+              <h2 className="font-display text-xl leading-snug font-medium text-pretty wrap-anywhere">
                 <Link href={`/claims/view?id=${encodeURIComponent(current.claim_id)}`} className="hover:underline hover:decoration-line-strong hover:underline-offset-4">
                   {firstLine(current.text, 400)}
                 </Link>
@@ -188,7 +188,7 @@ export default function MentionsPage() {
                   return (
                     <li key={key} className="flex items-center gap-3 py-2.5">
                       <Checkbox checked={selection.has(key)} onCheckedChange={(on) => selection.toggle(key, on)} aria-label={`Bağ adayı: ${c.name}`} />
-                      <Link href={`/entities/${c.entity_id}`} className="min-w-0 flex-1 break-words hover:underline hover:decoration-line-strong hover:underline-offset-3">
+                      <Link href={`/entities/${c.entity_id}`} className="min-w-0 flex-1 wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
                         {c.name}
                         {/* Eşleşme diğer ad üzerinden geldiyse söylenir, yoksa öneri denetlenemez. */}
                         {c.matched_on !== c.name && <span className="ml-2 text-text-tertiary">metinde “{c.matched_on}”</span>}

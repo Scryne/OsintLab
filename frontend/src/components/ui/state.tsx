@@ -63,7 +63,7 @@ export function ErrorState({
       </div>
       {guess.hint && <p className="text-pretty text-text-secondary">{guess.hint}</p>}
       {/* Ham mesaj atılmıyor — teşhis için gerekiyor, ama artık ikincil. */}
-      {message && message !== guess.title && <p className="font-mono text-xs break-words text-text-tertiary">{message}</p>}
+      {message && message !== guess.title && <p className="font-mono text-xs wrap-anywhere text-text-tertiary">{message}</p>}
       {onRetry && (
         <Button size="sm" variant="outline" onClick={onRetry}>
           Tekrar dene

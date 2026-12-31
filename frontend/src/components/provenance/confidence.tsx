@@ -281,7 +281,7 @@ export function ClaimLine({
       <div className="min-w-0 flex-1">
         <Link
           href={`/claims/view?id=${encodeURIComponent(id)}`}
-          className={cn("leading-snug text-pretty break-words hover:underline hover:decoration-line-strong hover:underline-offset-3", superseded ? "text-text-tertiary line-through" : "text-foreground")}
+          className={cn("leading-snug text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3", superseded ? "text-text-tertiary line-through" : "text-foreground")}
         >
           {text}
         </Link>

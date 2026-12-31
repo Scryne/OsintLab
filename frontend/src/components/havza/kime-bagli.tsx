@@ -91,7 +91,7 @@ function Sahne({
         <Taraf title="Ona bağlananlar" side="sol" items={left} empty="Ona bağlanan yok" onPick={onPick} />
         <div data-kol="odak" className="secili-yuzey z-10 flex flex-col justify-center rounded-xl px-5 py-5 max-md:order-first md:min-h-(--boy)" style={{ "--boy": `${Math.max(total(left), total(right)) + 32}px` } as React.CSSProperties}>
           <span className="text-sm text-text-secondary">{typeOf(focus)}</span>
-          <h3 className="mt-0.5 text-xl leading-tight font-semibold text-balance break-words">{focus.label}</h3>
+          <h3 className="mt-0.5 text-xl leading-tight font-semibold text-balance wrap-anywhere line-clamp-6" title={focus.label}>{focus.label}</h3>
           <span className="mt-1.5 text-sm text-text-secondary tabular-nums">{fmtInt(incoming.length + outgoing.length)} bağ</span>
           <Link href={hrefOf(focus)} className="link mt-3 self-start text-sm font-medium">
             Kaydı aç
@@ -115,7 +115,7 @@ function Taraf({ title, side, items, empty, onPick }: { title: string; side: "so
   if (!items.length) return <p className={cn("text-text-tertiary", side === "sol" && "md:text-right")}>{empty}</p>;
   return (
     <section aria-label={title} className="min-w-0">
-      <h4 className={cn("mb-2 text-sm font-medium text-text-tertiary", side === "sol" && "md:text-right")}>{title}</h4>
+      <h3 className={cn("mb-2 text-sm font-medium text-text-tertiary", side === "sol" && "md:text-right")}>{title}</h3>
       <ul className="flex flex-col gap-1">
         {items.map((y) => (
           <li key={y.key} data-kol={`${side}/${y.key}`} className="relative">
@@ -124,7 +124,7 @@ function Taraf({ title, side, items, empty, onPick }: { title: string; side: "so
               onClick={() => onPick(y.node.id)}
               className={cn("flex min-h-11 w-full flex-col justify-center rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-[#ffffff14]", side === "sol" && "md:items-end md:text-right")}
             >
-              <span className="leading-snug font-medium break-words">{y.node.label}</span>
+              <span className="line-clamp-3 leading-snug font-medium wrap-anywhere">{y.node.label}</span>
               <span className="text-sm leading-snug text-text-tertiary">
                 {y.edge.label}
                 {y.edge.kind === "relation" && y.edge.confidence != null && <span className="tabular-nums">, güven {fmtScore(y.edge.confidence)}</span>}
@@ -153,9 +153,9 @@ function Secici({ nodes, active, onPick }: { nodes: GraphNode[]; active: string;
         {groups.length === 0 && <p className="px-2 py-3 text-text-tertiary">Eşleşen kayıt yok.</p>}
         {groups.map(([type, list]) => (
           <section key={type} aria-label={type} className="mb-3">
-            <h4 className="px-2.5 py-1 text-sm font-medium text-text-tertiary">
+            <h3 className="px-2.5 py-1 text-sm font-medium text-text-tertiary">
               {type} <span className="tabular-nums">{list.length}</span>
-            </h4>
+            </h3>
             <ul>
               {list.map((n) => (
                 <li key={n.id}>
@@ -165,7 +165,7 @@ function Secici({ nodes, active, onPick }: { nodes: GraphNode[]; active: string;
                     onClick={() => onPick(n.id)}
                     className={cn("flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1 text-left leading-snug max-lg:min-h-11", n.id === active ? "secili-yuzey font-medium" : "hover:bg-[#ffffff0d]")}
                   >
-                    <span className="min-w-0 break-words">{n.label}</span>
+                    <span className="line-clamp-3 min-w-0 wrap-anywhere">{n.label}</span>
                     <span className="text-sm text-text-tertiary tabular-nums">{n.degree}</span>
                   </button>
                 </li>

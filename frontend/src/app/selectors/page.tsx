@@ -254,7 +254,7 @@ function Extract({ onAdded }: { onAdded: () => void }) {
               />
               <div className="min-w-0">
                 <SelectorChip id={f.id} kind={f.kind} value={f.value} link={false} />
-                <p className="untrusted mt-1 line-clamp-2 px-2 py-1 break-words">{f.context}</p>
+                <p className="untrusted mt-1 line-clamp-2 px-2 py-1 wrap-anywhere">{f.context}</p>
               </div>
             </li>
           ))}

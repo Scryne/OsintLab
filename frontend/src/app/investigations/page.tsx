@@ -58,7 +58,7 @@ function Dosya({ item }: { item: Investigation }) {
   return (
     <li className="panel group relative grid gap-x-10 gap-y-4 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="min-w-0">
-        <h2 className="text-xl leading-snug font-medium text-pretty break-words">
+        <h2 className="text-xl leading-snug font-medium text-pretty wrap-anywhere">
           <Link href={`/investigations/${item.id}`} className="after:absolute after:inset-0 after:rounded-2xl group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-4">
             {item.research_question}
           </Link>

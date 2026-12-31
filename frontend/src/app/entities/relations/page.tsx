@@ -184,7 +184,7 @@ export default function RelationCandidatesPage() {
                 lead={<Checkbox checked={selection.has(pairKey(c))} onCheckedChange={(on) => selection.toggle(pairKey(c), on)} aria-label={`Çifti seç: ${c.a.name} ve ${c.b.name}`} />}
               >
                 <span className="flex items-baseline justify-between gap-4">
-                  <span className="min-w-0 break-words">
+                  <span className="min-w-0 wrap-anywhere">
                     {c.a.name} <span className="text-text-tertiary">ve</span> {c.b.name}
                   </span>
                   <span className="shrink-0 text-right text-sm text-text-tertiary tabular-nums">
@@ -216,7 +216,7 @@ function PairDetail({ pair, busy, onCreate, onReject }: { pair: RelationPairCand
       <div className="grid gap-x-8 gap-y-3 max-lg:pr-10 sm:grid-cols-2">
         {[pair.a, pair.b].map((e) => (
           <div key={e.entity_id}>
-            <Link href={`/entities/${e.entity_id}`} className="font-display text-xl font-medium break-words hover:underline hover:decoration-line-strong hover:underline-offset-4">
+            <Link href={`/entities/${e.entity_id}`} className="font-display text-xl font-medium wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-4">
               {e.name}
             </Link>
             <p className="text-sm text-text-tertiary">{entityTypeLabel(e.entity_type)}</p>
@@ -252,7 +252,7 @@ function PairDetail({ pair, busy, onCreate, onReject }: { pair: RelationPairCand
       </form>
       {pair.shared_events.length > 0 && (
         <section>
-          <h3 className="section-title mb-1">Ortak olaylar</h3>
+          <h2 className="section-title mb-1">Ortak olaylar</h2>
           <ul className="divide-y divide-line">
             {pair.shared_events.map((ev) => (
               <li key={ev.id} className="py-2">
@@ -265,7 +265,7 @@ function PairDetail({ pair, busy, onCreate, onReject }: { pair: RelationPairCand
         </section>
       )}
       {pair.evidence.length > 0 && <section>
-        <h3 className="section-title mb-1">Birlikte geçtikleri iddialar</h3>
+        <h2 className="section-title mb-1">Birlikte geçtikleri iddialar</h2>
         <ul className="divide-y divide-line">
           {pair.evidence.map((e) => (
             <li key={e.claim_id} className="py-2.5">

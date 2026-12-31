@@ -194,7 +194,7 @@ function Candidate({ candidate, types }: { candidate: EventCandidate; types: str
               />
               <Savak confidence={c.confidence} basis={basis.get(c.id)} contradicted={c.knowledge_state === "CONTRADICTED"} className="h-14 w-6" />
               <div className="min-w-0 flex-1">
-                <p className="leading-snug text-pretty break-words">{firstLine(c.text)}</p>
+                <p className="leading-snug text-pretty wrap-anywhere">{firstLine(c.text)}</p>
                 <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-text-tertiary">
                   {c.source_name}
                   {c.about_entity_name && <span>şu an {c.about_entity_name} hakkında</span>}

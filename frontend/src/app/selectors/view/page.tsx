@@ -280,7 +280,7 @@ function Seen({ data }: { data: SelectorDetail }) {
 }
 
 /** Toplanan metin güvenilmeyen veridir: yalnız gösterilir. */
-const Context = ({ text }: { text: string | null }) => (text ? <p className="untrusted mt-1.5 px-3 py-2 break-words">…{text}…</p> : null);
+const Context = ({ text }: { text: string | null }) => (text ? <p className="untrusted mt-1.5 px-3 py-2 wrap-anywhere">…{text}…</p> : null);
 
 function EntityLinks({ data, onChanged }: { data: SelectorDetail; onChanged: () => void }) {
   const toast = useToast();

@@ -23,7 +23,7 @@ export function InjectionWarning({ hits, compact = false }: { hits: InjectionHit
             {hits.slice(0, 4).map((h, i) => (
               <li key={`${h.where}-${i}`} className="untrusted rounded-md border border-dashed border-line-strong/60 px-2.5 py-2">
                 <span className="font-display text-xs text-text-tertiary">Güvenilmeyen içerik: {where(h.where)}</span>
-                <p className="mt-0.5 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">{h.snippet}</p>
+                <p className="mt-0.5 font-mono text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap">{h.snippet}</p>
               </li>
             ))}
           </ul>

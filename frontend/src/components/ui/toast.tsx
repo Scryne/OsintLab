@@ -81,7 +81,7 @@ function ToastRow({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number
         aria-hidden
         className={cn("mt-0.5 size-4 shrink-0", item.variant === "error" ? "text-priority-critical-text" : "text-text-secondary")}
       />
-      <span className="min-w-0 flex-1 break-words">
+      <span className="min-w-0 flex-1 wrap-anywhere">
         {item.message}
         {item.count > 1 && <span className="ml-1.5 text-text-tertiary tabular-nums">×{item.count}</span>}
       </span>

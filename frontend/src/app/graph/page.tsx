@@ -79,7 +79,7 @@ export default function GraphPage() {
       {data && view.nodes.length === 0 && <EmptyState title="Gösterilecek bağ yok" description="İlişki adaylarından ilk bağı kur ya da bir olaya varlık bağla." />}
       {view.nodes.length > 0 && (
         <>
-          {mode === "focus" ? <KimeBagli data={view} /> : <ForceGraph data={view} onSelect={(n) => router.push(hrefOf(n))} />}
+          {mode === "focus" ? <><h2 className="sr-only">Seçili kaydın bağları</h2><KimeBagli data={view} /></> : <ForceGraph data={view} onSelect={(n) => router.push(hrefOf(n))} />}
           {/* Çizim tek erişim yolu değil: aynı bağlar liste olarak da okunur. */}
           <div className="grid items-start gap-5 xl:grid-cols-2">
             {EDGE_GROUPS.map(({ kind, title }) => {
@@ -92,11 +92,11 @@ export default function GraphPage() {
                       const [s, t] = [byId.get(e.source)!, byId.get(e.target)!];
                       return (
                         <li key={`${e.source}-${e.target}-${e.label}`} className="flex flex-wrap items-baseline gap-x-2.5 py-2">
-                          <Link href={hrefOf(s)} className="font-medium hover:underline">
+                          <Link href={hrefOf(s)} className="inline-block py-0.5 font-medium hover:underline">
                             {s.label}
                           </Link>
                           <span className="text-text-tertiary">{e.label}</span>
-                          <Link href={hrefOf(t)} className="font-medium hover:underline">
+                          <Link href={hrefOf(t)} className="inline-block py-0.5 font-medium hover:underline">
                             {t.label}
                           </Link>
                         </li>
