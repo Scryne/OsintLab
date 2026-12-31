@@ -96,10 +96,10 @@ def test_ach_matrix_ranks_least_inconsistent(client, make_investigation):
 def test_admiralty_mapping():
     from app.admiralty import code
 
-    assert code(0.8, "CORROBORATED")["code"] == "B1"
-    assert code(0.95, "REPORTED")["code"] == "A3"
-    assert code(None, "CONTRADICTED")["code"] == "F5"
-    assert code(0.3, "OBSERVED")["code"] == "E6"
+    assert code(0.8, "CORROBORATED", independent=True)["code"] == "B1"
+    assert code(0.95, "REPORTED", independent=False)["code"] == "A3"
+    assert code(None, "CONTRADICTED", independent=True)["code"] == "F5"
+    assert code(0.3, "OBSERVED", independent=False)["code"] == "E6"
 
 
 def test_report_markdown_neutralises_structure_in_claim_text(client, make_investigation, make_source, make_claim):

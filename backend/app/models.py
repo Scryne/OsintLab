@@ -557,7 +557,11 @@ class SignalReason(BaseModel):
 class QueueItem(Observation):
     """Kuyruk satırı: gözlemin kendisi + neden bu sırada olduğu + kısa yol için öneriler."""
 
+    # 0-1 arasına sınırlı puan: eşikler ve süzgeçler bunu kullanır.
     signal_score: float
+    # Gerekçelerin sınırlanmamış toplamı. Sıra buna göre kurulur: güçlü kayıtların hepsi 1,00'de
+    # kırpılınca kısa listenin başı "en yeni" sırasına dönüyordu.
+    signal_total: float = 0.0
     signal_reasons: list[SignalReason] = Field(default_factory=list)
     matched_entities: list[dict] = Field(default_factory=list)
     # Hızlı promote'un "önerilir, kullanıcı onaylar" tarafı (Design Principle #7): sistem

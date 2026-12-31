@@ -147,7 +147,7 @@ def representatives(items: list) -> list:
     best: dict[str, object] = {}
     for item in items:
         current = best.get(item.story_id)
-        if current is None or (item.signal_score, item.created_at) > (current.signal_score, current.created_at):
+        if current is None or (item.signal_total, item.created_at) > (current.signal_total, current.created_at):
             best[item.story_id] = item
     chosen = {i.id for i in best.values()}
     return [i for i in items if i.id in chosen]
@@ -164,7 +164,7 @@ def shortlist(items: list, *, threshold: float) -> list:
         return []
     since = max(i.created_at for i in items) - timedelta(days=SHORTLIST_DAYS)
     picked, per_host, per_entity = [], Counter(), Counter()
-    ordered = sorted(representatives(items), key=lambda i: (-i.signal_score, -i.created_at.timestamp()))
+    ordered = sorted(representatives(items), key=lambda i: (-i.signal_total, -i.created_at.timestamp()))
     for item in ordered:
         if item.prior_decision == "DISMISSED" or not (
             any(r.code in _OWN_ENTRY_CODES for r in item.signal_reasons)

@@ -724,7 +724,7 @@ def build_queue(
 
     # Eşit puanda yeni olan üstte: aynı derecede ilgili iki haberden taze olanı üzerine iş
     # yapılabilir olandır. `sorted` (yerinde değil): liste önbellekle paylaşılıyor.
-    filtered = sorted(filtered, key=lambda i: (-i.signal_score, -(i.created_at.timestamp() if i.created_at else 0)))
+    filtered = sorted(filtered, key=lambda i: (-i.signal_total, -(i.created_at.timestamp() if i.created_at else 0)))
 
     return ObservationQueue(
         stats=stats,
@@ -768,6 +768,7 @@ def _score_all(conn) -> tuple[list[QueueItem], QueueStats]:
             QueueItem(
                 **observation.model_dump(),
                 signal_score=score,
+                signal_total=round(max(0.0, sum(r.weight for r in reasons)), 3),
                 signal_reasons=reasons,
                 matched_entities=matched,
                 age_days=age_days,

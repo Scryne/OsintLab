@@ -13,7 +13,7 @@ def _item(title, host="a.com", *, days=0, url=None, score=0.5, codes=(), entity=
     oid = uuid.uuid4().hex
     return SimpleNamespace(
         id=oid, raw_content=title, host=host, source_url=url or f"https://{host}/{oid}",
-        created_at=NOW - timedelta(days=days), signal_score=score, story_id=oid, prior_decision=prior,
+        created_at=NOW - timedelta(days=days), signal_score=score, signal_total=score, story_id=oid, prior_decision=prior,
         signal_reasons=[SimpleNamespace(code=c) for c in codes],
         matched_entities=[{"id": entity}] if entity else [],
     )

@@ -138,7 +138,8 @@ def build(investigation_id: str) -> dict:
                 "evidence": conf.evidence, "corroboration": conf.corroboration,
             },
             "selectors": [s["id"] for s in sels],
-            "admiralty": admiralty.code(full.get("reliability"), c.get("knowledge_state")),
+            "admiralty": admiralty.code(
+                full.get("reliability"), c.get("knowledge_state"), independent=conf.independence > 0),
         })
     selectors = [
         {**s, "label": KIND_LABELS.get(s["kind"], s["kind"]), "highlights": _enrichment_highlights(s["id"])}
@@ -211,7 +212,7 @@ def to_markdown(r: dict, tlp: str = "CLEAR") -> str:
             f"kanıt {_pct(b['evidence'])}, doğrulama {_pct(b['corroboration'])}",
             f"- **Kaynak:** {_md(c.get('source') or '?')}" + (f" ({_md(c['source_url'])})" if c.get("source_url") else ""),
             f"- **NATO/Admiralty:** {c['admiralty']['code']} ({c['admiralty']['source_label']} kaynak · "
-            f"{c['admiralty']['info_label'].lower()} bilgi)",
+            f"{c['admiralty']['info_label'].lower()} bilgi; {c['admiralty']['basis'].lower()})",
         ]
         if c.get("archive_hash"):
             out.append(f"- **Arşiv:** {label(ARCHIVE_LABELS, c.get('archive_status'))} · sha256 `{c['archive_hash']}`" + (f" · {c['archive_url']}" if c.get("archive_url") else ""))

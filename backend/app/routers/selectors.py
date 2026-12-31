@@ -193,15 +193,18 @@ def claim_grade(claim_id: str) -> dict:
     deterministik çeviri (bkz. `app/admiralty.py`)."""
     from app import admiralty
     from app.db import fetch_one, get_connection
+    from app.routers.claims import _gather_confidence_inputs
 
-    row = fetch_one(get_connection().execute(
+    conn = get_connection()
+    row = fetch_one(conn.execute(
         "MATCH (c:Claim {id: $id}) OPTIONAL MATCH (s:Source)-[:ASSERTS]->(c) "
         "RETURN c.knowledge_state AS state, s.reliability AS reliability",
         {"id": claim_id},
     ))
     if row is None:
         raise HTTPException(status_code=404, detail="İddia bulunamadı")
-    return admiralty.code(row["reliability"], row["state"])
+    independence = _gather_confidence_inputs(conn, claim_id).independence
+    return admiralty.code(row["reliability"], row["state"], independent=independence > 0)
 
 
 @claim_router.get("/{claim_id}/selectors", response_model=list[Selector])

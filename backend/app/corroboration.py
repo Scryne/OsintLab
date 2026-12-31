@@ -101,6 +101,35 @@ def _tokens(text: str) -> set[str]:
     return {w for w in _WORD.findall(fold(text)) if len(w) > 2 and w not in _STOP}
 
 
+# Aynı varlık hakkında iki haber, aynı olayın iki haberi değildir. Küçük bir grafta "karaburç, limanı,
+# açıkladı" ortaklığı 0,12 eşiğini geçiyor ve "hiçbir ödeme yapılmadı" ile "denetim kararı" birbirini
+# doğrular gibi öneriliyordu (2026-12-31). Bu yüzden doğrulama adayı, bilinen varlıkların adları
+# dışında en az bu kadar ortak terim taşımalı.
+MIN_DISTINCTIVE_TERMS = 2
+# Türkçe ad ekli geçer ("limanının"): ad belirteciyle başlayan ve en çok bu kadar uzayan terim de addır.
+_NAME_SUFFIX_MAX = 5
+
+
+def _name_tokens(conn) -> set[str]:
+    from app.scanning import load_entity_rows  # geç import: scanning bu modülün üst katmanı
+
+    names: set[str] = set()
+    for row in load_entity_rows(conn):
+        for name in [row["name"], *(row.get("aliases") or [])]:
+            names |= _tokens(name or "")
+    return names
+
+
+def _distinctive(shared: set[str], names: set[str]) -> set[str]:
+    def is_name(term: str) -> bool:
+        base = term.split("'", 1)[0]
+        return base in names or any(
+            len(n) >= 4 and base.startswith(n) and len(base) - len(n) <= _NAME_SUFFIX_MAX for n in names
+        )
+
+    return {t for t in shared if not is_name(t)}
+
+
 @dataclass
 class CandidatePair:
     # Claim satırlarının kendisi taşınıyor, sadece id'ler değil: çağıran katman aday listesini
@@ -261,6 +290,7 @@ def find_candidates(
     # Bağımsız kök çözümü claim başına bir kez — çift başına çözmek O(n²) graf sorgusu olurdu.
     roots = {c["source_id"]: resolve_independent_root(conn, c["source_id"]) for c in claims}
     corroboration = _corroboration_state(conn, roots)
+    names = _name_tokens(conn)
     shingle_cache: dict[str, set[str]] = {}
 
     def _shingles(claim: dict) -> set[str]:
@@ -323,7 +353,7 @@ def find_candidates(
                     f"Kaynaklar farklı ({a['source_name']} / {b['source_name']}) ama metin benzerliği çok yüksek ({tr_num(similarity)})",
                     "Bu bağımsız doğrulama DEĞİL, tespit edilmemiş bir türetme olabilir, önce kaynağın kökenini işaretle",
                 ]
-            elif days > MAX_DAYS_APART:
+            elif days > MAX_DAYS_APART or len(_distinctive(docs[i] & docs[j], names)) < MIN_DISTINCTIVE_TERMS:
                 continue
             else:
                 kind = "CORROBORATION"
@@ -494,6 +524,7 @@ def find_observation_candidates(
         if o["source_id"] and o["source_id"] not in roots:
             roots[o["source_id"]] = resolve_independent_root(conn, o["source_id"])
     corroboration = _corroboration_state(conn, roots)
+    names = _name_tokens(conn)
 
     out: list[ObservationCandidate] = []
     for ci, claim in enumerate(claims):
@@ -533,6 +564,8 @@ def find_observation_candidates(
             elif similarity >= DERIVED_SUSPECT_THRESHOLD:
                 kind = "DERIVED_SUSPECT"
                 reasons.insert(0, f"Metin benzerliği çok yüksek ({tr_num(similarity)}), türetme olabilir")
+            elif len(_distinctive(claim_docs[ci] & obs_docs[oi], names)) < MIN_DISTINCTIVE_TERMS:
+                continue
             else:
                 kind = "CORROBORATION"
                 reasons.insert(
