@@ -31,7 +31,7 @@ export function WhyMatters({ claimId }: { claimId: string }) {
   if (!data?.reasons.length) return <p className="text-text-secondary">Bu iddiayı öne çıkaran bir gerekçe yok.</p>;
   return (
     <ProvenanceBlock type="SYSTEM_INFERENCE">
-      <ul className="flex flex-col gap-1.5">
+      <ul className="flex flex-col gap-1.5 wrap-anywhere">
       {data.reasons.map((reason) => (
         <li key={`${reason.code}-${reason.text}`}>
           {reason.text}

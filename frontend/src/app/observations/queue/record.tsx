@@ -180,7 +180,7 @@ export function QueueRecord({
           </section>
         </div>
 
-        <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 cam-cubuk border-t border-line px-4 py-3.5 max-lg:pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-7 lg:rounded-b-2xl">
+        <div data-eylem className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 cam-cubuk border-t border-line px-4 py-3.5 max-lg:pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-7 lg:rounded-b-2xl">
           {result ? (
             <>
               <Button autoFocus type="button" onClick={onDone}>

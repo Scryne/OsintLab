@@ -81,7 +81,7 @@ export function DetailPane({ children, actions }: { children: React.ReactNode; a
     <div className="flex min-h-full flex-col">
       <div className="flex flex-1 flex-col gap-7 px-4 py-5 md:px-6">{children}</div>
       {actions && (
-        <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 cam-cubuk rounded-b-2xl border-t border-line px-4 py-3.5 max-lg:pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-6">{actions}</div>
+        <div data-eylem className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 cam-cubuk rounded-b-2xl border-t border-line px-4 py-3.5 max-lg:pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-6">{actions}</div>
       )}
     </div>
   );
@@ -93,14 +93,12 @@ export function ListRow({
   onOpen,
   lead,
   children,
-  label,
   id,
 }: {
   active: boolean;
   onOpen: () => void;
   lead?: React.ReactNode;
   children: React.ReactNode;
-  label: string;
   id: string;
 }) {
   const ref = useRef<HTMLLIElement>(null);
@@ -116,7 +114,7 @@ export function ListRow({
       )}
     >
       {lead && <div className="relative z-10 pt-3.5">{lead}</div>}
-      <button type="button" id={id} aria-current={active ? "true" : undefined} aria-label={label} onClick={onOpen} className="min-w-0 flex-1 py-3 text-left focus-visible:-outline-offset-2">
+      <button type="button" id={id} aria-current={active ? "true" : undefined} onClick={onOpen} className="min-w-0 flex-1 py-3 text-left focus-visible:-outline-offset-2">
         {children}
       </button>
     </li>

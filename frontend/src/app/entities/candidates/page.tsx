@@ -150,7 +150,6 @@ export default function EntityCandidatesPage() {
                 key={c.key}
                 id={`aday-${i}`}
                 active={i === index}
-                label={c.name}
                 onOpen={() => {
                   setCurrentKey(c.key);
                   setOpened(true);

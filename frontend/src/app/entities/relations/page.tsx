@@ -176,7 +176,6 @@ export default function RelationCandidatesPage() {
                 key={pairKey(c)}
                 id={`cift-${i}`}
                 active={i === index}
-                label={`${c.a.name} ve ${c.b.name}`}
                 onOpen={() => {
                   setCurrentKey(pairKey(c));
                   setOpened(true);
@@ -232,11 +231,11 @@ function PairDetail({ pair, busy, onCreate, onReject }: { pair: RelationPairCand
       >
         <Label htmlFor="iliski-turu">İlişki</Label>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{from.name}</span>
+          <span className="font-medium wrap-anywhere">{from.name}</span>
           <div className="w-44">
             <TypeCombo id="iliski-turu" value={type} onChange={setType} suggestions={TYPES} placeholder="Örnek: geliştirdi" />
           </div>
-          <span className="font-medium">{to.name}</span>
+          <span className="font-medium wrap-anywhere">{to.name}</span>
           <button type="button" className="link ml-1 text-sm text-text-secondary" onClick={() => setReversed((r) => !r)}>
             Yönü çevir
           </button>

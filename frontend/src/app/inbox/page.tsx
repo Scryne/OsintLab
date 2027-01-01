@@ -235,15 +235,17 @@ function Inbox() {
                 key={item.id}
                 id={`bildirim-${item.id}`}
                 active={i === index}
-                label={`${PRIORITY_LABEL_TR[item.priority]}: ${konu}, ${ne}`}
                 onOpen={() => {
                   setCurrentId(item.id);
                   setOpened(true);
                 }}
                 lead={<span aria-hidden className="mt-1.5 block size-2 rounded-full" style={{ backgroundColor: PRIORITY_TEXT_VAR[item.priority], opacity: item.status === "NEW" ? 1 : 0.45 }} />}
               >
-                <span className={`line-clamp-2 leading-snug wrap-anywhere ${item.status === "NEW" ? "" : "text-text-secondary"}`}>{konu}</span>
-                <span className="mt-1 flex flex-wrap gap-x-2.5 text-sm text-text-tertiary">
+                <span className={`line-clamp-2 leading-snug wrap-anywhere ${item.status === "NEW" ? "" : "text-text-secondary"}`}>
+                  <span className="sr-only">{PRIORITY_LABEL_TR[item.priority]} öncelik: </span>
+                  {konu}
+                </span>
+                <span className="mt-1 flex flex-wrap gap-x-2.5 text-sm wrap-anywhere text-text-tertiary">
                   <span className="text-text-secondary">{ne}</span>
                   <span>{fmtRelative(item.created_at)}</span>
                   {item.status !== "NEW" && <span className="text-text-secondary">{statusLabel("inbox", item.status)}</span>}

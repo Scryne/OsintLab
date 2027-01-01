@@ -160,7 +160,7 @@ function ChainNode({ children, note, self = false }: { children: React.ReactNode
   return (
     <li className="relative py-2 pl-5">
       <span aria-hidden className={`absolute top-3.5 -left-[5px] size-[9px] border border-line-strong ${self ? "bg-foreground" : "bg-background"}`} />
-      <span className="flex flex-wrap items-center justify-between gap-2">{children}</span>
+      <span className="flex flex-wrap items-center justify-between gap-2 wrap-anywhere">{children}</span>
       <span className="block text-sm text-text-tertiary">{note}</span>
     </li>
   );

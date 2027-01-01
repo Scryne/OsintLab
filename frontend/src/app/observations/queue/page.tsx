@@ -291,7 +291,6 @@ function Queue() {
                 key={item.id}
                 id={`gozlem-${item.id}`}
                 active={i === index}
-                label={firstLine(item.raw_content)}
                 onOpen={() => {
                   setCurrentId(item.id);
                   setOpened(true);

@@ -215,7 +215,6 @@ export default function CorroborationPage() {
                 key={row.key}
                 id={`aday-${i}`}
                 active={i === index}
-                label={row.type === "pair" ? firstLine(row.data.claim_a.text) : firstLine(row.data.claim_text)}
                 onOpen={() => {
                   setCurrentKey(row.key);
                   setOpened(true);

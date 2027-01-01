@@ -42,7 +42,7 @@ export function KimeBagli({ data, initial, picker = true, className }: { data: E
 
   if (!focus) return null;
   return (
-    <div className={cn("grid gap-6", picker && "lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8", className)}>
+    <div className={cn("grid gap-6 wrap-anywhere", picker && "lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8", className)}>
       {picker && <Secici nodes={ranked} active={focus.id} onPick={setPicked} />}
       {/* Odak değişince genişletilmiş yanlar da kapanır. */}
       <Sahne key={focus.id} focus={focus} incoming={incoming} outgoing={outgoing} onPick={setPicked} />
@@ -167,7 +167,7 @@ function Secici({ nodes, active, onPick }: { nodes: GraphNode[]; active: string;
                     className={cn("flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1 text-left leading-snug max-lg:min-h-11", n.id === active ? "secili-yuzey font-medium" : "hover:bg-[#ffffff0d]")}
                   >
                     <span className="line-clamp-3 min-w-0 wrap-anywhere">{n.label}</span>
-                    <span className="text-sm text-text-tertiary tabular-nums">{n.degree}</span>
+                    <span className="shrink-0 text-sm whitespace-nowrap text-text-tertiary tabular-nums">{n.degree}</span>
                   </button>
                 </li>
               ))}

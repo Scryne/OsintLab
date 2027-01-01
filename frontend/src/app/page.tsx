@@ -188,7 +188,7 @@ function Sayi({ href, icon: Icon, label, value, note, error }: { href: string; i
         {label}
         <Icon aria-hidden strokeWidth={1.6} className="size-4.5 shrink-0" />
       </span>
-      {value === undefined && !error ? <Skeleton className="mt-3 h-9 w-16" /> : <span className="rakam mt-2.5 block text-4xl">{fmtInt(value)}</span>}
+      {value === undefined && !error ? <Skeleton className="mt-3 h-9 w-16" /> : <span className={cn("rakam mt-2.5 block whitespace-nowrap", (value ?? 0) >= 1_000_000 ? "text-2xl sm:text-4xl" : "text-4xl")}>{fmtInt(value)}</span>}
       <span className="mt-1 block min-h-5 text-sm text-text-tertiary">{error ? "alınamadı" : note}</span>
     </Link>
   );

@@ -131,7 +131,6 @@ export default function MentionsPage() {
                   key={g.claim_id}
                   id={`iddia-${g.claim_id}`}
                   active={i === index}
-                  label={firstLine(g.text)}
                   onOpen={() => {
                     setCurrentId(g.claim_id);
                     setOpened(true);

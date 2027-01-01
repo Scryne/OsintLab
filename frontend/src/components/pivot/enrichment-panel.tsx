@@ -117,7 +117,7 @@ function ModuleRow({ mod, onStart, onPivotsChanged, onSuggest }: { mod: Enrichme
     <li className="py-3">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0 flex-1 basis-64">
-          <div className="flex flex-wrap items-center gap-x-3">
+          <div className="flex flex-wrap items-center gap-x-3 wrap-anywhere">
             {finished ? (
               <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="-ml-1 inline-flex min-h-6 items-center gap-1 text-left font-medium">
                 <ChevronRight aria-hidden className={cn("size-3.5 text-text-tertiary transition-transform", open && "rotate-90")} />

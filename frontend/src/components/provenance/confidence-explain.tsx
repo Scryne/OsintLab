@@ -109,7 +109,7 @@ export function ConfidenceExplain({ claimId, cubuk = true }: { claimId: string; 
                 <Link href={`/claims/view?id=${encodeURIComponent(c.claim_id)}`} className="leading-snug text-pretty hover:underline">
                   {c.text.split("\n")[0]}
                 </Link>
-                <span className="flex flex-wrap items-center gap-x-3 text-sm text-text-tertiary">
+                <span className="flex flex-wrap items-center gap-x-3 text-sm wrap-anywhere text-text-tertiary">
                   <ConfidenceBadge claimId={c.claim_id} state={c.knowledge_state} confidence={c.confidence} />
                   {c.source_name}
                   {!c.counts_for_independence && (
@@ -128,7 +128,7 @@ export function ConfidenceExplain({ claimId, cubuk = true }: { claimId: string; 
           </h3>
           <ul className="mt-1 divide-y divide-line">
             {data.evidence_from.map((e) => (
-              <li key={e.evidence_id} className="flex flex-wrap items-center gap-x-3 py-2 text-sm text-text-secondary">
+              <li key={e.evidence_id} className="flex flex-wrap items-center gap-x-3 py-2 text-sm wrap-anywhere text-text-secondary">
                 <span className="break-all text-foreground">{fileName(e.file_path) || e.evidence_type}</span>
                 {e.archive_status && <span>{archiveStatusLabel(e.archive_status)}</span>}
                 {e.content_hash && <span className="font-mono text-xs text-text-tertiary">sha256:{e.content_hash.slice(0, 12)}</span>}

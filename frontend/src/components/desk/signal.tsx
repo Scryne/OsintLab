@@ -36,7 +36,7 @@ export function SignalAccount({ reasons, score, threshold }: { reasons: SignalRe
         )}
         {reasons.map((r, i) => (
           <tr key={`${r.code}-${i}`}>
-            <td className="py-1.5 pr-4 leading-snug text-pretty text-text-secondary">{r.text}</td>
+            <td className="py-1.5 pr-4 leading-snug text-pretty wrap-anywhere text-text-secondary">{r.text}</td>
             <td aria-hidden className="w-24 py-1.5 align-middle max-sm:hidden">
               <span className={cn("block h-1.5 rounded-full", r.weight < 0 ? "bg-karsi" : "bg-text-tertiary")} style={{ width: `${(Math.abs(r.weight) / top) * 100}%` }} />
             </td>

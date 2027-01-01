@@ -84,7 +84,7 @@ function Modules({ rows, reload }: { rows: EnrichmentModule[]; reload: () => voi
             <Td className="min-w-72">
               <span className={cn("font-medium", !m.enabled && "text-text-secondary")}>{m.label}</span>
               {m.docs_url && (
-                <a href={m.docs_url} target="_blank" rel="noopener noreferrer" className="link ml-3 text-sm" aria-label={`${m.label} belgesi`}>
+                <a href={m.docs_url} target="_blank" rel="noopener noreferrer" className="link ml-3 text-sm" aria-label={`${m.provider}, ${m.label} belgesi`}>
                   {m.provider}
                 </a>
               )}
@@ -178,7 +178,7 @@ function Datasets() {
               </p>
               {d.last_error && <p className="mt-0.5 text-sm text-priority-critical-text">{d.last_error}</p>}
             </div>
-            <Button size="sm" variant="outline" onClick={() => download(d.name)} disabled={d.downloading} aria-label={`${d.label}: ${d.downloaded ? "yenile" : "indir"}`}>
+            <Button size="sm" variant="outline" onClick={() => download(d.name)} disabled={d.downloading} aria-label={`${d.label}: ${d.downloaded ? "Yenile" : "İndir"}`}>
               {d.downloading ? "İndiriliyor…" : d.downloaded ? "Yenile" : "İndir"}
             </Button>
           </li>

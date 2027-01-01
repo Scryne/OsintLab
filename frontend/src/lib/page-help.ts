@@ -139,7 +139,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
   "/evidence": {
     title: "Kanıt Kasası",
     steps: [
-      "PDF, görsel ya da veri dosyası yükle. Metni ve üst verisi kendiliğinden okunur, taranmış belge OCR ister.",
+      "PDF, görsel ya da başka bir dosya yükle. PDF ve görselin metni ile üst verisi okunur, taranmış belge OCR ister; diğer dosyalar yalnız saklanır.",
       "Belgenin bir sayfa aralığından gözlem üret, gözlemi iddiaya terfi ettir.",
       "Belgenin yazarı, üretici yazılımı ve şirketi birer izdir. Oradan bir varlığa bağ kurabilirsin.",
     ],
@@ -172,7 +172,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
   "/graph": {
     title: "Graf",
     steps: [
-      "Daireler varlık, kareler olay. Boyut bağ sayısını, karenin rengi olayın güvenini gösterir.",
+      "Tek kayıt bir kaydın bağlarını listeler, Bütün ağ hepsini çizer. Çizimde daireler varlık, kareler olay; boyut bağ sayısını, karenin rengi olayın güvenini gösterir.",
       "Bir kaydın üzerine gelince komşuları öne çıkar ve ilişki adları görünür.",
       "Kaydı sürükleyip ayır, boş alanı sürükleyip çizimi kaydır, sağ üstten yakınlaştır.",
       "Klavyeyle Tab ile gez, Enter ya da Boşluk ile kaydı aç. Aynı bağlar altta liste olarak da durur.",
