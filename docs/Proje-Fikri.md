@@ -9,7 +9,7 @@ status: taslak
 > Bu doküman kullanıcının iki taslağından ("SCRYNE OSINT LAB.md" = v1, "SCRYNE OSINT LAB
 > v2.md" = v2) derlendi. v2, v1'in geliştirilmiş/güncel hali olarak esas alındı (kullanıcı
 > onayıyla) — v1'de v2'de bulunmayan çelişen bir karar tespit edilmedi. Orijinal taslak
-> dosyaları proje kökünde referans olarak duruyor.
+> dosyaları git geçmişinde durur.
 
 ## Problem
 

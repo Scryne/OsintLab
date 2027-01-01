@@ -105,7 +105,7 @@ merge, claim verification, investigation conclusion) kendi başına alması — 
 
 v3'e başlamadan önce, numaralı bir faz olmayan bir sertleştirme turu yapıldı — Faz 11'in
 dogfooding turuyla aynı türden iş: yeni özellik yok, mevcut olanın ölçülüp onarılması.
-Kullanıcı isteği: "mevcut frontend'i en iyi hâline çıkart". Detay: `docs/Frontend-Cilasi.md`.
+Kullanıcı isteği: "mevcut frontend'i en iyi hâline çıkart". Ayrıntılı rapor git geçmişinde.
 
 **Ne değişti (13 commit, hepsi push edildi):**
 

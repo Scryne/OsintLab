@@ -1,17 +1,6 @@
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
-
-export function LoadingState({ label = "Yükleniyor…" }: { label?: string }) {
-  return (
-    // `role="status"` olmadan ekran okuyucu bekleyişi hiç duyurmuyordu: metin ekrana
-    // sessizce giriyordu. Bölüm-içi yüklemeler için; tam sayfa bekleyişte SkeletonDetail.
-    <div role="status" className="flex items-center gap-2 py-8 text-base text-text-secondary">
-      <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
-      {label}
-    </div>
-  );
-}
 
 /** Hata mesajı ne→neden→nasıl sırasını izler.
  *

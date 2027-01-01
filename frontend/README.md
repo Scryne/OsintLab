@@ -8,4 +8,4 @@ Next.js (App Router), React, Tailwind, Base UI. Kurulum ve çalıştırma kökte
 - `src/components/desk/`: sayfa iskeleti, liste ve bölme düzeni, tablo, klavye.
 - `src/components/provenance/`: güven ekseni, puan hesabı, menşe işaretleri.
 
-Yeni görünüm yönü seçilince kökte `DESIGN.md` yazılacak; işlevler `docs/arayuz-islev-envanteri.md`'de, ekrandaki dil `docs/Terim-Sozlugu.md`'de.
+Görünüm kökteki `DESIGN.md`'de, işlevler `docs/arayuz-islev-envanteri.md`'de, ekrandaki dil `docs/Terim-Sozlugu.md`'de.

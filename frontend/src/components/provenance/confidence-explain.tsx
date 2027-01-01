@@ -7,10 +7,8 @@ import { useApi } from "@/lib/use-api";
 import type { PartKey } from "@/lib/types";
 import { PARTS } from "@/lib/basis";
 import { archiveStatusLabel } from "@/lib/labels";
-import { ProvenanceBlock } from "@/components/provenance/provenance-label";
 import { ConfidenceBadge } from "@/components/provenance/confidence";
 import { Dolgu, ScoreBar } from "@/components/provenance/score-bar";
-import { Disclosure } from "@/components/ui/disclosure";
 import { ErrorState } from "@/components/ui/state";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -138,15 +136,5 @@ export function ConfidenceExplain({ claimId, cubuk = true }: { claimId: string; 
         </div>
       )}
     </div>
-  );
-}
-
-export function ConfidenceExplainDisclosure({ claimId }: { claimId: string }) {
-  return (
-    <Disclosure label="Bu puan nereden geliyor?">
-      <ProvenanceBlock type="SYSTEM_INFERENCE">
-        <ConfidenceExplain claimId={claimId} />
-      </ProvenanceBlock>
-    </Disclosure>
   );
 }
