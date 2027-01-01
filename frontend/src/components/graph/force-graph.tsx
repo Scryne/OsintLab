@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import type { EntityGraphData, GraphEdge, GraphNode } from "@/lib/types";
-import { CONFIDENCE_COLOR_VAR } from "@/components/provenance/confidence";
+import { CONFIDENCE_TEXT_VAR } from "@/components/provenance/confidence";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { entityTypeLabel } from "@/lib/labels";
@@ -206,14 +206,14 @@ function placeLabels(nodes: Positioned[], W: number, H: number): Map<string, Lab
 
 const EDGE_STYLE: Record<GraphEdge["kind"], { stroke: string; dash?: string }> = {
   // İlişki türü kullanıcının kurduğu bağ — en belirgin çizgi.
-  relation: { stroke: "var(--yatak)" },
+  relation: { stroke: "var(--line-strong)" },
   // Olaya karışma otomatik türetilebilen bir bağ; daha soluk.
   involved_in: { stroke: "var(--line-strong)" },
   // Aynılık bir ilişki DEĞİL; kesik çizgi bunu görsel olarak da ayırıyor.
   same_as: { stroke: "var(--text-tertiary)", dash: "4 4" },
 };
 
-/** Hafif kavisli kol: iki kaydın arası düz çizgi değil akış olarak okunur, üst üste binen kollar ayrışır. */
+/** Hafif kavisli bağ: aynı iki bölge arasında üst üste binen çizgiler ayrışır. */
 function bend(a: { x: number; y: number }, b: { x: number; y: number }): string {
   const mx = (a.x + b.x) / 2 - (b.y - a.y) * 0.1;
   const my = (a.y + b.y) / 2 + (b.x - a.x) * 0.1;
@@ -400,8 +400,8 @@ export function ForceGraph({
                     d={bend(s, t)}
                     fill="none"
                     stroke={style.stroke}
-                    strokeOpacity={edge.kind === "relation" ? 0.75 : 1}
-                    strokeWidth={edge.kind === "relation" ? 1.5 + (edge.confidence ?? 0.2) * 7 : 1.25}
+                    strokeOpacity={edge.kind === "relation" ? 0.5 : 0.8}
+                    strokeWidth={edge.kind === "relation" ? 1 + (edge.confidence ?? 0.2) * 5 : 1.25}
                     strokeLinecap="round"
                     strokeDasharray={style.dash}
                   />
@@ -428,7 +428,7 @@ export function ForceGraph({
               const at: LabelSpot = spot ?? (node.x > W * 0.7 ? { x: node.x - radius - 4, y: node.y + 4, anchor: "end" } : { x: node.x + radius + 4, y: node.y + 4, anchor: "start" });
               const color =
                 node.kind === "event"
-                  ? CONFIDENCE_COLOR_VAR[node.knowledge_state ?? "OBSERVED"]
+                  ? CONFIDENCE_TEXT_VAR[node.knowledge_state ?? "OBSERVED"]
                   : node.degree > 0
                     ? "var(--foreground)"
                     : "var(--text-tertiary)";

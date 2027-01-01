@@ -26,7 +26,7 @@ export function WorkflowRail({ steps }: { steps: Record<WorkflowStep, boolean> }
           return (
             <li key={s.key}>
               <a href={s.href} className="group block py-1 text-sm">
-                <span aria-hidden className={cn("block h-2.5", done ? "bg-yatak" : "dolgu-eksik")} />
+                <span aria-hidden className={cn("block h-2.5", done ? "bg-karar" : "dolgu-eksik")} />
                 <span className={cn("mt-1.5 block group-hover:underline group-hover:underline-offset-3", done ? "text-text-secondary" : "font-medium text-foreground")}>
                   {s.label}
                   <span className={done ? "sr-only" : "font-normal text-text-tertiary"}>{done ? ", dolu" : " boş"}</span>

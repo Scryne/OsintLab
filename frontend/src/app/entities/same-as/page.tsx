@@ -7,7 +7,7 @@ import { errText, fmtInt, fmtRelative, fmtScore } from "@/lib/format";
 import { entityTypeLabel } from "@/lib/labels";
 import { useApi } from "@/lib/use-api";
 import { Page, PageHeader } from "@/components/desk/page";
-import { Profil } from "@/components/havza/profil";
+import { Profil } from "@/components/provenance/profil";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { SkeletonRows } from "@/components/ui/skeleton";
@@ -55,7 +55,7 @@ export default function SameAsQueuePage() {
         />
       )}
       {data && data.length > 0 && (
-        <ul className="flex flex-col gap-5">
+        <ul className="flex flex-col gap-3.5">
           {data.map((p) => {
             const key = p.entity_a_id + p.entity_b_id;
             const side = (id: string, name: string, type: string, right: boolean) => {
@@ -77,11 +77,10 @@ export default function SameAsQueuePage() {
               <li key={key} className="panel p-4 sm:p-6">
                 <div className="grid gap-y-3 md:grid-cols-[minmax(0,1fr)_13rem_minmax(0,1fr)]">
                   {side(p.entity_a_id, p.entity_a_name, p.entity_a_type, false)}
-                  {/* Noktalı kol: sistemin önerisi. Karar verilince bağ kurulur. */}
                   <div className="relative py-2 text-center md:self-stretch md:py-0">
-                    <span aria-hidden className="absolute inset-x-0 top-1/2 border-t-4 border-dotted border-(--yatak) max-md:inset-x-auto max-md:inset-y-0 max-md:top-0 max-md:left-6 max-md:border-t-0 max-md:border-l-4" />
+                    <span aria-hidden className="absolute inset-x-0 top-1/2 border-t border-dashed border-line-strong max-md:inset-x-auto max-md:inset-y-0 max-md:top-0 max-md:left-6 max-md:border-t-0 max-md:border-l" />
                     <p className="flex h-full flex-col justify-between gap-4 max-md:pl-12 max-md:text-left">
-                      <span className="text-2xl font-medium tabular-nums">{fmtScore(p.confidence)}</span>
+                      <span className="rakam text-3xl">{fmtScore(p.confidence)}</span>
                       <span className="text-sm text-text-tertiary">
                         ad benzerliği
                         <br />

@@ -43,7 +43,7 @@ export function PageHelpButton({ className }: { className?: string }) {
           ))}
         </ol>
         {help.warnings && help.warnings.length > 0 && (
-          <div className="rounded-lg bg-priority-high/15 px-4 py-3">
+          <div className="rounded-lg bg-karsi/15 px-4 py-3">
             <p className="font-display font-semibold text-priority-high-text">Dikkat</p>
             <ul className="mt-1.5 flex flex-col gap-2">
               {help.warnings.map((w) => (

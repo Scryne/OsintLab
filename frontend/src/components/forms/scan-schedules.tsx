@@ -190,7 +190,7 @@ function ScheduleRow({ schedule: s, onChanged }: { schedule: ScanSchedule; onCha
         </div>
       </div>
       {failing && s.last_error && (
-        <p className="mt-3 max-w-prose rounded-lg bg-priority-high/15 px-4 py-3 leading-relaxed text-pretty text-text-secondary">
+        <p className="mt-3 max-w-prose rounded-lg bg-karsi/15 px-4 py-3 leading-relaxed text-pretty text-text-secondary">
           {s.last_error}
           {s.consecutive_failures > 1 && ` ${fmtInt(s.consecutive_failures)} deneme üst üste başarısız, aralık kendiliğinden uzatıldı.`}
         </p>
@@ -199,7 +199,7 @@ function ScheduleRow({ schedule: s, onChanged }: { schedule: ScanSchedule; onCha
   );
 }
 
-/** Son taramadan sıradakine geçen süre. Hiç çalışmamış ya da duraklatılmış taramada yatak boştur. */
+/** Son taramadan sıradakine geçen süre. Hiç çalışmamış ya da duraklatılmış taramada çubuk boştur. */
 function Bekleyis({ schedule: s }: { schedule: ScanSchedule }) {
   const [now] = useState(() => Date.now());
   const from = s.active && s.last_run_at ? new Date(s.last_run_at).getTime() : null;
@@ -207,7 +207,7 @@ function Bekleyis({ schedule: s }: { schedule: ScanSchedule }) {
   const part = from && to && to > from ? Math.min(1, Math.max(0.02, (now - from) / (to - from))) : 0;
   return (
     <span aria-hidden className={cn("mt-2 block h-1.5 max-w-md overflow-hidden rounded-full", s.active ? "bg-[#0000003d]" : "border border-dashed border-line-strong")}>
-      <span className={cn("block h-full rounded-full", s.last_status === "ERROR" ? "bg-karsi" : "bg-yatak")} style={{ width: `${part * 100}%` }} />
+      <span className={cn("block h-full rounded-full", s.last_status === "ERROR" ? "bg-karsi" : "bg-karar")} style={{ width: `${part * 100}%` }} />
     </span>
   );
 }

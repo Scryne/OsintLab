@@ -15,9 +15,9 @@ type Stance = "SUPPORTS" | "WEAKENS" | "REFUTES";
 // Hücreye basıldıkça döner: tartılmadı, tutarlı, tutarsız, çok tutarsız, tartılmadı.
 const NEXT: Record<string, Stance | null> = { "": "SUPPORTS", SUPPORTS: "WEAKENS", WEAKENS: "REFUTES", REFUTES: null };
 /* Şekil ve doku renkten önce konuşur: tutarlı düz ve dolu, tutarsız yarım taralı, çok tutarsız dolu
- * mercan ve çarpı, tartılmamış yalnız kesik çerçeve. Savağın beş rengi burada kullanılmaz. */
+ * uyarı rengi ve çarpı, tartılmamış yalnız kesik çerçeve. Puan çubuğunun tonları burada kullanılmaz. */
 const CELL: Record<Stance | "NONE", { label: string; cls: string; Icon: LucideIcon }> = {
-  SUPPORTS: { label: "Tutarlı", cls: "bg-[#7fb0ad38] text-foreground", Icon: Check },
+  SUPPORTS: { label: "Tutarlı", cls: "bg-[#ffffff1f] text-foreground", Icon: Check },
   WEAKENS: { label: "Tutarsız", cls: "dolgu-tutarsiz text-foreground", Icon: Minus },
   REFUTES: { label: "Çok tutarsız", cls: "bg-karsi font-medium text-karar-ink", Icon: X },
   NONE: { label: "Tartılmadı", cls: "border border-dashed border-line-strong text-text-tertiary", Icon: Circle },

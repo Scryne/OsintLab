@@ -51,7 +51,7 @@ export function EventDetail({ eventId }: { eventId: string }) {
       <Columns
         main={
           <>
-            <section aria-label="Olayın güveni" className="max-w-2xl">
+            <section aria-label="Olayın güveni" className="panel p-4 sm:p-5">
               <ConfidenceRuler claimId={claims.find((c) => Math.abs(c.confidence - event.confidence) < 0.001)?.id} state={event.knowledge_state} confidence={event.confidence} />
               <p className="mt-2 text-sm text-text-tertiary">
                 {claims.length ? `Olayın güveni, bağlı ${fmtInt(claims.length)} iddianın en iyi destekleneninden gelir.` : "Henüz iddia bağlı değil; olayın güveni iddialarından gelir."}

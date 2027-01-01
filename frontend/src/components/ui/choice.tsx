@@ -26,7 +26,7 @@ export function Choices<T extends string>({
             onClick={() => onChange(o.value)}
             className={cn(
               "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-base font-medium transition-colors",
-              on ? "border-transparent bg-[#ffffff24] text-foreground shadow-[inset_0_1px_0_#ffffff24]" : "border-transparent text-text-secondary hover:bg-[#ffffff0d] hover:text-foreground"
+              on ? "secili-yuzey border-transparent" : "border-transparent text-text-secondary hover:bg-[#ffffff0d] hover:text-foreground"
             )}
           >
             {o.label}

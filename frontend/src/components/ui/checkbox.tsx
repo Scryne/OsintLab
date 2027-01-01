@@ -39,7 +39,7 @@ export function Checkbox({
           "flex size-4 items-center justify-center rounded-sm border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
           active
             ? "border-primary bg-primary text-primary-foreground"
-            : "border-line-strong bg-well peer-hover:border-text-secondary"
+            : "border-line-strong bg-[#00000038] peer-hover:border-text-secondary"
         )}
       >
         {active && <Icon className="size-3" strokeWidth={3} />}

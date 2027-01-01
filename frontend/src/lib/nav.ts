@@ -1,8 +1,10 @@
+import { Archive, Briefcase, CalendarDays, Crosshair, Equal, Eye, FolderLock, GitFork, Inbox, LayoutDashboard, Link2, ListChecks, Newspaper, Rss, ShieldCheck, Sparkles, UserPlus, Users, Waypoints, Wrench, type LucideIcon } from "lucide-react";
+
 /** Analiz zinciri: gezinmenin tek tanımı (DESIGN.md "Layout").
  *
  * Duraklar analistin iş sırasıdır. Bir sayfa tek durağa aittir; detay sayfaları en uzun eşleşen
  * maddenin altında sayılır. Yeni sayfa eklenince yalnızca burası değişir. */
-export type NavPage = { href: string; label: string; count?: "inbox" | "queue" };
+export type NavPage = { href: string; label: string; icon: LucideIcon; count?: "inbox" | "queue" };
 export type NavStation = { key: string; label: string; pages: NavPage[] };
 
 export const CHAIN: NavStation[] = [
@@ -10,53 +12,53 @@ export const CHAIN: NavStation[] = [
     key: "masa",
     label: "Masa",
     pages: [
-      { href: "/", label: "Masa" },
-      { href: "/inbox", label: "Gelen Kutusu", count: "inbox" },
+      { href: "/", label: "Masa", icon: LayoutDashboard },
+      { href: "/inbox", label: "Gelen Kutusu", icon: Inbox, count: "inbox" },
     ],
   },
   {
     key: "topla",
     label: "Topla",
     pages: [
-      { href: "/observations", label: "Gözlemler" },
-      { href: "/sources", label: "Kaynaklar" },
-      { href: "/collectors", label: "Toplayıcılar" },
+      { href: "/observations", label: "Gözlemler", icon: Eye },
+      { href: "/sources", label: "Kaynaklar", icon: Newspaper },
+      { href: "/collectors", label: "Toplayıcılar", icon: Rss },
     ],
   },
   {
     key: "tart",
     label: "Tart",
     pages: [
-      { href: "/observations/queue", label: "Terfi Kuyruğu", count: "queue" },
-      { href: "/entities/candidates", label: "Varlık Adayları" },
-      { href: "/claims/mentions", label: "Bağ Adayları" },
-      { href: "/entities/relations", label: "İlişki Adayları" },
-      { href: "/entities/same-as", label: "Olası Eşleşmeler" },
+      { href: "/observations/queue", label: "Terfi Kuyruğu", icon: ListChecks, count: "queue" },
+      { href: "/entities/candidates", label: "Varlık Adayları", icon: UserPlus },
+      { href: "/claims/mentions", label: "Bağ Adayları", icon: Link2 },
+      { href: "/entities/relations", label: "İlişki Adayları", icon: GitFork },
+      { href: "/entities/same-as", label: "Olası Eşleşmeler", icon: Equal },
     ],
   },
   {
     key: "dogrula",
     label: "Doğrula",
     pages: [
-      { href: "/corroboration", label: "Doğrulama" },
-      { href: "/evidence", label: "Kanıt Kasası" },
-      { href: "/archive", label: "Kaynak Arşivi" },
+      { href: "/corroboration", label: "Doğrulama", icon: ShieldCheck },
+      { href: "/evidence", label: "Kanıt Kasası", icon: FolderLock },
+      { href: "/archive", label: "Kaynak Arşivi", icon: Archive },
     ],
   },
   {
     key: "coz",
     label: "Çöz",
     pages: [
-      { href: "/entities", label: "Varlıklar" },
-      { href: "/events", label: "Olaylar" },
-      { href: "/graph", label: "Graf" },
-      { href: "/selectors", label: "Seçiciler" },
+      { href: "/entities", label: "Varlıklar", icon: Users },
+      { href: "/events", label: "Olaylar", icon: CalendarDays },
+      { href: "/graph", label: "Graf", icon: Waypoints },
+      { href: "/selectors", label: "Seçiciler", icon: Crosshair },
     ],
   },
   {
     key: "dosyala",
     label: "Dosyala",
-    pages: [{ href: "/investigations", label: "Soruşturmalar" }],
+    pages: [{ href: "/investigations", label: "Soruşturmalar", icon: Briefcase }],
   },
 ];
 
@@ -64,8 +66,8 @@ export const TOOLS: NavStation = {
   key: "araclar",
   label: "Araçlar",
   pages: [
-    { href: "/enrichment", label: "Zenginleştirme" },
-    { href: "/tools", label: "Araç Rehberi" },
+    { href: "/enrichment", label: "Zenginleştirme", icon: Sparkles },
+    { href: "/tools", label: "Araç Rehberi", icon: Wrench },
   ],
 };
 

@@ -80,8 +80,8 @@ export function EntityDetail({ entityId }: { entityId: string }) {
       />
 
       {live.length > 0 && (
-        <section aria-label="İddiaların güven dağılımı">
-          <ConfidenceDistribution claims={live} height={56} />
+        <section aria-label="İddiaların güven dağılımı" className="panel p-4 sm:p-5">
+          <ConfidenceDistribution claims={live} height={110} />
         </section>
       )}
 
@@ -103,7 +103,7 @@ export function EntityDetail({ entityId }: { entityId: string }) {
               <TabsTrigger value="intel">Altyapı ve zenginleştirme</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="claims" className="mt-5">
+            <TabsContent value="claims" className="panel mt-3.5 p-4 sm:p-5">
               <div className="flex flex-wrap items-center gap-2 border-b border-line pb-4">
                 <NewClaimDialog aboutEntityId={entityId} relatedClaims={claims} onCreated={rc.reload} />
                 <ClaimLinkDialog entityId={entityId} onLinked={rc.reload} />
@@ -118,15 +118,15 @@ export function EntityDetail({ entityId }: { entityId: string }) {
               </ul>
             </TabsContent>
 
-            <TabsContent value="timeline" className="mt-5">
+            <TabsContent value="timeline" className="panel mt-3.5 p-4 sm:p-5">
               <Timeline recall={recall} />
             </TabsContent>
 
-            <TabsContent value="mentions" className="mt-5">
+            <TabsContent value="mentions" className="panel mt-3.5 p-4 sm:p-5">
               <Mentions items={recall.mentioned_in} />
             </TabsContent>
 
-            <TabsContent value="relations" className="mt-5">
+            <TabsContent value="relations" className="panel mt-3.5 p-4 sm:p-5">
               <Relations
                 entityId={entityId}
                 name={entity.name}
@@ -139,7 +139,7 @@ export function EntityDetail({ entityId }: { entityId: string }) {
               />
             </TabsContent>
 
-            <TabsContent value="intel" className="mt-5">
+            <TabsContent value="intel" className="panel mt-3.5 p-4 sm:p-5">
               <EntityIntel entityId={entityId} name={entity.name} />
             </TabsContent>
           </Tabs>

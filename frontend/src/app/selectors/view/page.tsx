@@ -128,7 +128,7 @@ function Detail({ data, reload }: { data: SelectorDetail; reload: () => void }) 
           </TabsList>
         </div>
 
-        <TabsContent value="enrich" className="pt-5">
+        <TabsContent value="enrich" className="panel mt-3.5 p-4 sm:p-5">
           <EnrichmentPanel
             targetId={sel.id}
             onPivotsChanged={() => {
@@ -138,7 +138,7 @@ function Detail({ data, reload }: { data: SelectorDetail; reload: () => void }) 
           />
         </TabsContent>
 
-        <TabsContent value="pivots" className="flex flex-col gap-8 pt-5">
+        <TabsContent value="pivots" className="panel mt-3.5 flex flex-col gap-8 p-4 sm:p-5">
           <PivotGraphView key={graphKey} selectorId={sel.id} />
           {groups.map(([label, items]) => (
             <Section key={label} title={label} count={items.length}>
@@ -163,18 +163,18 @@ function Detail({ data, reload }: { data: SelectorDetail; reload: () => void }) 
           )}
         </TabsContent>
 
-        <TabsContent value="seen" className="pt-5">
+        <TabsContent value="seen" className="panel mt-3.5 p-4 sm:p-5">
           <Seen data={data} />
         </TabsContent>
 
-        <TabsContent value="tools" className="flex flex-col gap-8 pt-5">
+        <TabsContent value="tools" className="panel mt-3.5 flex flex-col gap-8 p-4 sm:p-5">
           <ToolLinks kind={sel.kind} value={sel.value} />
           <Section title="Hazır arama sorguları">
             <DorkList kind={sel.kind} value={sel.value} />
           </Section>
         </TabsContent>
 
-        <TabsContent value="links" className="pt-5">
+        <TabsContent value="links" className="panel mt-3.5 p-4 sm:p-5">
           <EntityLinks data={data} onChanged={reload} />
         </TabsContent>
       </Tabs>

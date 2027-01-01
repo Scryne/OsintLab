@@ -1,17 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { useBasis } from "@/lib/basis";
-import { cn } from "@/lib/utils";
-import { Akis } from "@/components/havza/akis";
-import { Savak, sonrasi } from "@/components/havza/savak";
+import { ScoreBar, sonrasi } from "@/components/provenance/score-bar";
 import { api } from "@/lib/api";
 import { errText, firstLine, fmtDate, fmtInt, fmtScore, restLines } from "@/lib/format";
 import { statusLabel } from "@/lib/labels";
 import { useApi } from "@/lib/use-api";
-import type { CandidateKind, Claim, ClaimLinkBatchResult, CorroborationCandidate, ObservationCorroborationCandidate } from "@/lib/types";
+import type { CandidateKind, Claim, ClaimLinkBatchResult, CorroborationCandidate, KnowledgeState, ObservationCorroborationCandidate } from "@/lib/types";
 import { PageHeader, RawText } from "@/components/desk/page";
 import { DetailPane, ListRow, SelectionBar, Workbench, useListKeys, useSelection } from "@/components/desk/workbench";
 import { CONFIDENCE_LABEL_TR, SUPPORTED_THRESHOLD } from "@/components/provenance/confidence";
@@ -170,7 +168,7 @@ export default function CorroborationPage() {
       toolbar={
         <>
           <Tabs value={tab} onValueChange={(v) => v && setTab(v as Tab)}>
-            <TabsList className="px-4 md:pl-8" aria-label="Aday türü">
+            <TabsList className="px-4" aria-label="Aday türü">
               <TabsTrigger value="pairs">
                 İddia çiftleri <TabCount value={linkable.length} />
               </TabsTrigger>
@@ -200,14 +198,14 @@ export default function CorroborationPage() {
       list={
         <>
           {result && <LinkResult result={result} claims={claims.data ?? []} onDismiss={() => setResult(null)} />}
-          {source.loading && !source.data && <SkeletonRows count={8} className="px-4 md:pl-8" />}
+          {source.loading && !source.data && <SkeletonRows count={8} className="px-4" />}
           {source.error && (
-            <div className="p-4 md:pl-8">
+            <div className="p-4">
               <ErrorState error={source.error} onRetry={source.reload} />
             </div>
           )}
           {source.data && rows.length === 0 && (
-            <div className="px-4 md:pl-8">
+            <div className="px-4">
               <EmptyState {...EMPTY[tab]} />
             </div>
           )}
@@ -306,51 +304,38 @@ function Reasons({ reasons, overlap }: { reasons: string[]; overlap: number }) {
   );
 }
 
-/** İki iddia karşı karşıya: her birinin kaynağı ötekinin bağımsız tanığı olur. Noktalı kol öneridir,
- * kesik kenarlı dolgu bağ kurulursa gelecek paydır. */
+/** İki iddia yan yana. Kesik kenarlı pay, bağ kurulursa puana eklenecek olandır. */
 function Karsilikli({ candidate, linkable }: { candidate: CorroborationCandidate; linkable: boolean }) {
-  const root = useRef<HTMLDivElement>(null);
-  const sides = [
-    { claim: candidate.claim_a, projected: linkable ? candidate.projected_a : null, id: "a" },
-    { claim: candidate.claim_b, projected: linkable ? candidate.projected_b : null, id: "b" },
-  ];
-  const basis = useBasis(sides.map((s) => s.claim));
   return (
-    <div ref={root} className="relative grid grid-cols-2 gap-x-16 sm:gap-x-24">
-      {sides.map(({ claim, projected, id }) => (
-        <div key={id} className={cn("flex min-w-0 flex-col gap-4 xl:flex-row", id === "a" ? "items-end xl:flex-row-reverse xl:items-start xl:text-right" : "items-start")}>
-          <Savak
-            kol={id}
-            confidence={claim.confidence}
-            basis={basis.get(claim.id)}
-            after={sonrasi(basis.get(claim.id), claim.confidence, projected)}
-            contradicted={claim.knowledge_state === "CONTRADICTED"}
-            className="h-52 w-14 rounded-md"
-          />
-          <div className={cn("min-w-0 flex-1", id === "a" && "max-xl:self-start")}>
-            <p className="text-3xl leading-none font-medium whitespace-nowrap tabular-nums">
-              {fmtScore(projected ?? claim.confidence)}
-            </p>
-            <p className="mt-1.5 text-sm text-text-tertiary tabular-nums">{projected != null ? `bağlarsan, şimdi ${fmtScore(claim.confidence)}` : CONFIDENCE_LABEL_TR[claim.knowledge_state]}</p>
-            <Link href={`/claims/view?id=${encodeURIComponent(claim.id)}`} className="mt-3 block leading-snug text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
-              {firstLine(claim.text)}
-            </Link>
-            <p className="mt-1.5 text-sm text-text-tertiary">
-              {claim.source_name}, {fmtDate(claim.valid_from)}
-            </p>
-          </div>
-        </div>
+    <div className="grid gap-3.5 sm:grid-cols-2">
+      {[
+        { claim: candidate.claim_a, projected: linkable ? candidate.projected_a : null },
+        { claim: candidate.claim_b, projected: linkable ? candidate.projected_b : null },
+      ].map(({ claim, projected }) => (
+        <IddiaKarti key={claim.id} id={claim.id} text={claim.text} confidence={claim.confidence} projected={projected} state={claim.knowledge_state} meta={`${claim.source_name}, ${fmtDate(claim.valid_from)}`} />
       ))}
-      {linkable && (
-        <Akis
-          kap={root}
-          kollar={[
-            { from: "a/source_quality", to: "b/independence", color: "var(--bagimsiz)", colorFrom: "var(--kaynak)", dotted: true, w: 7 },
-            { from: "a/independence", to: "b/source_quality", color: "var(--kaynak)", colorFrom: "var(--bagimsiz)", dotted: true, w: 7 },
-          ]}
-        />
-      )}
     </div>
+  );
+}
+
+function IddiaKarti({ id, text, confidence, projected, state, meta }: { id: string; text: string; confidence: number | null; projected: number | null; state: KnowledgeState | null; meta?: string | null }) {
+  const basis = useBasis(confidence != null ? [{ id, confidence }] : []);
+  return (
+    <section aria-label={`İddia: ${firstLine(text)}`} className="tas flex min-w-0 flex-col rounded-xl p-4">
+      <Link href={`/claims/view?id=${encodeURIComponent(id)}`} className="leading-snug text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
+        {firstLine(text)}
+      </Link>
+      <p className="mt-1 text-sm text-text-tertiary">{meta}</p>
+      {confidence != null && (
+        <div className="mt-auto pt-5">
+          <p className="flex items-baseline gap-3">
+            <span className="rakam text-4xl">{fmtScore(projected ?? confidence)}</span>
+            <span className="text-sm text-text-secondary">{projected != null ? `bağlarsan, şimdi ${fmtScore(confidence)}` : state && CONFIDENCE_LABEL_TR[state]}</span>
+          </p>
+          <ScoreBar esikler confidence={confidence} basis={basis.get(id)} after={sonrasi(basis.get(id), confidence, projected)} contradicted={state === "CONTRADICTED"} className="mt-3 h-2.5 w-full" />
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -405,8 +390,6 @@ function PairDetail({
 
 function ObservationDetail({ candidate, busy, onPromote }: { candidate: ObservationCorroborationCandidate; busy: boolean; onPromote: () => void }) {
   const body = restLines(candidate.observation_text);
-  const root = useRef<HTMLDivElement>(null);
-  const basis = useBasis(candidate.claim_confidence != null ? [{ id: candidate.claim_id, confidence: candidate.claim_confidence }] : []);
   return (
     <DetailPane
       actions={
@@ -431,8 +414,8 @@ function ObservationDetail({ candidate, busy, onPromote }: { candidate: Observat
       }
     >
       <h2 className="font-display text-xl font-medium max-lg:pr-10">Bekleyen bir gözlem bu iddiayı doğrulayabilir</h2>
-      <div ref={root} className="relative grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-14 sm:gap-x-20">
-        <section data-kol="gozlem" className="min-w-0 self-start">
+      <div className="grid gap-3.5 sm:grid-cols-2">
+        <section aria-label="Bekleyen gözlem" className="tas min-w-0 rounded-xl p-4">
           <h3 className="field-label mb-1.5">Bekleyen gözlem</h3>
           <p className="leading-snug text-pretty wrap-anywhere">{firstLine(candidate.observation_text)}</p>
           <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-text-tertiary">
@@ -446,28 +429,7 @@ function ObservationDetail({ candidate, busy, onPromote }: { candidate: Observat
             {candidate.observation_dismissed && <span className="text-priority-medium-text">Daha önce elenmişti</span>}
           </p>
         </section>
-        <section className="flex min-w-0 items-start gap-4 max-sm:flex-col">
-          {candidate.claim_confidence != null && (
-            <Savak
-              kol="iddia"
-              confidence={candidate.claim_confidence}
-              basis={basis.get(candidate.claim_id)}
-              after={sonrasi(basis.get(candidate.claim_id), candidate.claim_confidence, candidate.projected_confidence)}
-              contradicted={candidate.claim_knowledge_state === "CONTRADICTED"}
-              className="h-52 w-14 rounded-md"
-            />
-          )}
-          <div className="min-w-0 flex-1">
-            <h3 className="field-label mb-1.5">İddia</h3>
-            <p className="text-3xl leading-none font-medium tabular-nums">{fmtScore(candidate.projected_confidence ?? candidate.claim_confidence)}</p>
-            {candidate.projected_confidence != null && <p className="mt-1.5 text-sm text-text-tertiary tabular-nums">doğruluyorsa, şimdi {fmtScore(candidate.claim_confidence)}</p>}
-            <Link href={`/claims/view?id=${encodeURIComponent(candidate.claim_id)}`} className="mt-3 block leading-snug text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
-              {firstLine(candidate.claim_text)}
-            </Link>
-            <p className="mt-1.5 text-sm text-text-tertiary">{candidate.claim_source_name}</p>
-          </div>
-        </section>
-        {candidate.projected_confidence != null && <Akis kap={root} kollar={[{ from: "gozlem", to: "iddia/independence", color: "var(--bagimsiz)", colorFrom: "var(--kaynak)", dotted: true, w: 7 }]} />}
+        <IddiaKarti id={candidate.claim_id} text={candidate.claim_text} confidence={candidate.claim_confidence} projected={candidate.projected_confidence} state={candidate.claim_knowledge_state} meta={candidate.claim_source_name} />
       </div>
       <section>
         <h3 className="field-label mb-1.5">Gözlemin metni</h3>
@@ -494,7 +456,7 @@ function LinkResult({ result, claims, onDismiss }: { result: ClaimLinkBatchResul
   const changes = netChanges(result.results.filter((r) => r.status === "LINKED"));
   const refused = result.results.filter((r) => r.status === "SKIPPED");
   return (
-    <div role="status" className="tas mx-2 mb-3 max-h-72 overflow-y-auto p-4 md:mx-5 lg:mr-0">
+    <div role="status" className="tas mx-3 mb-3 max-h-72 overflow-y-auto p-4">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="section-title">
           {fmtInt(result.linked)} bağ kuruldu{result.skipped > 0 && `, ${result.skipped} çift reddedildi`}

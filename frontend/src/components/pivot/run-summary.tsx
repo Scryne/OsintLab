@@ -343,7 +343,7 @@ function Epss({ s }: { s: S }) {
       </p>
       <Plain>Puanlanan açıkların {fmtPercent(s.percentile)} kadarından yüksek.</Plain>
       <div className="h-2.5 w-full max-w-md overflow-hidden rounded-full bg-well" aria-hidden>
-        <div className="h-full bg-priority-high" style={{ width: `${Math.max(1, s.percentile * 100)}%` }} />
+        <div className="h-full bg-karsi" style={{ width: `${Math.max(1, s.percentile * 100)}%` }} />
       </div>
       <p className="text-sm text-text-tertiary">FIRST EPSS, {day(s.date)}</p>
     </div>
@@ -422,8 +422,7 @@ function Gdelt({ s }: { s: S }) {
   const [added, setAdded] = useState<Set<string>>(new Set());
   async function addObservation(a: any) {
     try {
-      // Yayıncı adı metne eklenir: Google News bağlantısı yönlendirme olduğu için yayıncı
-      // bilgisi aksi halde gözlemde kaybolurdu (doğrulama ekranı bağımsızlığı kaynaktan okur).
+      // Yayıncı adı metne eklenir; sayfa sonradan silinse de haberi kimin yazdığı gözlemde kalır.
       const text = a.publisher ? `${a.title}
 
 [${a.publisher}${a.domain ? `, ${a.domain}` : ""}]` : a.title;

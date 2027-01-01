@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { fmtInt, fmtScore, hostOf, matches } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import type { Claim } from "@/lib/types";
-import { Profil } from "@/components/havza/profil";
+import { Profil } from "@/components/provenance/profil";
 import { Page, PageHeader } from "@/components/desk/page";
 import { CellBar, Table, Td, Th } from "@/components/desk/table";
 import { LineageDetectDialog } from "@/components/forms/lineage-detect-dialog";
@@ -54,7 +54,7 @@ export default function SourcesPage() {
         <EmptyState title={query ? "Eşleşen kaynak yok" : "Henüz kaynak yok"} description={query ? "Aramayı gevşet." : "İlk kaynağı eklediğinde ona dayanan iddialar burada sayılır."} />
       )}
       {rows.length > 0 && (
-        <Table caption="Kaynaklar">
+        <Table className="sm:panel sm:px-5 sm:pt-4 sm:pb-2" caption="Kaynaklar">
           <thead>
             <tr>
               <Th>Kaynak</Th>
@@ -63,7 +63,7 @@ export default function SourcesPage() {
               <Th>Tarama</Th>
               <Th num>Güvenilirlik</Th>
               <Th num>İddia</Th>
-              <Th>Ne kadar doldular</Th>
+              <Th>İddiaların puanı</Th>
             </tr>
           </thead>
           <tbody>
@@ -85,12 +85,12 @@ export default function SourcesPage() {
                 <Td ad="Tarama" className="text-text-tertiary">{scanned.has(s.id) ? <span className="text-text-secondary">otomatik</span> : "yok"}</Td>
                 <Td ad="Güvenilirlik" num>
                   {fmtScore(s.reliability)}
-                  <CellBar value={s.reliability} max={1} className="bg-kaynak" />
+                  <CellBar value={s.reliability} max={1} className="bg-karar" />
                 </Td>
                 <Td ad="İddia" num>
                   {claims ? fmtInt(bySource.get(s.id)?.length ?? 0) : "–"}
                 </Td>
-                <Td ad="Ne kadar doldular" className="w-56">{claims && <Profil claims={bySource.get(s.id) ?? []} />}</Td>
+                <Td ad="İddiaların puanı" className="w-56">{claims && <Profil claims={bySource.get(s.id) ?? []} />}</Td>
               </tr>
             ))}
           </tbody>

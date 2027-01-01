@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { errText, firstLine, fmtInt, matches } from "@/lib/format";
@@ -11,10 +11,7 @@ import { Page, PageHeader } from "@/components/desk/page";
 import { dayToIso, EVENT_TYPES, NewEventDialog } from "@/components/forms/event-form";
 import { Field } from "@/components/forms/form-dialog";
 import { TypeCombo } from "@/components/forms/type-combo";
-import { Akis } from "@/components/havza/akis";
-import { Savak } from "@/components/havza/savak";
 import { ConfidenceBadge, Puan } from "@/components/provenance/confidence";
-import { useBasis } from "@/lib/basis";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -80,7 +77,7 @@ export default function EventsPage() {
             />
           )}
           {rows.length > 0 && (
-            <ol className="flex flex-col gap-5">
+            <ol className="flex flex-col gap-3.5">
               {rows.map((e) => (
                 <OlayKarti key={e.id} event={e} claims={byEvent.get(e.id) ?? []} sources={names} />
               ))}
@@ -107,7 +104,7 @@ export default function EventsPage() {
               Birbirini doğrulayan iddialar aynı olayı anlatıyor olabilir. Kümeye ait olmayanı çıkar, olaya adını sen ver.
             </p>
           )}
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3.5">
             {candidates.data?.map((c) => (
               <Candidate key={c.claims.map((x) => x.id).join()} candidate={c} types={types} />
             ))}
@@ -118,28 +115,15 @@ export default function EventsPage() {
   );
 }
 
-/** Olay, iddialarının aktığı yerdir: solda olayı anlatan iddialar, sağda günü, yeri ve güveniyle olay.
- * Kolların kalınlığı iddianın puanı. */
+/** Olay: solda günü, yeri ve güveniyle olay, sağda onu anlatan iddialar. */
 function OlayKarti({ event: e, claims, sources }: { event: EventItem; claims: Claim[]; sources: Map<string, string> }) {
-  const root = useRef<HTMLLIElement>(null);
-  const basis = useBasis(claims);
   const shown = claims.slice(0, 3);
-  const width = (c: Claim) => 4 + c.confidence * 24;
-  const total = shown.reduce((n, c) => n + width(c), 0);
-  const kollar = shown.map((c, i) => ({
-    from: `iddia/${c.id}`,
-    to: "olay",
-    color: "var(--yatak)",
-    w: width(c),
-    wTo: width(c),
-    dyTo: shown.slice(0, i).reduce((n, x) => n + width(x), 0) + width(c) / 2 - total / 2,
-  }));
   const day = new Date(e.occurred_at ?? e.created_at);
   return (
-    <li ref={root} className="satir-sanal panel relative grid gap-x-28 gap-y-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
-      <div data-kol="olay" className="tas flex items-center gap-5 self-center rounded-xl p-5 lg:order-last">
+    <li className="satir-sanal panel grid gap-x-8 gap-y-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="tas flex items-center gap-5 rounded-xl p-5">
         <p className="w-16 shrink-0 text-center leading-none">
-          <span className="block text-4xl font-medium tabular-nums">{day.getDate()}</span>
+          <span className="rakam block text-4xl">{day.getDate()}</span>
           <span className="mt-1.5 block text-sm text-text-secondary">{day.toLocaleDateString("tr-TR", { month: "short", year: "numeric" })}</span>
           {/* Olduğu gün ile kaydedildiği gün ayrı bilgilerdir. */}
           {!e.occurred_at && <span className="mt-1 block text-sm text-text-tertiary">kayıt günü</span>}
@@ -161,15 +145,14 @@ function OlayKarti({ event: e, claims, sources }: { event: EventItem; claims: Cl
         {claims.length === 0 && <p className="max-w-md text-pretty text-text-tertiary">Bu olaya henüz iddia bağlı değil. Kuyrukta terfi ettirirken ya da olayın sayfasından bağlanır.</p>}
         <ul>
           {shown.map((c) => (
-            <li key={c.id} data-kol={`iddia/${c.id}`} className="flex items-start gap-3.5 py-2 lg:pr-4">
-              <Savak confidence={c.confidence} basis={basis.get(c.id)} contradicted={c.knowledge_state === "CONTRADICTED"} className="h-14 w-6" />
+            <li key={c.id} className="flex items-center gap-4 border-b border-line py-2.5 last:border-0">
               <div className="min-w-0 flex-1">
                 <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="leading-snug text-pretty wrap-anywhere hover:underline hover:underline-offset-3">
                   {firstLine(c.text)}
                 </Link>
                 <p className="mt-0.5 text-sm text-text-tertiary">{sources.get(c.source_id)}</p>
               </div>
-              <Puan state={c.knowledge_state} confidence={c.confidence} />
+              <Puan id={c.id} state={c.knowledge_state} confidence={c.confidence} />
             </li>
           ))}
         </ul>
@@ -179,7 +162,6 @@ function OlayKarti({ event: e, claims, sources }: { event: EventItem; claims: Cl
           </Link>
         )}
       </div>
-      <Akis kap={root} kollar={kollar} className="max-lg:hidden" />
     </li>
   );
 }
@@ -192,21 +174,7 @@ function Candidate({ candidate, types }: { candidate: EventCandidate; types: str
   const [type, setType] = useState("");
   const [day, setDay] = useState("");
   const [busy, setBusy] = useState(false);
-  const root = useRef<HTMLFormElement>(null);
-  const basis = useBasis(candidate.claims);
   const base = `aday-${candidate.claims[0]?.id}`;
-  // Kollar olayın kenarında üst üste binmez: her biri bir öncekinin bittiği yerden girer.
-  const chosen = candidate.claims.filter((c) => selected.includes(c.id));
-  const width = (c: { confidence: number }) => 4 + c.confidence * 18;
-  const total = chosen.reduce((n, c) => n + width(c), 0);
-  const kollar = chosen.map((c, i) => ({
-    from: `aday/${c.id}`,
-    to: `olay/${base}`,
-    color: "var(--yatak)",
-    w: width(c),
-    wTo: width(c),
-    dyTo: chosen.slice(0, i).reduce((n, x) => n + width(x), 0) + width(c) / 2 - total / 2,
-  }));
   const ready = !!title.trim() && !!type.trim() && selected.length > 0;
 
   async function create(e: React.FormEvent) {
@@ -224,7 +192,7 @@ function Candidate({ candidate, types }: { candidate: EventCandidate; types: str
   }
 
   return (
-    <form ref={root} onSubmit={create} className="satir-sanal panel relative grid gap-x-28 gap-y-5 p-4 sm:p-6 xl:grid-cols-[minmax(0,1fr)_23rem]">
+    <form onSubmit={create} className="satir-sanal panel grid gap-x-8 gap-y-5 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_23rem]">
       <div className="min-w-0">
         <p className="text-sm text-text-secondary">
           {fmtInt(candidate.claim_count)} iddia, {fmtInt(candidate.independent_source_count)} bağımsız kaynak
@@ -232,14 +200,13 @@ function Candidate({ candidate, types }: { candidate: EventCandidate; types: str
         </p>
         <ul className="mt-2">
           {candidate.claims.map((c) => (
-            <li key={c.id} data-kol={`aday/${c.id}`} className={cn("flex items-start gap-3 py-3", !selected.includes(c.id) && "opacity-55")}>
+            <li key={c.id} className={cn("flex items-start gap-3 py-3", !selected.includes(c.id) && "opacity-55")}>
               <Checkbox
                 checked={selected.includes(c.id)}
                 onCheckedChange={(on) => setSelected((s) => (on ? [...s, c.id] : s.filter((x) => x !== c.id)))}
                 aria-label={`Olaya kat: ${firstLine(c.text, 80)}`}
                 className="mt-0.5"
               />
-              <Savak confidence={c.confidence} basis={basis.get(c.id)} contradicted={c.knowledge_state === "CONTRADICTED"} className="h-14 w-6" />
               <div className="min-w-0 flex-1">
                 <p className="leading-snug text-pretty wrap-anywhere">{firstLine(c.text)}</p>
                 <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-text-tertiary">
@@ -247,12 +214,12 @@ function Candidate({ candidate, types }: { candidate: EventCandidate; types: str
                   {c.about_entity_name && <span>şu an {c.about_entity_name} hakkında</span>}
                 </p>
               </div>
-              <Puan state={c.knowledge_state} confidence={c.confidence} />
+              <Puan id={c.id} state={c.knowledge_state} confidence={c.confidence} />
             </li>
           ))}
         </ul>
       </div>
-      <div data-kol={`olay/${base}`} className="tas flex flex-col gap-4 self-center rounded-xl p-5">
+      <div className="tas flex flex-col gap-4 self-center rounded-xl p-5">
         <Field id={`${base}-baslik`} label="Ne oldu?">
           <Input id={`${base}-baslik`} value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
@@ -272,7 +239,6 @@ function Candidate({ candidate, types }: { candidate: EventCandidate; types: str
           {busy ? "Kuruluyor…" : "Olayı kur"}
         </Button>
       </div>
-      <Akis kap={root} kollar={kollar} className="max-xl:hidden" />
     </form>
   );
 }

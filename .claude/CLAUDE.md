@@ -153,10 +153,10 @@ toparlarken `improve-ui` ile başla. Ayrıntı: global `~/.claude/CLAUDE.md`.
 `fixing-metadata` bu projede çalıştırılmaz: tek kullanıcılı, `localhost`'ta çalışan bir
 araçta OG etiketi/canonical üretmek boş iş.
 
-### Arayüz (2026-12-31'de baştan tasarlandı)
+### Arayüz (2027-01-01'de baştan tasarlandı)
 
-- Yön ve gerekçe `DESIGN.md`'de ("Havza"). Beş renk dayanağı söyler: kaynak, bağımsız kaynak, belge, doğrulayan
-  iddia, eksik; her birinin dokusu da var. Krem yalnız seçim ve karardır.
+- Yön ve gerekçe `DESIGN.md`'de ("Gümüş cam"). Tek vurgu gümüştür, renk yalnız uyarıdadır. Puanın dört
+  katkısı gümüşün dört tonudur ve adı ile sayısı hep yanında yazar.
 - Gezinme tek yerde: `frontend/src/lib/nav.ts`. Ekran dili: `docs/Terim-Sozlugu.md`; ham enum ekrana çıkmaz.
 - **Kapalı diyalog veri çekmez** (`FormDialog` gövdeyi açılınca kurar). Koşulsuz çekim `/observations`'ta tek
   açılışta 2336 isteğe yol açmıştı.
@@ -270,7 +270,7 @@ Ayrıntı ve ölçümler: `docs/Roadmap.md` → "v6 Roadmap" ve Faz 29-36 detayl
 - **Rapor deterministiktir** (`app/report.py`); HTML betiksiz CSP ile döner.
 - **Zenginleştirme hedefi üç türlü:** seçici (`tür:değer`), kurum (`entity:<id>`), claim
   (`claim:<id>` — yalnızca haber araması; "bu iddiayı başka kim söylüyor"). GDELT bu ağdan 429
-  veriyor; haber araması Google News RSS üzerinden.
+  veriyor; haber araması Bing Haberler RSS üzerinden (Google News robots.txt ile kapalı).
 - **ACH ve Admiralty** (`/investigations/{id}/ach`, `app/admiralty.py`) yeni değerlendirme yapmaz;
   mevcut hipotez-kanıt duruşlarını ve confidence durumunu standart biçime çevirir.
 - Kullanıcıya dönük özet: `docs/v6-Kullanim-Rehberi.md`.

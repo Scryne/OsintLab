@@ -9,7 +9,7 @@ import { PARTS } from "@/lib/basis";
 import { archiveStatusLabel } from "@/lib/labels";
 import { ProvenanceBlock } from "@/components/provenance/provenance-label";
 import { ConfidenceBadge } from "@/components/provenance/confidence";
-import { Dolgu, Savak } from "@/components/havza/savak";
+import { Dolgu, ScoreBar } from "@/components/provenance/score-bar";
 import { Disclosure } from "@/components/ui/disclosure";
 import { ErrorState } from "@/components/ui/state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,9 +26,9 @@ const NEXT_STEP: { key: PartKey; gain: number; say: string }[] = [
   { key: "evidence", gain: 0.2 / 3, say: "Bir belge" },
 ];
 
-/** Puanın hesabı: solda savak, her parçanın karşısında ne kadar kattığı, tavanı ve nedeni. Altında
+/** Puanın hesabı: üstte çubuk (sayfada zaten varsa kapatılır), altında her parçanın ne kadar kattığı, tavanı ve nedeni. Altında
  * doğrulayan iddialar ve sayılan kanıtlar. */
-export function ConfidenceExplain({ claimId }: { claimId: string }) {
+export function ConfidenceExplain({ claimId, cubuk = true }: { claimId: string; cubuk?: boolean }) {
   const { data, error, loading, reload } = useApi(() => api.claims.explain(claimId), [claimId]);
   if (loading && !data) return <Skeleton className="h-52 w-full" />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
@@ -40,9 +40,9 @@ export function ConfidenceExplain({ claimId }: { claimId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-stretch gap-5">
-        <Savak confidence={data.confidence} basis={{ parts }} contradicted={data.knowledge_state === "CONTRADICTED"} className="h-auto min-h-56 w-11 self-stretch sm:w-14" />
-        <table className="w-full max-w-2xl text-base tabular-nums">
+      <div className="max-w-2xl">
+        {cubuk && <ScoreBar esikler confidence={data.confidence} basis={{ parts }} contradicted={data.knowledge_state === "CONTRADICTED"} className="h-3 w-full" />}
+        <table className="mt-2 w-full text-base tabular-nums">
           <caption className="sr-only">Güven puanının hesabı</caption>
           <thead className="sr-only">
             <tr>
@@ -59,7 +59,7 @@ export function ConfidenceExplain({ claimId }: { claimId: string }) {
                     <Dolgu kind={parts[p.key] > 0 ? p.key : "eksik"} />
                     {p.label}
                   </span>
-                  {data[p.key] === 0 && EMPTY[p.key] && <span className="mt-0.5 ml-7.5 block text-sm text-text-tertiary">{EMPTY[p.key]}</span>}
+                  {data[p.key] === 0 && EMPTY[p.key] && <span className="mt-0.5 ml-5 block text-sm text-text-tertiary">{EMPTY[p.key]}</span>}
                 </th>
                 <td className="py-2 text-right text-sm leading-6 text-text-tertiary max-sm:hidden">
                   {fmtScore(data[p.key])} × {fmtScore(data.weights[p.key])}

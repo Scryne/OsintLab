@@ -7,8 +7,6 @@ import type { KnowledgeState } from "@/lib/types";
 import { RawText } from "@/components/desk/page";
 import { EvidenceLinkDialog } from "@/components/forms/evidence-link-dialog";
 import { Puan } from "@/components/provenance/confidence";
-import { Savak } from "@/components/havza/savak";
-import { useBasis } from "@/lib/basis";
 import { ConfidenceExplain } from "@/components/provenance/confidence-explain";
 import { WhyMattersDisclosure } from "@/components/provenance/why-matters-disclosure";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -31,11 +29,9 @@ export interface ClaimRecordData {
 /** Varlık ve olay sayfasında bir iddia: metni, dayanağı ve puanının hesabı yerinde açılır. */
 export function ClaimRecord({ claim, onChanged, action }: { claim: ClaimRecordData; onChanged: () => void; action?: React.ReactNode }) {
   const body = restLines(claim.text);
-  const basis = useBasis([claim]);
   const old = !!claim.superseded_by_claim_id;
   return (
-    <li className="flex items-start gap-4 py-4">
-      <Savak confidence={claim.confidence} basis={basis.get(claim.id)} contradicted={claim.knowledge_state === "CONTRADICTED"} className="h-16 w-7" />
+    <li className="py-4">
       <div className="min-w-0 flex-1">
       <div className="flex items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0 flex-1">
@@ -65,7 +61,7 @@ export function ClaimRecord({ claim, onChanged, action }: { claim: ClaimRecordDa
         {old && <span className="text-text-secondary">yerini daha yeni bir iddia aldı</span>}
       </p>
         </div>
-        <Puan state={claim.knowledge_state} confidence={claim.confidence} />
+        <Puan id={claim.id} state={claim.knowledge_state} confidence={claim.confidence} />
       </div>
       <div className="mt-2 flex flex-wrap items-start gap-x-5 gap-y-2">
         {body && (

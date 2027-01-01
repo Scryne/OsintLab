@@ -82,12 +82,10 @@ function ClaimView() {
       <Columns
         main={
           <>
-            <section aria-label="Güven">
-              <ConfidenceRuler claimId={claim.id} state={claim.knowledge_state} confidence={claim.confidence} />
-            </section>
-            <Section title="Puanın hesabı">
+            <Section title="Güven puanı">
+              <ConfidenceRuler lejant={false} claimId={claim.id} state={claim.knowledge_state} confidence={claim.confidence} className="mb-4 max-w-2xl" />
               {/* Kanıt bağlanınca puan değişir; hesap da yeniden kurulur. */}
-              <ConfidenceExplain key={claim.confidence} claimId={claim.id} />
+              <ConfidenceExplain cubuk={false} key={claim.confidence} claimId={claim.id} />
             </Section>
             {body && <RawText>{body}</RawText>}
             <Section title="Neden önemli?">

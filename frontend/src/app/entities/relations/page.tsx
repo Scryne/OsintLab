@@ -140,7 +140,7 @@ export default function RelationCandidatesPage() {
           </SelectionBar>
           {selection.some && (
             <form
-              className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2 md:pl-8"
+              className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 decide(chosen(), "CREATE", bulkType);
@@ -159,14 +159,14 @@ export default function RelationCandidatesPage() {
       }
       list={
         <>
-          {loading && !data && <SkeletonRows count={10} className="px-4 md:pl-8" />}
+          {loading && !data && <SkeletonRows count={10} className="px-4" />}
           {error && (
-            <div className="p-4 md:pl-8">
+            <div className="p-4">
               <ErrorState error={error} onRetry={reload} />
             </div>
           )}
           {data && rows.length === 0 && (
-            <div className="px-4 md:pl-8">
+            <div className="px-4">
               <EmptyState title={query ? "Bu varlığı içeren çift yok" : "Liste eridi"} description={query ? "Aramayı gevşet." : "Yeni bağ ya da olay eklendikçe yeni çiftler burada belirir."} />
             </div>
           )}

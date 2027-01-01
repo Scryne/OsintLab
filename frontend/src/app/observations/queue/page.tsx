@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { errText, firstLine, fmtInt, fmtRelative, fmtScore, matches } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
@@ -34,7 +35,17 @@ const EMPTY: Record<View, string> = {
   noise: "Eşiğin altında bekleyen gözlem yok.",
 };
 
+/** `useSearchParams` statik ön çizimi böldüğü için gövde Suspense içinde. */
 export default function QueuePage() {
+  return (
+    <Suspense fallback={<SkeletonRows count={10} className="px-6 py-5" />}>
+      <Queue />
+    </Suspense>
+  );
+}
+
+function Queue() {
+  const wanted = useSearchParams().get("id");
   const toast = useToast();
   const [view, setView] = useState<View>("shortlist");
   const [grouped, setGrouped] = useState(true);
@@ -43,8 +54,8 @@ export default function QueuePage() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [lastDismissed, setLastDismissed] = useState<string[]>([]);
-  const [currentId, setCurrentId] = useState<string | null>(null);
-  const [opened, setOpened] = useState(false);
+  const [currentId, setCurrentId] = useState<string | null>(wanted);
+  const [opened, setOpened] = useState(!!wanted);
 
   const { data, error, loading, reload } = useApi<ObservationQueue>(
     () =>
@@ -181,7 +192,7 @@ export default function QueuePage() {
       toolbar={
         <>
           <Tabs value={view} onValueChange={(v) => v && setView(v as View)}>
-            <TabsList className="px-4 md:pl-8" aria-label="Kuyruk görünümü">
+            <TabsList className="px-4" aria-label="Kuyruk görünümü">
               <TabsTrigger value="shortlist">
                 Kısa liste <TabCount value={stats?.shortlist} />
               </TabsTrigger>
@@ -196,7 +207,7 @@ export default function QueuePage() {
               </TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="flex flex-wrap items-center gap-2 px-4 pt-2 md:pr-1 md:pl-8">
+          <div className="flex flex-wrap items-center gap-2 px-4 pt-2">
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Metinde ara" aria-label="Kuyrukta ara" className="h-9 min-w-32 flex-1" />
             <Select value={host} onValueChange={(v) => v && setHost(v)}>
               <SelectTrigger size="sm" className="w-44" aria-label="Siteye göre süz">
@@ -240,7 +251,7 @@ export default function QueuePage() {
               </>
             ) : (
               <span className="text-sm text-text-secondary tabular-nums">
-                {data ? `${fmtInt(matching.length)} ${view === "shortlist" || grouped ? "haber" : "gözlem"}` : "Yükleniyor…"}
+                {data ? `${fmtInt(matching.length)} ${view === "shortlist" || grouped ? "haber" : "gözlem"}` : error ? "Liste alınamadı" : "Yükleniyor…"}
                 {data && data.matched > data.items.length && ` (ilk ${fmtInt(data.items.length)}, toplam ${fmtInt(data.matched)})`}
               </span>
             )}
@@ -249,14 +260,14 @@ export default function QueuePage() {
       }
       list={
         <>
-          {loading && !data && <SkeletonRows count={10} className="px-4 md:pl-8" />}
+          {loading && !data && <SkeletonRows count={10} className="px-4" />}
           {error && (
-            <div className="p-4 md:pl-8">
+            <div className="p-4">
               <ErrorState error={error} onRetry={reload} />
             </div>
           )}
           {data && matching.length === 0 && (
-            <div className="px-4 md:pl-8">
+            <div className="px-4">
               <EmptyState
                 title={query || host !== "all" ? "Bu süzgeçte gözlem yok" : "Burada bekleyen yok"}
                 description={query || host !== "all" ? "Aramayı ya da site süzgecini gevşet." : EMPTY[view]}
@@ -307,7 +318,7 @@ export default function QueuePage() {
             ))}
           </ol>
           {hidden > 0 && (
-            <div className="px-4 py-4 md:pl-8">
+            <div className="px-4 py-4">
               <Button variant="outline" size="sm" onClick={() => setShownCount((n) => n + PAGE_SIZE)}>
                 {Math.min(PAGE_SIZE, hidden)} gözlem daha göster
               </Button>

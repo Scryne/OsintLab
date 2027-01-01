@@ -112,14 +112,14 @@ export default function MentionsPage() {
       }
       list={
         <>
-          {loading && !data && <SkeletonRows count={8} className="px-4 md:pl-8" />}
+          {loading && !data && <SkeletonRows count={8} className="px-4" />}
           {error && (
-            <div className="p-4 md:pl-8">
+            <div className="p-4">
               <ErrorState error={error} onRetry={reload} />
             </div>
           )}
           {data && groups.length === 0 && (
-            <div className="px-4 md:pl-8">
+            <div className="px-4">
               <EmptyState title={query ? "Bu aramada aday yok" : "Liste eridi"} description={query ? "Aramayı gevşet." : "Yeni iddia ya da varlık eklendikçe adaylar burada belirir."} />
             </div>
           )}

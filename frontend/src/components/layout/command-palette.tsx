@@ -66,6 +66,11 @@ export function CommandPalette() {
   const [failed, setFailed] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Diyalog odağı bir kare geç verir; Ctrl K'dan hemen sonra yazılan harfler o arada kayboluyordu.
+  const focusNow = useCallback((node: HTMLInputElement | null) => {
+    inputRef.current = node;
+    node?.focus();
+  }, []);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -191,7 +196,7 @@ export function CommandPalette() {
         <div className="flex items-center gap-2 border-b border-line px-4">
           {loading ? <Loader2 aria-hidden className="h-4 w-4 animate-spin text-text-tertiary" /> : <Search aria-hidden className="h-4 w-4 text-text-tertiary" />}
           <input
-            ref={inputRef}
+            ref={focusNow}
             value={q}
             onChange={(e) => {
               setQ(e.target.value);

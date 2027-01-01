@@ -8,7 +8,7 @@ import { fmtInt } from "@/lib/format";
 import type { GraphEdge, GraphNode } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { Page, PageHeader, Section } from "@/components/desk/page";
-import { KimeBagli } from "@/components/havza/kime-bagli";
+import { KimeBagli } from "@/components/graph/kime-bagli";
 import { ForceGraph } from "@/components/graph/force-graph";
 import { Button } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choice";
@@ -43,8 +43,8 @@ export default function GraphPage() {
   return (
     <Page>
       <PageHeader
-        title={!data ? "Graf" : `${fmtInt(data.nodes.length - lonely)} kayıt birbirine ${fmtInt(data.edges.length)} bağla bağlı`}
-        lead={data ? `Bağların ${fmtInt(relations)} tanesi senin kurduğun ilişki. ${fmtInt(lonely)} kaydın henüz bağı yok.` : undefined}
+        title={!data ? "Graf" : !data.edges.length ? "Henüz kurulmuş bağ yok" : `${fmtInt(data.nodes.length - lonely)} kayıt birbirine ${fmtInt(data.edges.length)} bağla bağlı`}
+        lead={data?.edges.length ? `Bağların ${fmtInt(relations)} tanesi senin kurduğun ilişki. ${lonely ? `${fmtInt(lonely)} kaydın henüz bağı yok.` : "Bağsız kayıt yok."}` : undefined}
         actions={
           <Button variant="outline" nativeButton={false} render={<Link href="/entities/relations" />}>
             İlişki adayları
@@ -61,7 +61,7 @@ export default function GraphPage() {
             { value: "net", label: "Bütün ağ" },
           ]}
         />
-        {mode === "net" ? <Legend /> : <p className="text-sm text-text-tertiary">Kalın kol: ilişkiye güvenin yüksek. Noktalı: aynı varlık sayılan. Bir komşuya bas, odak ona geçsin.</p>}
+        {mode === "net" ? <Legend /> : <p className="text-sm text-text-tertiary">En güvenilir ilişki üstte. Kesik çizgi: aynı varlık sayılan. Bir komşuya bas, odak ona geçsin.</p>}
       </div>
       {mode === "net" && (
         <Choices
@@ -79,7 +79,7 @@ export default function GraphPage() {
       {data && view.nodes.length === 0 && <EmptyState title="Gösterilecek bağ yok" description="İlişki adaylarından ilk bağı kur ya da bir olaya varlık bağla." />}
       {view.nodes.length > 0 && (
         <>
-          {mode === "focus" ? <><h2 className="sr-only">Seçili kaydın bağları</h2><KimeBagli data={view} /></> : <ForceGraph data={view} onSelect={(n) => router.push(hrefOf(n))} />}
+          {mode === "focus" ? <><h2 className="sr-only">Seçili kaydın bağları</h2><KimeBagli className="panel p-4 sm:p-5" data={view} /></> : <ForceGraph data={view} onSelect={(n) => router.push(hrefOf(n))} />}
           {/* Çizim tek erişim yolu değil: aynı bağlar liste olarak da okunur. */}
           <div className="grid items-start gap-5 xl:grid-cols-2">
             {EDGE_GROUPS.map(({ kind, title }) => {
@@ -125,7 +125,7 @@ function Legend() {
         <span aria-hidden className="size-2.5 rounded-full bg-text-secondary" /> varlık
       </li>
       <li className="flex items-center gap-2">
-        <span aria-hidden className="size-2.5 bg-confidence-supported" /> olay, rengi güveni
+        <span aria-hidden className="size-2.5 rounded-full bg-karar" /> olay, rengi güveni
       </li>
       <li className="flex items-center gap-2">{line("stroke-text-secondary")} ilişki</li>
       <li className="flex items-center gap-2">{line("stroke-line-strong")} olaya karışma</li>

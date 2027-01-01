@@ -8,8 +8,6 @@ import type { ArchiveRecord, ArchiveStatus } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import { Page, PageHeader } from "@/components/desk/page";
-import { useBasis } from "@/lib/basis";
-import { Savak } from "@/components/havza/savak";
 import { Puan } from "@/components/provenance/confidence";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -125,7 +123,7 @@ export default function ArchivePage() {
       {loading && !data && <SkeletonRows count={6} />}
       {data && !rows.length && <EmptyState title="Bu durumda arşiv yok" description="Kopyalar iddia oluşturulurken kendiliğinden alınır." />}
       {rows.length > 0 && (
-        <ul className="-mt-4 divide-y divide-line">
+        <ul className="panel divide-y divide-line px-4 sm:px-5">
           {rows.map((r) => (
             <Row key={r.evidence_id} r={r} selected={picked.includes(r.claim_id)} onToggle={(on) => setSelected((s) => (on ? [...s, r.claim_id] : s.filter((id) => id !== r.claim_id)))} />
           ))}
@@ -142,13 +140,9 @@ export default function ArchivePage() {
 
 function Row({ r, selected, onToggle }: { r: ArchiveRecord; selected: boolean; onToggle: (on: boolean) => void }) {
   const st = STATUS[r.archive_status];
-  const basis = useBasis(r.claim_confidence != null ? [{ id: r.claim_id, confidence: r.claim_confidence }] : []);
   return (
     <li className="flex items-start gap-3 py-4">
       <Checkbox className="mt-0.5" checked={selected} onCheckedChange={onToggle} aria-label={`${r.claim_headline ?? "Kaydı"} seç`} />
-      {r.claim_state && r.claim_confidence != null && (
-        <Savak confidence={r.claim_confidence} basis={basis.get(r.claim_id)} contradicted={r.claim_state === "CONTRADICTED"} className="h-16 w-6" />
-      )}
       <div className="grid min-w-0 flex-1 gap-x-8 gap-y-2 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0">
           <Link href={`/claims/view?id=${r.claim_id}`} className="font-medium text-pretty hover:underline">
@@ -178,7 +172,7 @@ function Row({ r, selected, onToggle }: { r: ArchiveRecord; selected: boolean; o
             {st.label}
             {r.scored && <span className="font-normal text-text-secondary">, puana giriyor</span>}
           </span>
-          {r.claim_state && r.claim_confidence != null && <Puan state={r.claim_state} confidence={r.claim_confidence} className="max-lg:order-first max-lg:flex-row max-lg:items-baseline max-lg:gap-2" />}
+          {r.claim_state && r.claim_confidence != null && <Puan id={r.claim_id} state={r.claim_state} confidence={r.claim_confidence} />}
         </div>
       </div>
     </li>

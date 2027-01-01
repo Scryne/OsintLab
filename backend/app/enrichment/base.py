@@ -48,7 +48,7 @@ HOST_INTERVALS = {
     # Toplu kurum taramasında 72 entity × 3 istek 0,25 sn aralıkla 67 tane 429 aldı (2026-10-24).
     "www.wikidata.org": 1.5,
     "api.gleif.org": 0.5,
-    "news.google.com": 2.0,
+    "www.bing.com": 2.0,
     "api.adsb.lol": 1.0,
 }
 DEFAULT_INTERVAL = 0.25

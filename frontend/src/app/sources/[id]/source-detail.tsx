@@ -47,7 +47,7 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
               {claims.error && <ErrorState error={claims.error} onRetry={claims.reload} />}
               {claims.loading && !claims.data && <SkeletonRows count={6} />}
               {claims.data?.length === 0 && <EmptyState title="Bu kaynağa dayanan iddia yok" description="Kuyruktaki bir gözlemi bu kaynakla terfi ettirdiğinde burada görünür." />}
-              {live.length > 2 && <ConfidenceDistribution claims={live} height={56} className="mb-4" />}
+              {live.length > 2 && <ConfidenceDistribution claims={live} height={96} className="mb-4" />}
               <ul className="divide-y divide-line">
                 {claims.data?.map((c) => (
                   <li key={c.id}>

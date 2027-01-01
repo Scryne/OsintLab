@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Spline_Sans, Spline_Sans_Mono } from "next/font/google";
+import { JetBrains_Mono, Onest } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import { ToastProvider } from "@/components/ui/toast";
 
-const sans = Spline_Sans({ variable: "--font-spline", subsets: ["latin", "latin-ext"] });
-const mono = Spline_Sans_Mono({ variable: "--font-spline-mono", subsets: ["latin", "latin-ext"] });
+const sans = Onest({ variable: "--font-onest", subsets: ["latin", "latin-ext"] });
+const mono = JetBrains_Mono({ variable: "--font-makine", subsets: ["latin", "latin-ext"] });
 
 export const metadata: Metadata = {
   title: "OsintLab",
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#1a525d", colorScheme: "dark", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#0d0c10", colorScheme: "dark", viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

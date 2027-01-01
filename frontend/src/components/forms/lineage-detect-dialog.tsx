@@ -11,6 +11,13 @@ import { useToast } from "@/components/ui/toast";
 
 type Result = Awaited<ReturnType<typeof api.sources.detectLineage>>;
 
+/** Kararın neye dayandığı (`backend/app/lineage.py`). */
+const METHOD: Record<string, string> = {
+  HYBRID: "metin benzerliği ve ortak ajans atfı birlikte",
+  TEXT_SIMILARITY: "metin benzerliği",
+  AGENCY_ATTRIBUTION: "ortak ajans atfı",
+};
+
 /** İki haber birbirinden mi türemiş? Ham benzerlik de gösterilir: yeniden yazılmış bir türetme
  * sıfıra yakın çıkar ve kararı insan verir. */
 export function LineageDetectDialog({ onDetected }: { onDetected: () => void }) {
@@ -62,6 +69,7 @@ function Body({ onDetected }: { onDetected: () => void }) {
           <p className="mt-1">
             Metin benzerliği {fmtPercent(result.similarity)}.{result.shared_agencies.length > 0 && ` Ortak ajans atfı: ${result.shared_agencies.join(", ")}.`}
           </p>
+          {METHOD[result.method] && <p className="mt-1">Dayanağı: {METHOD[result.method]}.</p>}
           {!result.is_derived && <p className="mt-1">Aynı haberi kendi cümleleriyle yazan bir türev de düşük çıkar. Eminsen bağı kaynağın sayfasından elle kur.</p>}
         </div>
       )}

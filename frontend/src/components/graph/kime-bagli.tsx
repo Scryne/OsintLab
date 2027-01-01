@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { fmtInt, fmtScore, matches } from "@/lib/format";
 import { entityTypeLabel } from "@/lib/labels";
 import type { EntityGraphData, GraphEdge, GraphNode } from "@/lib/types";
-import { Akis, type Kol } from "@/components/havza/akis";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -14,19 +13,18 @@ import { cn } from "@/lib/utils";
 const CAP = 9;
 const hrefOf = (n: GraphNode) => (n.kind === "event" ? `/events/${n.id}` : `/entities/${n.id}`);
 const typeOf = (n: GraphNode) => (n.kind === "event" ? "Olay" : entityTypeLabel(n.entity_type));
-/** Kolun kalınlığı ilişkinin güveni; güveni olmayan bağ (olaya karışma) ince ve sabittir. */
-const widthOf = (e: GraphEdge) => (e.kind === "relation" ? 4 + (e.confidence ?? 0.3) * 20 : 5);
+/** Sıralama: güveni yüksek ilişki önde, güveni olmayan bağ (olaya karışma) sonda. */
+const weightOf = (e: GraphEdge) => (e.kind === "relation" ? (e.confidence ?? 0.3) : 0);
 
 type Yan = { node: GraphNode; edge: GraphEdge; key: string };
 
 /** Kim kime bağlı: ortada tek kayıt, solda ona gelenler, sağda ondan çıkanlar. Bütün ağ yerine tek
- * odak gösterildiği için otuz kayıtta da kollar karışmaz; bir komşuya basınca odak ona geçer. */
-export function KimeBagli({ data, initial, picker = true }: { data: EntityGraphData; initial?: string; picker?: boolean }) {
+ * odak gösterildiği için otuz kayıtta da çizgiler karışmaz; bir komşuya basınca odak ona geçer. */
+export function KimeBagli({ data, initial, picker = true, className }: { data: EntityGraphData; initial?: string; picker?: boolean; className?: string }) {
   const byId = useMemo(() => new Map(data.nodes.map((n) => [n.id, n])), [data]);
   const ranked = useMemo(() => [...data.nodes].sort((a, b) => b.degree - a.degree || a.label.localeCompare(b.label, "tr")), [data]);
   const [picked, setPicked] = useState<string | null>(null);
   const focus = byId.get(picked ?? initial ?? "") ?? ranked[0];
-  const root = useRef<HTMLDivElement>(null);
 
   const [incoming, outgoing] = useMemo(() => {
     const left: Yan[] = [];
@@ -38,28 +36,26 @@ export function KimeBagli({ data, initial, picker = true }: { data: EntityGraphD
       if (!node) return;
       (edge.target === focus.id ? left : right).push({ node, edge, key: `${i}` });
     });
-    const rank = (a: Yan, b: Yan) => widthOf(b.edge) - widthOf(a.edge) || a.node.label.localeCompare(b.node.label, "tr");
+    const rank = (a: Yan, b: Yan) => weightOf(b.edge) - weightOf(a.edge) || a.node.label.localeCompare(b.node.label, "tr");
     return [left.sort(rank), right.sort(rank)];
   }, [data, focus, byId]);
 
   if (!focus) return null;
   return (
-    <div className={cn("grid gap-6", picker && "lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8")}>
+    <div className={cn("grid gap-6", picker && "lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8", className)}>
       {picker && <Secici nodes={ranked} active={focus.id} onPick={setPicked} />}
       {/* Odak değişince genişletilmiş yanlar da kapanır. */}
-      <Sahne key={focus.id} kap={root} focus={focus} incoming={incoming} outgoing={outgoing} onPick={setPicked} />
+      <Sahne key={focus.id} focus={focus} incoming={incoming} outgoing={outgoing} onPick={setPicked} />
     </div>
   );
 }
 
 function Sahne({
-  kap,
   focus,
   incoming,
   outgoing,
   onPick,
 }: {
-  kap: React.RefObject<HTMLDivElement | null>;
   focus: GraphNode;
   incoming: Yan[];
   outgoing: Yan[];
@@ -71,28 +67,14 @@ function Sahne({
   // Az kaydı olan yan dar durur, odak o yana kayar: ortada boş bir yarı kalmaz.
   const dar = (n: number, other: number) => (n === 0 ? "auto" : n <= 3 && other > 3 ? "minmax(8rem,11.5rem)" : "minmax(0,1fr)");
   const more = (list: Yan[]) => ({ gizli: all ? 0 : Math.max(0, list.length - CAP), acik: all && list.length > CAP, onMore: () => setAll((v) => !v) });
-  const total = (list: Yan[]) => list.reduce((a, y) => a + widthOf(y.edge) + 3, 0);
-  const stack = (list: Yan[], side: "sol" | "sag"): Kol[] => {
-    let at = -total(list) / 2;
-    return list.map((y) => {
-      const w = widthOf(y.edge);
-      const mid = at + w / 2;
-      at += w + 3;
-      const color = "var(--yatak)";
-      const dotted = y.edge.kind === "same_as";
-      return side === "sol"
-        ? { from: `sol/${y.key}`, to: "odak", w, wTo: w, dyTo: mid, color, dotted }
-        : { from: "odak", to: `sag/${y.key}`, w, wTo: w, dy: mid, color, dotted };
-    });
-  };
   return (
-    <div ref={kap} className="relative min-w-0">
+    <div className="min-w-0">
       <p aria-live="polite" className="sr-only">
         {focus.label}: {incoming.length} gelen, {outgoing.length} çıkan bağ
       </p>
-      <div className="grid items-center gap-y-5 md:min-h-[27rem] md:grid-cols-[minmax(0,1fr)_minmax(8rem,11rem)_minmax(0,1fr)] md:gap-x-12 xl:grid-cols-(--sutun) xl:gap-x-16 min-[1400px]:gap-x-24" style={{ "--sutun": `${dar(left.length, right.length)} minmax(9rem,14rem) ${dar(right.length, left.length)}` } as React.CSSProperties}>
+      <div className="grid items-center gap-y-5 md:min-h-[27rem] md:grid-cols-[minmax(0,1fr)_minmax(8rem,11rem)_minmax(0,1fr)] md:gap-x-0 xl:grid-cols-(--sutun)" style={{ "--sutun": `${dar(left.length, right.length)} minmax(9rem,14rem) ${dar(right.length, left.length)}` } as React.CSSProperties}>
         <Taraf title="Ona bağlananlar" side="sol" items={left} empty="Ona bağlanan yok" onPick={onPick} {...more(incoming)} />
-        <div data-kol="odak" className="secili-yuzey z-10 flex flex-col justify-center rounded-xl px-5 py-5 max-md:order-first md:min-h-(--boy)" style={{ "--boy": `${Math.max(total(left), total(right)) + 32}px` } as React.CSSProperties}>
+        <div className="secili-yuzey z-10 flex flex-col justify-center rounded-xl px-5 py-5 max-md:order-first">
           <span className="text-sm text-text-secondary">{typeOf(focus)}</span>
           <h3 className="mt-0.5 text-xl leading-tight font-semibold text-balance wrap-anywhere line-clamp-6" title={focus.label}>{focus.label}</h3>
           <span className="mt-1.5 text-sm text-text-secondary tabular-nums">{fmtInt(incoming.length + outgoing.length)} bağ</span>
@@ -102,7 +84,6 @@ function Sahne({
         </div>
         <Taraf title="Bağlandıkları" side="sag" items={right} empty="Bağlandığı yok" onPick={onPick} {...more(outgoing)} />
       </div>
-      <Akis kap={kap} kollar={[...stack(left, "sol"), ...stack(right, "sag")]} className="max-md:hidden" />
     </div>
   );
 }
@@ -128,15 +109,15 @@ function Taraf({
 }) {
   if (!items.length) return <p className={cn("text-text-tertiary md:max-w-24", side === "sol" && "md:text-right")}>{empty}</p>;
   return (
-    <section aria-label={title} className="min-w-0">
+    <section aria-label={title} className={cn("min-w-0", side === "sol" ? "md:pr-7" : "md:pl-7")}>
       <h3 className={cn("mb-2 text-sm font-medium text-text-tertiary", side === "sol" && "md:text-right")}>{title}</h3>
-      <ul className="flex flex-col gap-1">
+      <ul className={cn("bag-dal flex flex-col gap-1", side === "sol" ? "bag-sol" : "bag-sag")}>
         {items.map((y) => (
-          <li key={y.key} data-kol={`${side}/${y.key}`} className="relative">
+          <li key={y.key} className={cn("relative", y.edge.kind === "same_as" && "bag-kesik")}>
             <button
               type="button"
               onClick={() => onPick(y.node.id)}
-              className={cn("flex min-h-11 w-full flex-col justify-center rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-[#ffffff14]", side === "sol" && "md:items-end md:text-right")}
+              className={cn("flex min-h-11 w-full flex-col justify-center rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-[#ffffff0f]", side === "sol" && "md:items-end md:text-right")}
             >
               <span className="line-clamp-3 leading-snug font-medium wrap-anywhere">{y.node.label}</span>
               <span className={cn("flex flex-wrap gap-x-2.5 text-sm leading-snug text-text-tertiary tabular-nums", side === "sol" && "md:justify-end")}>

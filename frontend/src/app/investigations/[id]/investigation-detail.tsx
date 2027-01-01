@@ -17,8 +17,8 @@ import { InvestigationScope } from "@/components/forms/investigation-scope";
 import { WorkflowRail } from "@/components/forms/workflow-rail";
 import { AchMatrix } from "@/components/pivot/ach-matrix";
 import { ReportExport } from "@/components/pivot/report-export";
-import { DosyaAkisi } from "@/components/havza/dosya-akisi";
-import { KimeBagli } from "@/components/havza/kime-bagli";
+import { DosyaOlgulari } from "@/components/desk/dosya-olgulari";
+import { KimeBagli } from "@/components/graph/kime-bagli";
 import { ConfidenceBadge } from "@/components/provenance/confidence";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -156,7 +156,7 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
       )}
       <WorkflowRail steps={ws.steps} />
 
-      <DosyaAkisi ws={ws} belgeHipotez={belgeHipotez}>
+      <DosyaOlgulari ws={ws} belgeHipotez={belgeHipotez}>
         <Section id="hipotezler" title="Hipotezler" count={ws.hypotheses.length} aside={!readOnly && <NewHypothesis investigationId={investigationId} onCreated={reloadAll} />}>
           {ws.hypotheses.length === 0 && <EmptyState title="Henüz hipotez yok" description="Sorunun olası cevaplarını yaz. En az ikisi olunca kanıtlar onları karşılaştırır." />}
           <ul className="-mt-2 divide-y divide-line">
@@ -165,10 +165,10 @@ export function InvestigationDetail({ investigationId }: { investigationId: stri
             ))}
           </ul>
         </Section>
-      </DosyaAkisi>
+      </DosyaOlgulari>
 
       {net && (
-        <Section title="Kim kime bağlı" hint="Kapsamdaki kayıtlar ve komşuları. Kol ne kadar kalınsa ilişkiye o kadar güveniyorsun.">
+        <Section title="Kim kime bağlı" hint="Kapsamdaki kayıtlar ve komşuları. En güvendiğin ilişki üstte.">
           <KimeBagli data={net} initial={[...ws.scope.entities].sort((a, b) => (net.nodes.find((n) => n.id === b.id)?.degree ?? 0) - (net.nodes.find((n) => n.id === a.id)?.degree ?? 0))[0]?.id} />
         </Section>
       )}
@@ -311,7 +311,7 @@ function HypothesisRow({ hypothesis, links, error, readOnly, onChanged }: { hypo
   const toast = useToast();
   const changed = onChanged;
   return (
-    <li data-kol={`hipotez/${hypothesis.id}`} className="-mx-4 px-4 py-3.5 sm:-mx-6 sm:px-6">
+    <li className="py-3.5">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <p className="min-w-0 flex-1 basis-72 leading-snug text-pretty wrap-anywhere">{hypothesis.text}</p>
         <div className="flex items-center gap-3">

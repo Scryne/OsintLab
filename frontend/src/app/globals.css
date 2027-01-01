@@ -5,66 +5,53 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * OsintLab design tokens. Normatif kayıt kökteki DESIGN.md'dir.
+ * OsintLab tasarım değerleri. Normatif kayıt kökteki DESIGN.md'dir.
  *
- * Havza dili: beş dolgu puanın dört katkısı ile eksiğidir ve her ekranda aynı anlamı taşır. Başka bir
- * şey için kullanılmaz. Krem (--karar) kullanıcının seçimi ve kararı, mercan (--karsi) karşı kanıt,
- * çelişki, acil bildirim ve geri dönüşsüz eylemdir. Durum adı renkle değil yazı ve sayıyla söylenir.
+ * Gümüş cam: koyu nötr zemin, yukarıdan ışık alan yarı saydam yüzeyler, tek vurgu rengi gümüş. Renk
+ * yalnız uyarı içindir (--karsi). Puanın dört katkısı gümüşün dört tonudur, hep aynı sırayla dizilir.
  */
 :root {
   color-scheme: dark;
 
-  --kaynak: #4a9ee6;
-  --bagimsiz: #3fa866;
-  --belge: #c98316;
-  --dogrulayan: #d470b8;
-  --karsi: #ff9d8f;
-  --karar: #f7f3d6;
-  --yatak: #7fb0ad;
-  --karar-ink: #12313a;
-  --tarama: repeating-linear-gradient(135deg, #ffffff2e 0 1.5px, #ffffff08 1.5px 6px);
+  --kaynak: #f1f2f7;
+  --bagimsiz: #b9bcca;
+  --belge: #898da0;
+  --dogrulayan: #646879;
+  --karsi: #ff9f96;
+  --karar: #e4e5ec;
+  --karar-ink: #121116;
 
-  --well: #0c2d34;
-  --bg-base: #0d3138;
-  --surface: #174852;
-  --surface-raised: #1f5662;
-  --line: #e3f4ef1c;
-  --line-strong: #84aaa9;
-  --panel-ust: #1c5059;
-  --panel-alt: #13404a;
+  --well: #121116;
+  --bg-base: #0d0c10;
+  --surface: #1b1a20;
+  --surface-raised: #24232a;
+  --line: #ffffff14;
+  --line-strong: #8b8995;
 
-  --text-primary: #f1f5ef;
-  --text-secondary: #c3d5d2;
-  --text-tertiary: #a9c1be;
-  --ink-foreground: #12313a;
+  --text-primary: #f3f2f6;
+  --text-secondary: #b8b6c1;
+  --text-tertiary: #9997a3;
 
-  --confidence-unknown: #7fa09f;
-  --confidence-observed: #7fa09f;
-  --confidence-reported: #a9c1be;
-  --confidence-supported: #d8e5e0;
-  --confidence-corroborated: #f1f5ef;
-  --confidence-high_confidence: #f1f5ef;
-  --confidence-contradicted: #ff9d8f;
+  --confidence-unknown-text: #9997a3;
+  --confidence-observed-text: #9997a3;
+  --confidence-reported-text: #b8b6c1;
+  --confidence-supported-text: #f3f2f6;
+  --confidence-corroborated-text: #f3f2f6;
+  --confidence-high_confidence-text: #f3f2f6;
+  --confidence-contradicted-text: #ffa9a1;
 
-  --priority-info: #84aaa9;
-  --priority-low: #a9c1be;
-  --priority-medium: #f7f3d6;
-  --priority-high: #ff9d8f;
-  --priority-critical: #ff8574;
+  --priority-info-text: #9997a3;
+  --priority-low-text: #b8b6c1;
+  --priority-medium-text: #f3f2f6;
+  --priority-high-text: #ffa9a1;
+  --priority-critical-text: #ff968c;
+  --priority-critical: #ff8a7f;
 
-  --confidence-unknown-text: #a9c1be;
-  --confidence-observed-text: #a9c1be;
-  --confidence-reported-text: #c3d5d2;
-  --confidence-supported-text: #f1f5ef;
-  --confidence-corroborated-text: #f1f5ef;
-  --confidence-high_confidence-text: #f1f5ef;
-  --confidence-contradicted-text: #ffb1a5;
-
-  --priority-info-text: #a9c1be;
-  --priority-low-text: #c3d5d2;
-  --priority-medium-text: #f7f3d6;
-  --priority-high-text: #ffb1a5;
-  --priority-critical-text: #ffa597;
+  /* Yüzeyler: ışık üstten vurur, aşağı doğru söner. */
+  --cam: linear-gradient(180deg, #ffffff16, #ffffff08 60%, #ffffff05);
+  --cam-yuksek: linear-gradient(180deg, #ffffff24, #ffffff0f);
+  --cam-kenar: inset 0 1px 0 #ffffff21, inset 0 0 0 1px #ffffff0b;
+  --gumus: linear-gradient(180deg, #fbfbfd, #b9bbc8);
 
   /* shadcn semantik eşleştirmesi */
   --background: var(--bg-base);
@@ -74,7 +61,7 @@
   --popover: var(--surface-raised);
   --popover-foreground: var(--text-primary);
   --primary: var(--karar);
-  --primary-foreground: var(--ink-foreground);
+  --primary-foreground: var(--karar-ink);
   --secondary: var(--surface-raised);
   --secondary-foreground: var(--text-primary);
   --muted: var(--surface-raised);
@@ -90,10 +77,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-spline), system-ui, sans-serif;
-  --font-display: var(--font-spline), system-ui, sans-serif;
+  --font-sans: var(--font-onest), system-ui, sans-serif;
+  --font-display: var(--font-onest), system-ui, sans-serif;
   --font-heading: var(--font-display);
-  --font-mono: var(--font-spline-mono), ui-monospace, monospace;
+  --font-mono: var(--font-makine), ui-monospace, monospace;
 
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -115,8 +102,8 @@
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 22px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
 
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.4;
@@ -126,7 +113,7 @@
   --text-base--line-height: 1.5;
   --text-lg: 1.0625rem;
   --text-lg--line-height: 1.4;
-  --text-xl: 1.375rem;
+  --text-xl: 1.3125rem;
   --text-xl--line-height: 1.25;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
@@ -135,7 +122,6 @@
   --color-belge: var(--belge);
   --color-dogrulayan: var(--dogrulayan);
   --color-karsi: var(--karsi);
-  --color-yatak: var(--yatak);
   --color-karar: var(--karar);
   --color-karar-ink: var(--karar-ink);
 
@@ -147,18 +133,7 @@
   --color-text-secondary: var(--text-secondary);
   --color-text-tertiary: var(--text-tertiary);
 
-  --color-confidence-unknown: var(--confidence-unknown);
-  --color-confidence-observed: var(--confidence-observed);
-  --color-confidence-reported: var(--confidence-reported);
-  --color-confidence-supported: var(--confidence-supported);
-  --color-confidence-corroborated: var(--confidence-corroborated);
-  --color-confidence-high_confidence: var(--confidence-high_confidence);
-  --color-confidence-contradicted: var(--confidence-contradicted);
 
-  --color-priority-info: var(--priority-info);
-  --color-priority-low: var(--priority-low);
-  --color-priority-medium: var(--priority-medium);
-  --color-priority-high: var(--priority-high);
   --color-priority-critical: var(--priority-critical);
 
   --color-confidence-unknown-text: var(--confidence-unknown-text);
@@ -203,12 +178,22 @@
     -webkit-touch-callout: none;
   }
   body {
+    word-spacing: 0.03em; /* Onest "V" ve "T" çevresindeki boşluğu yutuyor: "MV Vela" */
     @apply text-base text-foreground;
     min-height: 100dvh;
+    background: var(--bg-base);
+  }
+  /* Camın arkasındaki ışık. Sabit durur, sayfa kayarken yeniden çizilmez. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
     background:
-      radial-gradient(90rem 34rem at 62% -14rem, #1f5f6b 0%, transparent 72%),
-      linear-gradient(180deg, #10383f 0%, #0b2a30 60rem);
-    background-repeat: no-repeat;
+      radial-gradient(56rem 30rem at 68% -9rem, #d5d7ea2b, transparent 72%),
+      radial-gradient(44rem 34rem at 104% 78%, #a9acc41a, transparent 70%),
+      radial-gradient(40rem 30rem at 22% 108%, #a9acc414, transparent 70%);
   }
   button:not(:disabled),
   [role="button"]:not(:disabled),
@@ -252,71 +237,57 @@
     background: var(--well);
     box-shadow: inset 0 2px 8px -3px #0008, inset 0 0 0 1px #ffffff0a;
   }
-  /* Zeminden bir kat yukarıda duran küçük kart (akış düğümü, satır). */
+  /* Panelin içindeki ikinci kat: kısa not, özet kutusu. */
   .tas {
-    background: #ffffff0e;
-    box-shadow: inset 0 1px 0 #ffffff12;
+    background: #ffffff0d;
+    box-shadow: inset 0 1px 0 #ffffff17;
     @apply rounded-md;
   }
-
-  /* Seçili öğe: krem yüzey, koyu mürekkep. Soluk tonlar da bu yüzeye göre değişir. */
-  .secili-yuzey {
-    --text-primary: var(--karar-ink);
-    --foreground: var(--karar-ink);
-    --text-secondary: #2c4f57;
-    --text-tertiary: #45656b;
-    --line: #12313a2e;
-    --line-strong: #45656b;
-    --confidence-contradicted-text: #a3301f;
-    --confidence-unknown-text: #45656b;
-    --confidence-observed-text: #45656b;
-    --confidence-reported-text: #2c4f57;
-    --confidence-supported-text: var(--karar-ink);
-    --confidence-corroborated-text: var(--karar-ink);
-    --confidence-high_confidence-text: var(--karar-ink);
-    --priority-medium-text: #2c4f57;
-    --priority-high-text: #a3301f;
-    --priority-critical-text: #a3301f;
-    --well: #fffdf0;
-    --primary: var(--karar-ink);
-    --primary-foreground: var(--karar);
-    background: var(--karar);
-    color: var(--karar-ink);
-    box-shadow: 0 10px 24px -14px #000c;
+  /* Puanın dört katkısı ve eksiği. Yanında her zaman adı ya da sayısı durur. */
+  .dolgu-kaynak { background: var(--kaynak); }
+  .dolgu-bagimsiz { background: var(--bagimsiz); }
+  .dolgu-belge { background: var(--belge); }
+  .dolgu-dogrulayan { background: var(--dogrulayan); }
+  .dolgu-eksik { background: #ffffff17; }
+  .dolgu-karsi { background: var(--karsi); }
+  /* Dağılım sütunu: üst kenarı ışık alır, seçilince dolar. */
+  .sutun {
+    background: linear-gradient(180deg, #d9dbe74d, #d9dbe70a);
+    box-shadow: inset 0 2px 0 #e4e5ecbf;
+    transform-origin: bottom;
+    animation: sutun-cik 480ms var(--ease-out) both;
+    transition: background-color 150ms;
   }
-
-  /* Beş dolgu. Doku renge ek ipucudur: kaynak düz, bağımsız iki şerit, belge noktalı, doğrulayan
-     basamaklı, eksik taramalı. */
-  .dolgu-kaynak {
-    background-color: var(--kaynak);
+  button:hover > .sutun { background-color: #ffffff1f; }
+  .sutun-secili {
+    background: linear-gradient(180deg, #e9eaf1, #e9eaf133);
+    box-shadow: inset 0 2px 0 #fff, 0 -16px 44px -14px #d9dbe78c;
   }
-  .dolgu-bagimsiz {
-    background-color: var(--bagimsiz);
-    background-image: linear-gradient(90deg, transparent calc(50% - 1px), #0b2a30a6 0 calc(50% + 1px), transparent 0);
+  @keyframes sutun-cik { from { transform: scaleY(0); } }
+  /* Odaktaki kayda bağlanan dallar: ortak gövde çizgisi ve her satıra inen kısa kol. */
+  @media (width >= 48rem) {
+    .bag-dal::before { content: ""; position: absolute; top: 1.4rem; bottom: 1.4rem; border-left: 1px solid #ffffff3d; }
+    .bag-dal { position: relative; }
+    .bag-sol::before { right: -1rem; }
+    .bag-sag::before { left: -1rem; }
+    .bag-dal > li::before { content: ""; position: absolute; top: 1.4rem; width: 1rem; border-top: 1px solid #ffffff3d; }
+    .bag-sol > li::before { left: 100%; }
+    .bag-sag > li::before { right: 100%; }
+    .bag-dal::after { content: ""; position: absolute; top: 50%; width: 0.75rem; border-top: 1px solid #ffffff3d; }
+    .bag-sol::after { right: -1.75rem; }
+    .bag-sag::after { left: -1.75rem; }
+    .bag-dal > .bag-kesik::before { border-top-style: dashed; }
   }
-  .dolgu-belge {
-    background-color: var(--belge);
-    background-image: radial-gradient(#0b2a30b3 1.2px, transparent 1.5px);
-    background-size: 6px 6px;
-    background-position: center;
-  }
-  .dolgu-dogrulayan {
-    background-color: var(--dogrulayan);
-    background-image: repeating-linear-gradient(90deg, #0b2a3099 0 1.5px, transparent 1.5px 6px);
-  }
-  .dolgu-eksik {
-    background-image: var(--tarama);
-    background-color: #0000002e;
-  }
-  .dolgu-karsi {
-    background-image: repeating-linear-gradient(45deg, var(--karsi) 0 2px, transparent 2px 5px);
-  }
-
+  /* İki alan, orta bölme genişse yan yana. */
+  form:has(> * .alan-ikili) { container-type: inline-size; }
+  @container (width >= 34rem) { .alan-ikili { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* Basılabilir liste satırı. */
+  .satir { transition: background-color 120ms; }
+  .satir:hover { background-color: #ffffff0f; }
   /* Hipotez matrisinde tutarsız hücre. */
   .dolgu-tutarsiz {
-    background-color: #ff9d8f1f;
-    background-image: repeating-linear-gradient(45deg, #ff9d8f59 0 2px, transparent 2px 9px);
-    box-shadow: inset 0 0 0 1px #ff9d8f80;
+    background: #ff9f9621;
+    box-shadow: inset 0 0 0 1px #ff9f9659;
   }
 
   /* Görünmeyen liste satırı çizilmez: yüzlerce kayıtta kaydırma akıcı kalır, arama ve klavye çalışır. */
@@ -331,11 +302,41 @@
   flex-basis: 100%;
 }
 
-/* Yükselen yüzey: çizgi değil ışık. Üstte iç parlaklık, altta yumuşak gölge. İç içe konmaz. */
+/* Cam panel. İç içe konmaz; panelin içinde `tas` kullanılır. */
 @utility panel {
-  background: linear-gradient(180deg, var(--panel-ust), var(--panel-alt));
-  box-shadow: inset 0 1px 0 #ffffff1f, 0 1px 2px #0003, 0 24px 48px -30px #000c;
+  background: var(--cam);
+  box-shadow: var(--cam-kenar), 0 18px 40px -26px #000;
   border-radius: var(--radius-2xl);
+}
+/* Kayan içeriğin üstünde duran cam: yalnız menü, yapışkan çubuk ve açılan yüzeyler bulanıklaştırır. */
+@utility cam-cubuk {
+  background: #17161bd9;
+  backdrop-filter: blur(18px);
+}
+@utility cam-acilan {
+  background: linear-gradient(180deg, #2c2b33f2, #1e1d23f2);
+  backdrop-filter: blur(22px);
+  box-shadow: var(--cam-kenar), 0 30px 70px -20px #000;
+}
+/* İkincil düğme: cam, üstünde ışık çizgisi. */
+@utility cam-dugme {
+  background: var(--cam-yuksek);
+  box-shadow: var(--cam-kenar), 0 6px 14px -8px #000;
+  &:hover { background-color: #ffffff14; }
+  &[aria-expanded="true"] { background-color: #ffffff14; }
+}
+/* Seçili öğe: bir kat öne çıkan cam. */
+@utility secili-yuzey {
+  --text-tertiary: #b8b6c1; /* açık camda soluk metin 4,5:1 altına düşmesin */
+  background: var(--cam-yuksek);
+  box-shadow: var(--cam-kenar), 0 10px 20px -12px #000;
+  color: var(--text-primary);
+}
+/* Büyük sayı: ince ve sıkı. */
+@utility rakam {
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
 }
 
 /* iOS 16 px altındaki alana odaklanınca sayfayı yakınlaştırır ve geri dönmez. */
@@ -353,7 +354,10 @@
   .tablo tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem 1rem; padding-block: 1rem; border-bottom: 1px solid var(--line); }
   .tablo tbody td { display: block; grid-column: 1 / -1; border: 0; padding: 0; min-width: 0; max-width: none; text-align: left; white-space: normal; overflow-wrap: anywhere; }
   .tablo tbody td[data-ad] { grid-column: auto; }
-  .tablo tbody td[data-ad="Ne kadar doldular"] { grid-column: 1 / -1; order: 1; }
+  .tablo tbody td[data-ad="İddiaların puanı"] { grid-column: 1 / -1; order: 1; }
   .tablo tbody td[data-ad]:empty { display: none; }
   .tablo tbody td[data-ad]::before { content: attr(data-ad); display: block; color: var(--text-tertiary); font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 400; }
 }
+
+/* Onest'in eşit genişlikli "1"i cümle içinde açık duruyor; eşit genişlik yalnız alt alta hizalanan tabloda. */
+:not(:is(th, td, td *)).tabular-nums { font-variant-numeric: proportional-nums; }

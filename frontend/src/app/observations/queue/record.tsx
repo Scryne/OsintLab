@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
-import { ExternalLink, FileText } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Check, ExternalLink, FileText, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { errText, firstLine, fmtDateTime, fmtInt, fmtScore, hostOf, restLines } from "@/lib/format";
 import { entityTypeLabel } from "@/lib/labels";
@@ -11,8 +11,7 @@ import type { Claim, Entity, ObservationCorroborationCandidate, ObservationPromo
 import { SignalAccount } from "@/components/desk/signal";
 import { SearchablePicker } from "@/components/forms/searchable-picker";
 import { TypeCombo } from "@/components/forms/type-combo";
-import { Akis, type Kol } from "@/components/havza/akis";
-import { Savak } from "@/components/havza/savak";
+import { ScoreBar } from "@/components/provenance/score-bar";
 import { CONFIDENCE_LABEL_TR, Puan, SUPPORTED_THRESHOLD } from "@/components/provenance/confidence";
 import { InjectionWarning } from "@/components/provenance/injection-warning";
 import { ProvenanceBlock } from "@/components/provenance/provenance-label";
@@ -38,8 +37,7 @@ const SOURCE_WEIGHT = 0.4;
 const FIRST = 4;
 
 /** Seçili kayıt ve gideceği yer. Solda kayıt: kim söylüyor, kimin hakkında, metin, neden bu sırada; karar
- * çubuğu altta sabit. Sağda kapılar: açılacak yeni iddia ve aynı varlığın eldeki iddiaları. Kaynağın
- * puana katkısı kayıttan yeni iddianın savağına akar. */
+ * çubuğu altta sabit. Sağda açılacak yeni iddianın puanı ve aynı varlığın eldeki iddiaları. */
 export function QueueRecord({
   item,
   threshold,
@@ -56,7 +54,6 @@ export function QueueRecord({
   onDone: () => void;
 }) {
   const toast = useToast();
-  const root = useRef<HTMLDivElement>(null);
   const [sourceId, setSourceId] = useState<string | null>(item.suggested_source_id);
   const [entityId, setEntityId] = useState<string | null>(item.suggested_entity_id);
   const [bags, setBags] = useState<Record<string, Bag>>({});
@@ -92,19 +89,11 @@ export function QueueRecord({
     }
   }
 
-  const kollar: Kol[] = [];
-  if (share > 0) kollar.push({ from: "pay", to: "yeni/source_quality", color: "var(--kaynak)" });
-  for (const c of targets) {
-    const bag = bags[c.id];
-    if (bag) kollar.push({ from: "bag", to: `hedef/${c.id}`, color: bag === "dogruluyor" ? "var(--dogrulayan)" : "var(--karsi)", w: 8, wTo: 14 });
-    else if (suggested.has(c.id) && !result) kollar.push({ from: "bag", to: `hedef/${c.id}`, color: "var(--dogrulayan)", dotted: true });
-  }
-
   const body = restLines(item.raw_content);
   const others = item.story_ids.length - 1;
   return (
-    <div ref={root} className="relative grid gap-y-5 lg:h-full lg:grid-rows-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_21rem] xl:grid-rows-1 xl:gap-x-14">
-      <form onSubmit={submit} data-kol="kayit" data-kol-kap className="relative flex min-h-0 min-w-0 flex-col lg:panel lg:overflow-y-auto lg:overscroll-contain">
+    <div className="grid gap-y-3.5 lg:h-full lg:grid-rows-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-1 xl:gap-x-3.5">
+      <form onSubmit={submit} className="relative flex min-h-0 min-w-0 flex-col lg:panel lg:overflow-y-auto lg:overscroll-contain">
         <div className="flex flex-1 flex-col gap-6 px-4 pt-6 pb-6 md:px-7">
           <div className="max-lg:pr-10 lg:max-xl:-order-2">
             <h2 className="text-xl leading-snug font-medium text-pretty wrap-anywhere">{firstLine(item.raw_content, 400)}</h2>
@@ -138,7 +127,7 @@ export function QueueRecord({
           {result ? (
             <Promoted result={result} />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="alan-ikili grid gap-4">
               <div className="relative flex min-w-0 flex-col gap-1.5">
                 <Label htmlFor="terfi-kaynak">
                   Kim söylüyor?
@@ -191,7 +180,7 @@ export function QueueRecord({
           </section>
         </div>
 
-        <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 bg-[#17474f] px-4 py-3.5 shadow-[0_-16px_20px_-14px_#0009,inset_0_1px_0_#ffffff14] max-lg:pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-7 lg:rounded-b-2xl">
+        <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 cam-cubuk border-t border-line px-4 py-3.5 max-lg:pb-[max(0.875rem,env(safe-area-inset-bottom))] md:px-7 lg:rounded-b-2xl">
           {result ? (
             <>
               <Button autoFocus type="button" onClick={onDone}>
@@ -215,12 +204,9 @@ export function QueueRecord({
             </>
           )}
         </div>
-        {/* Kolların başı: panelin sağ kenarında, kaynak seçiminin hizasında. */}
-        <span aria-hidden data-kol="pay" className="pointer-events-none absolute top-28 right-0 w-1 rounded-l-xs bg-kaynak max-xl:hidden" style={{ height: `${share * 11}rem` }} />
-        <span aria-hidden data-kol="bag" className="pointer-events-none absolute top-60 right-0 h-10 w-px max-xl:hidden" />
       </form>
 
-      <aside data-kol-kap aria-label="Nereye bağlanır" className="flex min-h-0 min-w-0 flex-col gap-5 max-lg:px-4 max-lg:pb-6 lg:max-xl:grid lg:max-xl:max-h-44 lg:max-xl:grid-cols-2 lg:max-xl:gap-8 lg:overflow-y-auto lg:overscroll-contain xl:pr-1">
+      <aside aria-label="Nereye bağlanır" className="flex min-h-0 min-w-0 flex-col gap-3.5 max-lg:px-4 max-lg:pb-6 lg:max-xl:grid lg:max-xl:max-h-56 lg:max-xl:grid-cols-2 lg:max-xl:gap-3.5 lg:overflow-y-auto lg:overscroll-contain">
         <NewClaim source={source} share={share} result={result} />
         {targets.length > 0 && (
           <Targets
@@ -242,31 +228,28 @@ export function QueueRecord({
         )}
         {contradicts.length > 0 && !result && <p className="text-sm leading-relaxed text-pretty text-text-secondary">Çelişiyor dediğin iddia da yeni iddia da “Çelişkili” olur. Puanları değişmez, hiçbiri silinmez.</p>}
       </aside>
-      <Akis kap={root} kollar={kollar} className="max-xl:hidden" />
     </div>
   );
 }
 
-/** Açılacak iddianın kapısı. Tek kaynağın getireceği puan terfiden önce kesin olarak bellidir. */
+/** Açılacak iddianın puanı. Tek kaynağın getireceği puan terfiden önce kesin olarak bellidir. */
 function NewClaim({ source, share, result }: { source: Source | null; share: number; result: ObservationPromoteResult | null }) {
   const claim = result?.claim;
   const basis = useBasis(claim ? [claim] : []);
   const parts = claim ? basis.get(claim.id) : { parts: { source_quality: share, independence: 0, evidence: 0, corroboration: 0 } };
   return (
-    <section aria-label={claim ? "Açılan iddia" : "Açılacak iddia"} className="flex items-stretch gap-4">
-      <Savak kol="yeni" confidence={claim?.confidence ?? share} basis={parts} contradicted={claim?.knowledge_state === "CONTRADICTED"} className="h-44 w-16 rounded-md" />
-      <div className="flex min-w-0 flex-col">
-        <h3 className="font-medium text-text-secondary">{claim ? "Açılan iddia" : "Terfi ettirirsen yeni iddia"}</h3>
-        <p className="mt-1 text-4xl leading-none font-medium tabular-nums">{source || claim ? fmtScore(claim?.confidence ?? share) : "?"}</p>
-        <p className="mt-2 text-sm leading-snug text-pretty text-text-secondary">
-          {claim
-            ? `${CONFIDENCE_LABEL_TR[claim.knowledge_state]} olarak kaydedildi.`
-            : source
-              ? `Tek kaynakla başlar. ${source.name} güvenilirliği ${fmtScore(source.reliability)}, katkısı bunun 0,40 katı.`
-              : "Kaynağı seçince puanı belli olur."}
-        </p>
-        <p className="mt-auto pt-2 text-sm leading-snug text-pretty text-text-tertiary">Taralı kısım eksik: ikinci kaynak, belge, doğrulayan iddia.</p>
-      </div>
+    <section aria-label={claim ? "Açılan iddia" : "Açılacak iddia"} className="panel p-5">
+      <h3 className="text-text-secondary">{claim ? "Açılan iddia" : "Terfi ettirirsen yeni iddia"}</h3>
+      <p className="rakam mt-2 text-5xl">{source || claim ? fmtScore(claim?.confidence ?? share) : "?"}</p>
+      <ScoreBar esikler confidence={claim?.confidence ?? share} basis={parts} contradicted={claim?.knowledge_state === "CONTRADICTED"} className="mt-4 h-2.5 w-full" />
+      <p className="mt-3 text-sm leading-snug text-pretty text-text-secondary">
+        {claim
+          ? `${CONFIDENCE_LABEL_TR[claim.knowledge_state]} olarak kaydedildi.`
+          : source
+            ? `Tek kaynakla başlar. ${source.name} güvenilirliği ${fmtScore(source.reliability)}, katkısı bunun 0,40 katı.`
+            : "Kaynağı seçince puanı belli olur."}
+      </p>
+      <p className="mt-2 text-sm leading-snug text-pretty text-text-tertiary">Boş kısım eksik: ikinci kaynak, belge, doğrulayan iddia.</p>
     </section>
   );
 }
@@ -290,24 +273,22 @@ function Targets({
   onBag: (id: string, bag: Bag) => void;
 }) {
   const [all, setAll] = useState(false);
-  const basis = useBasis(claims);
   const shown = all ? claims : claims.filter((c, i) => i < FIRST || bags[c.id]);
   return (
-    <section aria-label={title}>
-      <h3 className="font-medium text-text-secondary">{title}</h3>
-      <ul className="mt-3 flex flex-col gap-4">
+    <section aria-label={title} className="panel p-5">
+      <h3 className="text-text-secondary">{title}</h3>
+      <ul className="mt-2 flex flex-col divide-y divide-line">
         {shown.map((c) => {
           const s = suggested.get(c.id);
           const bag = bags[c.id];
           return (
-            <li key={c.id} className="flex items-start gap-3">
-              <Savak kol={`hedef/${c.id}`} confidence={c.confidence} basis={basis.get(c.id)} contradicted={c.knowledge_state === "CONTRADICTED"} className="h-20 w-7" />
+            <li key={c.id} className="py-3">
               <div className="min-w-0 flex-1">
                 <div className="flex items-start gap-3">
                   <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="line-clamp-5 min-w-0 flex-1 leading-snug wrap-anywhere hover:underline hover:underline-offset-3">
                     {firstLine(c.text)}
                   </Link>
-                  <Puan state={c.knowledge_state} confidence={c.confidence} className="[&>span:first-child]:text-lg" />
+                  <Puan id={c.id} state={c.knowledge_state} confidence={c.confidence} className="w-20" />
                 </div>
                 {names.get(c.source_id) && <p className="mt-0.5 text-sm text-text-tertiary">{names.get(c.source_id)}</p>}
                 {s && (
@@ -320,10 +301,10 @@ function Targets({
                   <div role="group" aria-label={`Bu kayıt “${firstLine(c.text, 60)}” iddiasını`} className="mt-1.5 -ml-2 flex gap-1">
                     {(
                       [
-                        ["dogruluyor", "Doğruluyor", "dolgu-dogrulayan"],
-                        ["celisiyor", "Çelişiyor", "dolgu-karsi"],
+                        ["dogruluyor", "Doğruluyor", Check],
+                        ["celisiyor", "Çelişiyor", X],
                       ] as const
-                    ).map(([key, label, fill]) => (
+                    ).map(([key, label, Icon]) => (
                       <button
                         key={key}
                         type="button"
@@ -334,7 +315,7 @@ function Targets({
                           bag === key ? "bg-karar text-karar-ink" : "text-text-secondary hover:bg-[#ffffff14] hover:text-foreground"
                         )}
                       >
-                        <span aria-hidden className={cn("h-3 w-3.5 rounded-xs", fill)} />
+                        <Icon aria-hidden className="size-3.5" />
                         {label}
                       </button>
                     ))}

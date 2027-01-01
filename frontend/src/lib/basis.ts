@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
 import type { ClaimBasis, PartKey } from "@/lib/types";
 
-/** Puanın dört katkısı, savaktaki sırasıyla. `max` katkının tavanıdır (`backend/app/confidence.py`). */
+/** Puanın dört katkısı, çubuktaki sırasıyla. `max` katkının tavanıdır (`backend/app/confidence.py`). */
 export const PARTS: { key: PartKey; label: string; unit: string; fill: string; color: string; max: number }[] = [
   { key: "source_quality", label: "Kaynak", unit: "kaynak", fill: "dolgu-kaynak", color: "var(--kaynak)", max: 0.4 },
   { key: "independence", label: "Bağımsızlık", unit: "bağımsız kaynak", fill: "dolgu-bagimsiz", color: "var(--bagimsiz)", max: 0.25 },

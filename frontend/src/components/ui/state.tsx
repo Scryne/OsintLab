@@ -87,7 +87,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex max-w-xl flex-col items-start gap-1.5 py-8 text-base">
+    <div className="flex max-w-xl flex-col items-start gap-1.5 py-4 text-base">
       <p className="section-title text-balance">{title}</p>
       {description && <p className="text-pretty text-text-secondary">{description}</p>}
       {action && <div className="mt-3">{action}</div>}

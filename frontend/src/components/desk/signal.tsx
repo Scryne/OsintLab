@@ -2,20 +2,19 @@ import { cn } from "@/lib/utils";
 import { fmtScore, fmtSigned } from "@/lib/format";
 import type { SignalReason } from "@/lib/types";
 
-/** Liste satırındaki sinyal. Sıralama ağırlığıdır, doğruluk olasılığı değildir; savak renklerini
- * kullanmaz. Toplam 1'i geçebilir: çubuğun tamamı listedeki en yüksek puandır (`max`), çentik eşiktir. */
+/** Liste satırındaki sinyal. Sıralama ağırlığıdır, doğruluk olasılığı değildir; güven puanıyla karıştırılmaz. Toplam 1'i geçebilir: çubuğun tamamı listedeki en yüksek puandır (`max`), çentik eşiktir. */
 export function SignalMeter({ score, threshold, max, className }: { score: number; threshold: number; max?: number; className?: string }) {
   const top = Math.max(max ?? 1, score, threshold * 1.25);
   const high = score >= threshold;
   return (
     <span className={cn("flex w-16 shrink-0 flex-col items-end gap-1.5", className)}>
-      <span className={cn("text-lg leading-none tabular-nums", high ? "font-semibold" : "opacity-70")}>
+      <span className={cn("text-base leading-none font-medium tabular-nums", !high && "opacity-70")}>
         <span className="sr-only">sinyal </span>
         {fmtScore(score)}
       </span>
-      <span aria-hidden className="relative h-1.5 w-full rounded-full bg-current/20">
+      <span aria-hidden className="relative h-1 w-full rounded-full bg-current/15">
         <span className={cn("absolute inset-y-0 left-0 rounded-full bg-current", !high && "opacity-55")} style={{ width: `${Math.min(100, Math.max(0, (score / top) * 100))}%` }} />
-        <span className="absolute -inset-y-1 w-0.5 bg-current outline-1 outline-[#0b2a30]" style={{ left: `${(threshold / top) * 100}%` }} />
+        <span className="absolute -inset-y-[3px] w-0.5 bg-current outline-1 outline-surface" style={{ left: `${(threshold / top) * 100}%` }} />
       </span>
     </span>
   );

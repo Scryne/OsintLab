@@ -103,7 +103,7 @@ export default function EntityCandidatesPage() {
       toolbar={
         <>
           <Tabs value={tab} onValueChange={(v) => v && setTab(v as Tab)}>
-            <TabsList className="px-4 md:pl-8" aria-label="Aday durumu">
+            <TabsList className="px-4" aria-label="Aday durumu">
               <TabsTrigger value="PENDING">
                 Bekleyen <TabCount value={counts.PENDING} />
               </TabsTrigger>
@@ -130,14 +130,14 @@ export default function EntityCandidatesPage() {
       }
       list={
         <>
-          {loading && !data && <SkeletonRows count={10} className="px-4 md:pl-8" />}
+          {loading && !data && <SkeletonRows count={10} className="px-4" />}
           {error && (
-            <div className="p-4 md:pl-8">
+            <div className="p-4">
               <ErrorState error={error} onRetry={reload} />
             </div>
           )}
           {data && rows.length === 0 && (
-            <div className="px-4 md:pl-8">
+            <div className="px-4">
               <EmptyState
                 title={query ? "Bu adla aday yok" : tab === "PENDING" ? "Liste eridi" : "Kayıt yok"}
                 description={query ? "Aramayı gevşet." : tab === "PENDING" ? "Yeni gözlemler terfi ettikçe yeni adaylar burada belirir." : tab === "DISMISSED" ? "Elediğin adaylar burada durur ve geri alınabilir." : "Varlığa çevirdiğin adaylar burada listelenir."}

@@ -335,3 +335,29 @@ def test_claim_target_news_search(client, make_source, make_claim, monkeypatch):
     assert mods == {"news-claim"}
     run = client.post("/enrichment/run", json={"module": "news-claim", "target_id": f"claim:{claim['id']}"}).json()
     assert run["status"] == "DONE" and seen["q"].startswith("Vendor patches actively exploited")
+
+
+def test_news_search_reads_bing_feed(monkeypatch):
+    """Sarmalayıcı bağlantıdan yayıncının adresi çıkar; http(s) olmayan adres alınmaz."""
+    from app.enrichment import modules_world
+    from app.enrichment.base import Ctx, Target
+
+    feed = """<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:News="https://www.bing.com/news/search"><channel><title>t</title>
+<item><title>Birinci</title><link>http://www.bing.com/news/apiclick.aspx?ref=x&amp;url=https%3a%2f%2fwww.ornek.example%2fa%3fb%3d1&amp;c=2</link>
+<pubDate>Fri, 06 Mar 2026 08:58:00 GMT</pubDate><News:Source>Örnek</News:Source></item>
+<item><title>Kötü</title><link>http://www.bing.com/news/apiclick.aspx?url=javascript%3aalert(1)</link></item>
+</channel></rss>""".encode()
+    seen = {}
+
+    def fake_get(self, url, params=None, **kw):
+        seen.update(url=url, params=params, **kw)
+        return feed, "application/rss+xml"
+
+    monkeypatch.setattr(Ctx, "get", fake_get)
+    ctx = Ctx.__new__(Ctx)
+    data = modules_world.run_news(ctx, Target("selector", "cve:CVE-2026-20079", "cve", "CVE-2026-20079")).summary
+    assert seen["robots"] is True and seen["params"]["q"] == '"CVE-2026-20079"'
+    assert [(a["url"], a["domain"], a["publisher"]) for a in data["articles"]] == [
+        ("https://www.ornek.example/a?b=1", "ornek.example", "Örnek")]
+    assert data["articles"][0]["seen_at"].startswith("2026-03-06T08:58")

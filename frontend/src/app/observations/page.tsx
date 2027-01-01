@@ -4,17 +4,16 @@ import { Suspense, useDeferredValue, useEffect, useMemo, useState } from "react"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
-import { errText, firstLine, fmtDateTime, fmtInt, fmtScore, hostOf, restLines } from "@/lib/format";
+import { errText, firstLine, fmtDateTime, fmtInt, hostOf, restLines } from "@/lib/format";
 import type { ClaimBasis, KnowledgeState, Observation, ObservationStatus } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { useBasis } from "@/lib/basis";
 import { cn } from "@/lib/utils";
-import { Savak } from "@/components/havza/savak";
 import { SignalMeter } from "@/components/desk/signal";
-import { CONFIDENCE_LABEL_TR, THRESHOLDS } from "@/components/provenance/confidence";
+import { Puan, THRESHOLDS } from "@/components/provenance/confidence";
 import { Page, PageHeader, RawText } from "@/components/desk/page";
 import { PromoteDialog } from "@/app/observations/promote-dialog";
-import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
+import { NewObservation } from "@/components/forms/new-observation-dialog";
 import { InjectionWarning } from "@/components/provenance/injection-warning";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -22,7 +21,6 @@ import { Input } from "@/components/ui/input";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state";
 import { TabCount, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 
 const STEP = 50;
@@ -128,7 +126,7 @@ function Observations() {
               }
             />
           )}
-          <ul className="mt-2 divide-y divide-line">
+          <ul className={cn("mt-4 divide-y divide-line", !!data?.items.length && "panel px-4 sm:px-5")}>
             {data?.items.map((o) => (
               <Row key={o.id} o={o} signal={signals.get(o.id)} olcek={olcek} onChanged={reload} />
             ))}
@@ -146,49 +144,16 @@ function Observations() {
 
 const durumu = (c: number): KnowledgeState => THRESHOLDS.findLast((t) => c >= t.at)?.state ?? "REPORTED";
 
-/** Gözlemin vardığı yer. Bekleyende sinyal (hangisine önce bakılacağı), iddiaya dönüşende gözlemden
- * iddianın savağına akan kol, elenende kapalı uç. */
+/** Gözlemin vardığı yer: iddiaya dönüşende puanı, bekleyende sinyali (hangisine önce bakılacağı), elenende
+ * yalnız durumu. */
 function Varis({ o, signal, claim, olcek }: { o: Observation; signal?: number; claim?: ClaimBasis; olcek: { max?: number; threshold: number } }) {
-  if (o.produced_claim_id)
-    return (
-      <span className="flex items-center gap-3">
-        <Damar w={claim?.confidence ?? 0.2} />
-        <Savak confidence={claim?.confidence ?? 0} basis={claim} contradicted={!!claim?.contradicts.length} className="h-14 w-6 max-sm:h-10" />
-        <span className="min-w-0 leading-tight">
-          <span className="block text-lg font-semibold tabular-nums">{claim ? fmtScore(claim.confidence) : "–"}</span>
-          <span className="text-sm text-text-secondary">{claim ? (claim.contradicts.length ? CONFIDENCE_LABEL_TR.CONTRADICTED : CONFIDENCE_LABEL_TR[durumu(claim.confidence)]) : "İddia"}</span>
-        </span>
-      </span>
-    );
-  if (o.dismissed)
-    return (
-      <span className="flex items-center gap-3 text-text-tertiary">
-        <Damar w={0.12} kapali />
-        <span className="text-sm">Elendi</span>
-      </span>
-    );
+  if (o.produced_claim_id) return claim ? <Puan id={claim.claim_id} state={claim.contradicts.length ? "CONTRADICTED" : durumu(claim.confidence)} confidence={claim.confidence} /> : <span className="text-sm text-text-secondary">İddia</span>;
+  if (o.dismissed) return <span className="text-sm text-text-tertiary">Elendi</span>;
   return (
     <span className="flex items-center gap-4">
       {signal != null && <SignalMeter score={signal} threshold={olcek.threshold} max={olcek.max} />}
       <span className="text-sm text-text-secondary">{signal == null ? "Bekliyor" : signal >= olcek.threshold ? "Bekliyor, öne çıkan" : "Bekliyor, eşik altı"}</span>
     </span>
-  );
-}
-
-/** Satır içi kol: ince başlar, puan kadar kalınlaşır. Elenen gözlemde bir duvarla biter. */
-function Damar({ w, kapali = false }: { w: number; kapali?: boolean }) {
-  const h = 4 + w * 40;
-  return (
-    <svg aria-hidden viewBox="0 0 72 48" preserveAspectRatio="none" className="h-12 w-18 shrink-0 max-sm:hidden">
-      {kapali ? (
-        <>
-          <path d="M0 23 H40 V25 H0Z" fill="var(--yatak)" opacity="0.5" />
-          <path d="M40 14 H43 V34 H40Z" fill="var(--text-tertiary)" />
-        </>
-      ) : (
-        <path d={`M0 22 C40 22 36 ${24 - h / 2} 72 ${24 - h / 2} V${24 + h / 2} C36 ${24 + h / 2} 40 26 0 26Z`} fill="var(--yatak)" />
-      )}
-    </svg>
   );
 }
 
@@ -274,38 +239,5 @@ function Undismiss({ id, onDone }: { id: string; onDone: () => void }) {
     >
       Kuyruğa geri al
     </Button>
-  );
-}
-
-function NewObservation({ onCreated }: { onCreated: () => void }) {
-  return (
-    <FormDialog trigger={<Button>Yeni gözlem</Button>} title="Yeni gözlem" description="Bulduğun metni olduğu gibi yapıştır. Kuyruğa girer, iddia olması senin kararındır.">
-      <NewObservationBody onCreated={onCreated} />
-    </FormDialog>
-  );
-}
-
-function NewObservationBody({ onCreated }: { onCreated: () => void }) {
-  const toast = useToast();
-  const [text, setText] = useState("");
-  const [url, setUrl] = useState("");
-  return (
-    <DialogForm
-      submitLabel="Gözlemi ekle"
-      busyLabel="Ekleniyor…"
-      ready={!!text.trim()}
-      onSubmit={async () => {
-        await api.observations.create({ raw_content: text.trim(), source_url: url.trim() || null });
-        toast("Gözlem eklendi, terfi kuyruğunda bekliyor.", "success");
-        onCreated();
-      }}
-    >
-      <Field id="gozlem-metin" label="Ham metin">
-        <Textarea id="gozlem-metin" value={text} onChange={(e) => setText(e.target.value)} rows={7} />
-      </Field>
-      <Field id="gozlem-adres" label="Nereden aldın?" optional hint="Adres verirsen kaynağı ve bağımsızlığı kendiliğinden eşleşir.">
-        <Input id="gozlem-adres" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
-      </Field>
-    </DialogForm>
   );
 }

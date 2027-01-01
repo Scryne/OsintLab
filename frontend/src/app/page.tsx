@@ -1,20 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Briefcase, Eye, ListChecks, ShieldCheck, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useBasis } from "@/lib/basis";
 import { bildirim } from "@/lib/bildirim";
 import { firstLine, fmtInt, fmtRelative, fmtScore } from "@/lib/format";
-import type { Claim, ClaimBasis } from "@/lib/types";
+import type { Claim, ClaimBasis, QueueItem } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { Page, PageHeader, Section } from "@/components/desk/page";
 import { SignalMeter } from "@/components/desk/signal";
-import { Savak } from "@/components/havza/savak";
-import { Suzulme } from "@/components/havza/suzulme";
+import { Suzulme } from "@/components/desk/suzulme";
+import { NewObservation } from "@/components/forms/new-observation-dialog";
 import { ExploitedPanel } from "@/components/pivot/exploited-panel";
-import { CONFIDENCE_LABEL_TR, ConfidenceDistribution, SUPPORTED_THRESHOLD } from "@/components/provenance/confidence";
+import { ConfidenceDistribution, Puan, SUPPORTED_THRESHOLD } from "@/components/provenance/confidence";
 import { PriorityBadge } from "@/components/provenance/priority";
+import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state";
 import { cn } from "@/lib/utils";
@@ -46,48 +48,62 @@ export default function DeskPage() {
 
   return (
     <Page>
-      <PageHeader title={title} />
+      <PageHeader title={title} actions={<NewObservation variant="outline" onCreated={queue.reload} />} />
 
-      <div className="grid gap-x-16 gap-y-9 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-center">
-        <section aria-label="Toplanan gözlemler nereye gitti">
-          <Suzulme stats={stats} sources={sources.data?.length} error={queue.error} />
+      <nav aria-label="Elindeki kayıtlar" className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+        <Sayi href="/observations" icon={Eye} label="Toplanan gözlem" value={stats?.total} note={sources.data && `${fmtInt(sources.data.length)} kaynaktan`} error={queue.error} />
+        <Sayi href="/observations/queue" icon={ListChecks} label="Karar bekleyen" value={stats?.pending} note={stats && `${fmtInt(stats.stories)} ayrı haber`} error={queue.error} />
+        <Sayi href="/corroboration" icon={ShieldCheck} label="Geçerli iddia" value={claims.data ? live.length : undefined} note={claims.data && (contradicted ? `${fmtInt(contradicted)} tanesi çelişkili` : "çelişki yok")} error={claims.error} />
+        <Sayi
+          href="/investigations"
+          icon={Briefcase}
+          label="Açık soruşturma"
+          value={openCases}
+          note={entities.data && events.data && `toplam ${fmtInt(investigations.data?.length)}; ${fmtInt(entities.data.length)} varlık, ${fmtInt(events.data.length)} olay`}
+          error={investigations.error}
+        />
+      </nav>
+
+      <div className="grid gap-3.5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <Siradaki items={queue.data?.items} error={queue.error} onRetry={queue.reload} />
+        <section aria-label="Gözlemler nereye gitti" className="panel min-w-0 p-5">
+          <h2 className="section-title">Gözlemler nereye gitti</h2>
+          <Suzulme stats={stats} error={queue.error} />
         </section>
-        <nav aria-label="Elindeki kayıtlar" className="lg:border-l lg:border-line lg:pl-10">
-          <ol className="grid grid-cols-3 gap-x-4 gap-y-5 lg:grid-cols-1">
-            <Station href="/corroboration" value={claims.data ? live.length : undefined} label="geçerli iddia" note={claims.data && (contradicted ? `${fmtInt(contradicted)} çelişkili` : "çelişki yok")} error={claims.error} />
-            <Station href="/entities" value={entities.data?.length} label="varlık" note={events.data && `${fmtInt(events.data.length)} olay`} error={entities.error} />
-            <Station href="/investigations" value={openCases} label="açık soruşturma" note={investigations.data && `toplam ${fmtInt(investigations.data.length)}`} error={investigations.error} />
-          </ol>
-        </nav>
       </div>
 
-      <Section
-        title="İddialar ne kadar dolu?"
-        hint={
-          claims.data &&
-          live.length > 0 &&
-          (supported === 0
-            ? "Hiçbir iddia 0,45 eşiğini geçmedi. Tek kaynak en çok 0,40 verir; yükselmesi için ikinci bir bağımsız kaynak ya da kanıt gerekir."
-            : `${fmtInt(live.length)} iddianın ${fmtInt(supported)} tanesi 0,45 eşiğinin üstünde. Her sütun bir iddia: ne kadar aşağı inerse o kadar güçlü. Yalnız mavi olanların ikinci bir kaynağa ihtiyacı var.`)
-        }
-        aside={
-          <Link href="/corroboration" className="link text-sm text-text-secondary">
-            Doğrulama adayları
-          </Link>
-        }
-      >
-        {claims.error ? (
-          <ErrorState error={claims.error} onRetry={claims.reload} />
-        ) : !claims.data ? (
-          <Skeleton className="h-28 w-full" />
-        ) : live.length ? (
-          <ConfidenceDistribution claims={live.map((c) => ({ ...c, label: firstLine(c.text) }))} height={100} className="pt-2" />
-        ) : (
+      {claims.error ? (
+        <ErrorState error={claims.error} onRetry={claims.reload} />
+      ) : !claims.data ? (
+        <Skeleton className="h-96 w-full rounded-2xl" />
+      ) : live.length ? (
+        <ConfidenceDistribution
+          yan
+          claims={live}
+          height={224}
+          baslik={
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <h2 className="section-title">İddialar ne kadar güvenilir</h2>
+                <Link href="/corroboration" className="link text-sm text-text-secondary">
+                  Doğrulama adayları
+                </Link>
+              </div>
+              <p className="mt-1.5 mb-9 max-w-2xl text-sm leading-relaxed text-pretty text-text-secondary">
+                {supported === 0
+                  ? "Hiçbir iddia 0,45 eşiğini geçmedi. Tek kaynak en çok 0,40 verir; yükselmesi için ikinci bir bağımsız kaynak ya da kanıt gerekir."
+                  : `${fmtInt(live.length)} iddianın ${fmtInt(supported)} tanesi 0,45 eşiğinin üstünde. Tek kaynak en çok 0,40 verir; gerisi ikinci kaynak ve kanıtla gelir.`}
+              </p>
+            </>
+          }
+        />
+      ) : (
+        <Section title="İddialar ne kadar güvenilir">
           <EmptyState title="Henüz iddia yok" description="Kuyruktaki bir gözlemi terfi ettirdiğinde iddia burada yerini alır." />
-        )}
-      </Section>
+        </Section>
+      )}
 
-      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className="grid gap-3.5 xl:grid-cols-2">
         <Section
           title="Kısa liste"
           count={stats?.shortlist}
@@ -100,16 +116,16 @@ export default function DeskPage() {
           {queue.loading && !queue.data && <SkeletonRows count={5} />}
           {queue.error && <ErrorState error={queue.error} onRetry={queue.reload} />}
           {queue.data?.items.length === 0 && <EmptyState title="Kısa liste boş" description="Eşiğin üstünde bekleyen haber yok." />}
-          <ul className="-mt-3 divide-y divide-line">
+          <ul className="-mt-2 divide-y divide-line">
             {queue.data?.items.map((i) => (
-              <li key={i.id} className="flex items-start gap-5 py-3">
+              <li key={i.id} className="flex items-center gap-5 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 leading-snug text-pretty wrap-anywhere">{firstLine(i.raw_content)}</p>
                   <p className="mt-1 text-sm text-text-tertiary">
                     {i.story_hosts.length > 1 ? `${i.story_hosts.length} site` : (i.host ?? "elle girildi")}, {fmtRelative(i.observed_at ?? i.created_at)}
                   </p>
                 </div>
-                <SignalMeter score={i.signal_total} threshold={queue.data?.high_signal_threshold ?? 0.4} max={queue.data?.items[0]?.signal_total} className="mt-1" />
+                <SignalMeter score={i.signal_total} threshold={queue.data?.high_signal_threshold ?? 0.4} max={queue.data?.items[0]?.signal_total} />
               </li>
             ))}
           </ul>
@@ -129,11 +145,11 @@ export default function DeskPage() {
           {inbox.data && urgent.length === 0 && (
             <EmptyState title="Bekleyen acil bir şey yok" description="Orta ve üstü öncelikli bir değişiklik olduğunda burada görünür." />
           )}
-          <ul className="-mt-3 divide-y divide-line">
+          <ul className="-mt-2 divide-y divide-line">
             {urgent.map((item) => {
               const { konu, ne } = bildirim(item, claims.data);
               return (
-              <li key={item.id} className="flex items-start gap-5 py-3">
+              <li key={item.id} className="flex items-center gap-5 py-3">
                 <div className="min-w-0 flex-1">
                   <Link href={`/inbox?id=${encodeURIComponent(item.id)}`} className="line-clamp-2 leading-snug text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
                     {konu}
@@ -155,7 +171,7 @@ export default function DeskPage() {
       <Section title="Son değişiklikler" hint="Son eklenen iddialar ve puanlarını taşıyan dayanak.">
         {claims.loading && !claims.data && <SkeletonRows count={5} />}
         {claims.data && recent.length === 0 && <EmptyState title="Henüz değişiklik yok" description="Eklenen her iddia burada görünür." />}
-        <ul className="-mt-3 grid gap-x-12 lg:grid-cols-2">
+        <ul className="-mt-2 grid gap-x-10 lg:grid-cols-2">
           {recent.map((c) => (
             <Degisiklik key={c.id} claim={c} old={claims.data?.find((x) => x.id === c.supersedes_claim_id)} source={sources.data?.find((s) => s.id === c.source_id)?.name} basis={basis.get(c.id)} />
           ))}
@@ -165,18 +181,52 @@ export default function DeskPage() {
   );
 }
 
-/** Akışın dışında kalan sayı: gözlemden süzülmez, elde duran kayıttır. */
-function Station({ href, value, label, note, error }: { href: string; value?: number; label: string; note?: React.ReactNode; error: Error | null }) {
+function Sayi({ href, icon: Icon, label, value, note, error }: { href: string; icon: LucideIcon; label: string; value?: number; note?: React.ReactNode; error: Error | null }) {
   return (
-    <li>
-      <Link href={href} className="group block lg:flex lg:items-center lg:gap-5">
-        {value === undefined && !error ? <Skeleton className="h-9 w-14" /> : <span className="block text-3xl leading-none font-medium tabular-nums sm:text-4xl lg:w-20 lg:text-right">{fmtInt(value)}</span>}
-        <span className="block max-lg:mt-2">
-          <span className="block font-medium group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-3">{label}</span>
-          <span className="block min-h-5 text-sm text-text-tertiary tabular-nums">{error ? "alınamadı" : note}</span>
-        </span>
-      </Link>
-    </li>
+    <Link href={href} className="panel block min-w-0 p-4 transition-colors hover:bg-[#ffffff0d] sm:p-5">
+      <span className="flex items-start justify-between gap-2 text-text-secondary">
+        {label}
+        <Icon aria-hidden strokeWidth={1.6} className="size-4.5 shrink-0" />
+      </span>
+      {value === undefined && !error ? <Skeleton className="mt-3 h-9 w-16" /> : <span className="rakam mt-2.5 block text-4xl">{fmtInt(value)}</span>}
+      <span className="mt-1 block min-h-5 text-sm text-text-tertiary">{error ? "alınamadı" : note}</span>
+    </Link>
+  );
+}
+
+/** Kısa listenin başındaki haber. "Tartmaya başla" kuyruğu bu kayıtla açar. */
+function Siradaki({ items, error, onRetry }: { items?: QueueItem[]; error: Error | null; onRetry: () => void }) {
+  const [at, setAt] = useState(0);
+  const item = items?.[at % Math.max(1, items.length)];
+  return (
+    <section aria-label="Sıradaki haber" className="panel relative isolate flex min-h-58 min-w-0 flex-col overflow-hidden p-5">
+      <span aria-hidden className="pointer-events-none absolute -top-10 -right-24 -z-10 size-88 bg-[radial-gradient(closest-side,#d5d7ea73,#d5d7ea1f_55%,transparent)]" />
+      <h2 className="text-text-secondary">Sıradaki haber</h2>
+      {error ? (
+        <ErrorState error={error} onRetry={onRetry} />
+      ) : !items ? (
+        <SkeletonRows count={2} />
+      ) : !item ? (
+        <EmptyState title="Kısa liste boş" description="Eşiğin üstünde bekleyen haber yok." />
+      ) : (
+        <>
+          <p aria-live="polite" className="mt-3 line-clamp-3 max-w-[26ch] text-xl leading-snug text-balance wrap-anywhere">{firstLine(item.raw_content)}</p>
+          <p className="mt-1.5 text-sm text-text-secondary">
+            {item.host ?? "elle girildi"}, sinyali {fmtScore(item.signal_total)}
+          </p>
+          <div className="mt-auto flex flex-wrap gap-2.5 pt-5">
+            <Button nativeButton={false} render={<Link href={`/observations/queue?id=${encodeURIComponent(item.id)}`} />}>
+              Tartmaya başla
+            </Button>
+            {items.length > 1 && (
+              <Button variant="outline" onClick={() => setAt((n) => (n + 1) % items.length)}>
+                Sonraki haber
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -190,16 +240,14 @@ function Degisiklik({ claim: c, old, source, basis }: { claim: Claim; old?: Clai
     basis.contradicts.length && `${fmtInt(basis.contradicts.length)} iddiayla çelişiyor`,
   ].filter(Boolean).join(", ");
   return (
-    <li className="flex items-start gap-4 py-3">
-      <Savak confidence={c.confidence} basis={basis} contradicted={c.knowledge_state === "CONTRADICTED"} className="h-16 w-7" />
-      <div className="min-w-0">
+    <li className="flex items-center gap-5 border-b border-line py-3">
+      <div className="min-w-0 flex-1">
         <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className={cn("block leading-snug text-pretty wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3", c.superseded_by_claim_id && "text-text-tertiary line-through")}>
           {firstLine(c.text)}
         </Link>
         <p className="mt-1 text-sm">
           {old && <span className="text-text-tertiary tabular-nums">{fmtScore(old.confidence)} → </span>}
-          <span className="font-semibold tabular-nums">{fmtScore(c.confidence)}</span> {CONFIDENCE_LABEL_TR[c.knowledge_state]}
-          {basis && <span className="text-text-secondary">: {neden || "yalnız kaynağının puanı"}</span>}
+          {basis && <span className="text-text-secondary">{neden ? neden[0].toLocaleUpperCase("tr") + neden.slice(1) : "Yalnız kaynağının puanı"}</span>}
         </p>
         <p className="mt-0.5 text-sm text-text-tertiary">
           {source && `${source}, `}
@@ -207,6 +255,7 @@ function Degisiklik({ claim: c, old, source, basis }: { claim: Claim; old?: Clai
           {old && `. “${firstLine(old.text, 60)}” iddiasının yerini aldı`}
         </p>
       </div>
+      <Puan id={c.id} state={c.knowledge_state} confidence={c.confidence} />
     </li>
   );
 }

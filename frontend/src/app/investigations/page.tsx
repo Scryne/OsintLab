@@ -7,7 +7,7 @@ import { fmtInt, fmtRelative, matches } from "@/lib/format";
 import { statusLabel } from "@/lib/labels";
 import { useApi } from "@/lib/use-api";
 import type { Investigation } from "@/lib/types";
-import { Profil } from "@/components/havza/profil";
+import { Profil } from "@/components/provenance/profil";
 import { Page, PageHeader } from "@/components/desk/page";
 import { NewInvestigationDialog } from "@/components/forms/new-investigation-dialog";
 import { Input } from "@/components/ui/input";

@@ -77,7 +77,7 @@ function ToastRow({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
-      className="pointer-events-auto flex w-full items-start gap-2.5 rounded-xl bg-popover inset-ring inset-ring-[#ffffff24] py-2.5 pr-2 pl-3 text-base shadow-xl shadow-black/50 animate-in fade-in slide-in-from-bottom-2"
+      className="pointer-events-auto flex w-full items-start gap-2.5 rounded-xl cam-acilan py-2.5 pr-2 pl-3 text-base shadow-xl shadow-black/50 animate-in fade-in slide-in-from-bottom-2"
     >
       <Icon
         aria-hidden

@@ -9,6 +9,7 @@ bağlanmaz (Design Principle #7). Yaptırım eşleşmesi özellikle ağır bir i
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from urllib.parse import parse_qs, urlparse
 
 from app.enrichment import datasets
 from app.enrichment.base import LOCAL, PASSIVE, Ctx, Module, ModuleError, Pivot, Result, Target
@@ -56,45 +57,51 @@ def run_gdelt(ctx: Ctx, target: Target) -> Result:
                    "articles": articles})
 
 
-# --- Google News RSS araması ------------------------------------------------------------
+# --- Bing Haberler RSS araması ------------------------------------------------------------
 #
 # GDELT bu ağdan tek istekte bile 429 döndürüyor (2026-10-24, sunucu "5 sn'de bir" diyor ama ilk
-# istek de reddediliyor). Google News'in RSS arama ucu anahtarsız ve kişisel, ticari olmayan
-# okuma için açık (feed'in kendi kullanım notu). Doğrulayıcı kaynak bulmak v5'ten beri
-# projenin en büyük açığı (Faz 28: doğrulayansız claim'ler).
+# istek de reddediliyor). 2027-01-01'e kadar burada Google News vardı; robots.txt'i RSS aramasını
+# kapattığı için Bing'e geçildi (aynı gün ölçüldü: `/news/search` Bing'in `*` kurallarında kapalı
+# değil). Besleme anahtarsız, kişisel ve ticari olmayan okuma için açık. Bağlantılar
+# `apiclick.aspx?url=…` sarmalayıcısıyla gelir; yayıncının kendi adresi içinden çıkarılır, böylece
+# gözleme çevrilen haber doğru kaynağa bağlanır.
+def _bing_article_url(link: str) -> str | None:
+    """Sarmalayıcıdaki yayıncı adresi; http(s) değilse None."""
+    parts = urlparse(link)
+    host = (parts.hostname or "").lower()
+    if (host == "bing.com" or host.endswith(".bing.com")) and parts.path.lower().startswith("/news/apiclick"):
+        link = (parse_qs(parts.query).get("url") or [""])[0]
+        parts = urlparse(link)
+    return link if parts.scheme in ("http", "https") and parts.hostname else None
+
+
 def run_news(ctx: Ctx, target: Target) -> Result:
     import feedparser
 
     query = _gdelt_query(target)
-    content, _ = ctx.get("https://news.google.com/rss/search",
-                         {"q": query, "hl": "en-US", "gl": "US", "ceid": "US:en"},
-                         headers={"Accept": "application/rss+xml"})
+    content, _ = ctx.get("https://www.bing.com/news/search",
+                         {"q": query, "format": "rss", "setlang": "en", "mkt": "en-US"},
+                         headers={"Accept": "application/rss+xml"}, robots=True)
     feed = feedparser.parse(content)
     articles = []
     for entry in feed.entries[:75]:
-        src = entry.get("source") or {}
-        publisher_url = src.get("href") or ""
-        from urllib.parse import urlparse
-
-        host = (urlparse(publisher_url).hostname or "").lower().removeprefix("www.")
+        url = _bing_article_url(entry.get("link") or "")
+        if not url:
+            continue
         published = None
         if entry.get("published_parsed"):
             published = datetime(*entry.published_parsed[:6], tzinfo=timezone.utc).isoformat()
-        title = entry.get("title") or ""
-        publisher = src.get("title")
-        if publisher and title.endswith(f" - {publisher}"):
-            title = title[: -len(publisher) - 3]
         articles.append({
-            "title": title,
-            "url": entry.get("link"),
-            "domain": host or None,
-            "publisher": publisher,
+            "title": entry.get("title") or "",
+            "url": url,
+            "domain": (urlparse(url).hostname or "").lower().removeprefix("www.") or None,
+            "publisher": entry.get("news_source"),
             "seen_at": published,
             "language": None,
             "source_country": None,
         })
     domains = sorted({a["domain"] for a in articles if a.get("domain")})
-    return Result({"query": query, "window": "Google News", "count": len(articles), "distinct_sources": len(domains),
+    return Result({"query": query, "window": "Bing Haberler", "count": len(articles), "distinct_sources": len(domains),
                    "articles": articles},
                   raw_override={"feed_title": feed.feed.get("title"), "items": len(feed.entries)})
 
@@ -348,19 +355,19 @@ MODULES = [
            "Son 3 ayda dünya basınında bu adı geçiren haberler, bağımsız doğrulayıcı kaynak bulmak için.",
            "entity", (), PASSIVE, frozenset({"api.gdeltproject.org"}), run_gdelt, cache_hours=12,
            docs_url="https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/"),
-    Module("news", "Haber araması", "Google News (RSS)",
+    Module("news", "Haber araması", "Bing Haberler (RSS)",
            "Bu değeri geçiren haberler ve yayıncıları, bağımsız doğrulayıcı kaynak bulmak için.",
-           "selector", ("cve", "attack", "domain", "ip", "asn"), PASSIVE, frozenset({"news.google.com"}), run_news,
-           cache_hours=12, docs_url="https://news.google.com/",
+           "selector", ("cve", "attack", "domain", "ip", "asn"), PASSIVE, frozenset({"www.bing.com"}), run_news,
+           cache_hours=12, docs_url="https://www.bing.com/news",
            terms_note="Besleme yalnızca kişisel, ticari olmayan okuma için açık."),
-    Module("news-entity", "Haber araması", "Google News (RSS)",
+    Module("news-entity", "Haber araması", "Bing Haberler (RSS)",
            "Bu adı geçiren haberler ve yayıncıları, bağımsız doğrulayıcı kaynak bulmak için.",
-           "entity", (), PASSIVE, frozenset({"news.google.com"}), run_news, cache_hours=12,
-           docs_url="https://news.google.com/", terms_note="Besleme yalnızca kişisel, ticari olmayan okuma için açık."),
-    Module("news-claim", "Doğrulayıcı haber ara", "Google News (RSS)",
+           "entity", (), PASSIVE, frozenset({"www.bing.com"}), run_news, cache_hours=12,
+           docs_url="https://www.bing.com/news", terms_note="Besleme yalnızca kişisel, ticari olmayan okuma için açık."),
+    Module("news-claim", "Doğrulayıcı haber ara", "Bing Haberler (RSS)",
            "Bu iddiayı başka hangi yayıncıların aktardığı, bulunan haberi gözleme çevirip doğrulama hattına sok.",
-           "claim", (), PASSIVE, frozenset({"news.google.com"}), run_news, cache_hours=12,
-           docs_url="https://news.google.com/", terms_note="Besleme yalnızca kişisel, ticari olmayan okuma için açık."),
+           "claim", (), PASSIVE, frozenset({"www.bing.com"}), run_news, cache_hours=12,
+           docs_url="https://www.bing.com/news", terms_note="Besleme yalnızca kişisel, ticari olmayan okuma için açık."),
     Module("wikidata", "Wikidata", "Wikimedia",
            "Ad eşleşen Wikidata öğeleri; en iyi adayın resmi sitesi, ülkesi, kuruluş tarihi, ana şirketi, LEI'si.",
            "entity", (), PASSIVE, frozenset({"www.wikidata.org"}), run_wikidata, cache_hours=24 * 7,

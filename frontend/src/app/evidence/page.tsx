@@ -14,9 +14,6 @@ import { EVIDENCE_TYPES } from "@/components/forms/evidence-source";
 import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
 import { TypeCombo } from "@/components/forms/type-combo";
 import { isImagePath, MediaPanel } from "@/components/pivot/media-panel";
-import { useBasis } from "@/lib/basis";
-import { Akis } from "@/components/havza/akis";
-import { Savak } from "@/components/havza/savak";
 import { Puan } from "@/components/provenance/confidence";
 import { DocumentFingerprint } from "@/components/provenance/document-fingerprint";
 import { InjectionWarning } from "@/components/provenance/injection-warning";
@@ -47,7 +44,6 @@ function Vault() {
   const [live, setLive] = useState(false);
   const { data, error, loading, reload } = useApi(() => api.evidence.list(), [], { pollMs: live ? 1500 : undefined });
   const [query, setQuery] = useState("");
-  const flow = useRef<HTMLDivElement>(null);
   const busy = (data ?? []).filter(isBusy).length;
   if (live !== busy > 0) setLive(busy > 0);
 
@@ -93,28 +89,11 @@ function Vault() {
       {data && rows.length === 0 && (
         <EmptyState title={query || only ? "Eşleşen kanıt yok" : "Henüz kanıt yok"} description={query ? "Aramayı gevşet." : "Bir belge ya da görsel yükle, sonra desteklediği iddiaya bağla."} />
       )}
-      {/* Belgenin payı bağlandığı iddianın kanıt dolgusuna akar; çürüten belge mercandır. */}
-      <div ref={flow} className="relative">
-        <ul className="flex flex-col">
-          {rows.map((item) => (
-            <Item key={item.id} item={item} onChanged={reload} />
-          ))}
-        </ul>
-        <Akis
-          kap={flow}
-          className="max-lg:hidden"
-          kollar={rows.flatMap((e) =>
-            e.linked_claims.map((c, i) => ({
-              from: `belge/${e.id}`,
-              to: c.stance === "CONTRADICTS" ? `iddia/${e.id}/${c.claim_id}` : `iddia/${e.id}/${c.claim_id}/evidence`,
-              color: c.stance === "CONTRADICTS" ? "var(--karsi)" : "var(--belge)",
-              w: Math.max(4, 28 / e.linked_claims.length),
-              dy: (i - (e.linked_claims.length - 1) / 2) * (32 / e.linked_claims.length),
-              wTo: 10,
-            }))
-          )}
-        />
-      </div>
+      <ul className="flex flex-col gap-3.5">
+        {rows.map((item) => (
+          <Item key={item.id} item={item} onChanged={reload} />
+        ))}
+      </ul>
     </Page>
   );
 }
@@ -163,11 +142,10 @@ function Item({ item, onChanged }: { item: EvidenceVaultItem; onChanged: () => v
   const st = item.extraction_status;
   const name = item.file_path?.match(STORED)?.[1] ?? item.file_path;
   const image = isImagePath(item.file_path);
-  const basis = useBasis(item.linked_claims.map((c) => ({ id: c.claim_id, confidence: c.confidence })));
   const read = st === "DONE" || st === "NO_TEXT_LAYER";
   return (
-    <li className="satir-sanal grid gap-x-28 gap-y-4 border-b border-line py-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]">
-      <div data-kol={`belge/${item.id}`} className="tas min-w-0 self-start rounded-lg border-r-6 border-belge p-4">
+    <li className="satir-sanal panel grid gap-x-8 gap-y-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]">
+      <div className="min-w-0 self-start">
       <div className="flex flex-col gap-3">
         <div className="min-w-0">
           <h2 className="font-medium break-all">{name ?? "Dosya adı yok"}</h2>
@@ -224,10 +202,9 @@ function Item({ item, onChanged }: { item: EvidenceVaultItem; onChanged: () => v
       {item.linked_claims.length === 0 ? (
         <p className="text-sm text-text-tertiary">Hiçbir iddiaya bağlı değil, bu haliyle hiçbir puanı etkilemiyor.</p>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="flex flex-col divide-y divide-line lg:border-l lg:border-line lg:pl-8">
           {item.linked_claims.map((c) => (
-            <li key={`${c.claim_id}-${c.stance}`} className="flex items-start gap-3.5">
-              <Savak kol={`iddia/${item.id}/${c.claim_id}`} confidence={c.confidence} basis={basis.get(c.claim_id)} contradicted={c.knowledge_state === "CONTRADICTED"} className="h-20 w-7" />
+            <li key={`${c.claim_id}-${c.stance}`} className="flex items-start gap-4 py-2.5">
               <div className="min-w-0 flex-1">
                 <Link href={`/claims/view?id=${encodeURIComponent(c.claim_id)}`} className="leading-snug wrap-anywhere hover:underline hover:decoration-line-strong hover:underline-offset-3">
                   {c.headline}
@@ -237,7 +214,7 @@ function Item({ item, onChanged }: { item: EvidenceVaultItem; onChanged: () => v
                   {c.source_name && `, kaynağı ${c.source_name}`}
                 </p>
               </div>
-              <Puan state={c.knowledge_state} confidence={c.confidence} />
+              <Puan id={c.claim_id} state={c.knowledge_state} confidence={c.confidence} />
             </li>
           ))}
         </ul>

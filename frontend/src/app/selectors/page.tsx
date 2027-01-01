@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { API_BASE, api } from "@/lib/api";
-import { errText, fmtDate, fmtInt } from "@/lib/format";
+import { errText, fmtDate, fmtInt, fmtScore } from "@/lib/format";
 import { KIND_LABELS, ORIGIN_LABELS, selectorHref, type ExtractedSelector, type SelectorKind } from "@/lib/types-pivot";
 import { useApi } from "@/lib/use-api";
 import { Page, PageHeader } from "@/components/desk/page";
@@ -64,7 +64,7 @@ export default function SelectorsPage() {
     setScanning(true);
     try {
       const r = await api.selectors.reindex();
-      toast(`${fmtInt(r.observations_scanned)} gözlem ve ${fmtInt(r.evidence_scanned)} belge tarandı, ${fmtInt(r.new_sightings)} yeni geçiş bulundu.`, "success");
+      toast(`${fmtInt(r.observations_scanned)} gözlem ve ${fmtInt(r.evidence_scanned)} belge tarandı, ${fmtInt(r.new_sightings)} yeni geçiş bulundu. ${fmtScore(r.duration_seconds)} saniye sürdü.`, "success");
       refresh();
     } catch (err) {
       toast(errText(err, "Metinler taranamadı."), "error");
@@ -150,7 +150,7 @@ export default function SelectorsPage() {
           <p role="status" className="mb-1 text-sm text-text-tertiary">
             {fmtInt(data.total)} seçici
           </p>
-          <Table caption="Seçiciler">
+          <Table className="sm:panel sm:px-5 sm:pt-4 sm:pb-2" caption="Seçiciler">
             <thead>
               <tr>
                 <Th>Seçici</Th>
@@ -171,7 +171,7 @@ export default function SelectorsPage() {
                       {KIND_LABELS[s.kind]}
                       {s.origin !== "extracted" && <span>{ORIGIN_LABELS[s.origin]}</span>}
                       {s.flags?.includes("KEV") && (
-                        <Badge variant="outline" className="border-priority-high/50 text-priority-high-text" title="CISA KEV kataloğunda: gerçekte sömürüldüğü kayıtlı">
+                        <Badge variant="outline" className="border-karsi/50 text-priority-high-text" title="CISA KEV kataloğunda: gerçekte sömürüldüğü kayıtlı">
                           sömürülüyor
                         </Badge>
                       )}

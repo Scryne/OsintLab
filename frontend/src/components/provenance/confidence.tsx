@@ -2,13 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { fmtScore } from "@/lib/format";
+import { firstLine, fmtInt, fmtScore } from "@/lib/format";
 import type { KnowledgeState } from "@/lib/types";
 import { STATUS_LABELS } from "@/lib/labels";
 import { PARTS, useBasis } from "@/lib/basis";
-import { ESIK, Savak } from "@/components/havza/savak";
+import { Dolgu, ScoreBar } from "@/components/provenance/score-bar";
 
 /** Durumların sırası. Durum renkle değil adıyla ve puanıyla söylenir; renk yalnız çelişkide vardır
  * (DESIGN.md "Colors"). */
@@ -29,16 +28,6 @@ export const THRESHOLDS: { at: number; state: KnowledgeState }[] = [
 ];
 export const SUPPORTED_THRESHOLD = 0.45;
 
-export const CONFIDENCE_COLOR_VAR: Record<KnowledgeState, string> = {
-  UNKNOWN: "var(--confidence-unknown)",
-  OBSERVED: "var(--confidence-observed)",
-  REPORTED: "var(--confidence-reported)",
-  SUPPORTED: "var(--confidence-supported)",
-  CORROBORATED: "var(--confidence-corroborated)",
-  HIGH_CONFIDENCE: "var(--confidence-high_confidence)",
-  CONTRADICTED: "var(--confidence-contradicted)",
-};
-
 /** Yazıdaki ton. */
 export const CONFIDENCE_TEXT_VAR: Record<KnowledgeState, string> = {
   UNKNOWN: "var(--confidence-unknown-text)",
@@ -52,7 +41,7 @@ export const CONFIDENCE_TEXT_VAR: Record<KnowledgeState, string> = {
 
 export const CONFIDENCE_LABEL_TR: Record<KnowledgeState, string> = STATUS_LABELS.knowledge;
 
-/** Satır içi güven: yatay savak, puan ve durumun adı. `claimId` verilirse savak puanın dökümüyle dolar. */
+/** Satır içi güven: puan, çubuk ve durumun adı. `claimId` verilirse çubuk puanın dökümüyle dolar. */
 export function ConfidenceBadge({
   state,
   confidence,
@@ -68,149 +57,174 @@ export function ConfidenceBadge({
   const basis = useBasis(claimId && scored ? [{ id: claimId, confidence }] : []);
   return (
     <span className={cn("inline-flex items-center gap-2 text-sm leading-5 font-medium whitespace-nowrap", className)} style={{ color: CONFIDENCE_TEXT_VAR[state] }}>
-      {scored && <Savak yatay confidence={confidence} basis={claimId ? basis.get(claimId) : null} contradicted={state === "CONTRADICTED"} />}
-      {scored && <span className="text-base font-semibold tabular-nums">{fmtScore(confidence)}</span>}
+      {scored && <span className="text-base tabular-nums">{fmtScore(confidence)}</span>}
+      {scored && <ScoreBar confidence={confidence} basis={claimId ? basis.get(claimId) : null} contradicted={state === "CONTRADICTED"} className="w-14" />}
       {CONFIDENCE_LABEL_TR[state]}
     </span>
   );
 }
 
-/** Puan ve durum, iki satır: liste satırlarının sağındaki okuma. */
-export function Puan({ state, confidence, className }: { state: KnowledgeState; confidence: number; className?: string }) {
+/** Puan okuması: sayı, altında çubuğu ve durumu. Listelerin sağ sütunudur. `id` verilirse çubuk puanın
+ * dört katkısıyla dolar. */
+export function Puan({ id, state, confidence, className }: { id?: string; state: KnowledgeState; confidence: number; className?: string }) {
+  const basis = useBasis(id ? [{ id, confidence }] : []);
   return (
-    <span className={cn("flex shrink-0 flex-col items-end leading-none", className)} style={{ color: CONFIDENCE_TEXT_VAR[state] }}>
-      <span className="text-xl font-medium tabular-nums">{fmtScore(confidence)}</span>
-      <span className="mt-1.5 text-sm">{CONFIDENCE_LABEL_TR[state]}</span>
+    <span className={cn("flex w-24 shrink-0 flex-col items-end", className)} style={{ color: CONFIDENCE_TEXT_VAR[state] }}>
+      <span className="text-lg leading-none font-medium tabular-nums">{fmtScore(confidence)}</span>
+      <ScoreBar confidence={confidence} basis={id ? basis.get(id) : null} contradicted={state === "CONTRADICTED"} className="mt-2 w-full" />
+      <span className="mt-1.5 text-sm leading-none">{CONFIDENCE_LABEL_TR[state]}</span>
     </span>
   );
 }
 
-/** Eşik adları, savağın altında ya da yanında. */
+/** Eşik adları, çubuğun altında. */
 function EsikAdlari() {
   return (
-    <span aria-hidden className="relative mt-1.5 block h-5 text-sm leading-tight text-text-tertiary tabular-nums">
+    <span aria-hidden className="@container relative mt-2 block h-5 text-sm leading-tight text-text-tertiary tabular-nums">
       {THRESHOLDS.map((t, i) => (
         <span key={t.at} className={cn("absolute whitespace-nowrap", i === 2 && "right-0")} style={i === 2 ? undefined : { left: `${t.at * 100}%` }}>
-          {fmtScore(t.at)} <span className="max-sm:sr-only">{CONFIDENCE_LABEL_TR[t.state]}</span>
+          {fmtScore(t.at)} <span className="hidden @[34rem]:inline">{CONFIDENCE_LABEL_TR[t.state]}</span>
         </span>
       ))}
     </span>
   );
 }
 
-export type AxisClaim = { id: string; confidence: number; knowledge_state: KnowledgeState; label?: string };
+export type AxisClaim = { id: string; confidence: number; knowledge_state: KnowledgeState; text?: string };
 
-/** Havzanın kesiti: her iddia tepeden sarkan bir su sütunu, en güçlüden zayıfa. Sütunun boyu puan,
- * renkleri puanın kaynağıdır; yatay çizgiler eşiklerdir. Sütun az kalıyorsa hangi rengin eksik olduğu
- * bakışta görülür. */
-export function ConfidenceDistribution({ claims, height = 72, className }: { claims: AxisClaim[]; height?: number; className?: string }) {
-  const router = useRouter();
-  const basis = useBasis(claims);
-  const [at, setAt] = useState<number | null>(null);
-  const sorted = [...claims].sort((a, b) => b.confidence - a.confidence || a.id.localeCompare(b.id));
+/** Aralıklar eşiklerle aynı yerden bölünür: 0,45, 0,65 ve 0,85 birer aralığın başıdır. */
+const ARALIK = [0, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85];
+const aralikOf = (c: number) => ARALIK.findLastIndex((a) => c >= a - 1e-9);
+const aralikAdi = (i: number) => `${fmtScore(ARALIK[i])} ile ${fmtScore(ARALIK[i + 1] ?? 1)} arası`;
+
+/** İddiaların puan dağılımı: her çubuk bir puan aralığı, boyu o aralıktaki iddia sayısı. Çubuğa basınca
+ * o aralığın iddiaları listelenir; `yan` listeyi grafiğin yanına, ayrı bir panele koyar. */
+export function ConfidenceDistribution({ claims, height = 120, baslik, yan = false, className }: { claims: AxisClaim[]; height?: number; baslik?: React.ReactNode; yan?: boolean; className?: string }) {
+  const bins = ARALIK.map((_, i) => claims.filter((c) => aralikOf(c.confidence) === i).sort((a, b) => b.confidence - a.confidence || a.id.localeCompare(b.id)));
+  const fullest = bins.reduce((best, b, i) => (b.length >= bins[best].length ? i : best), 0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const at = picked ?? (yan ? fullest : null);
+  const most = Math.max(1, ...bins.map((b) => b.length));
+  // Tepede sayı ve eşik yazısı için pay kalır; en yüksek çubuk tavana değmez.
+  const top = most < 5 ? 5 : Math.ceil((most * 1.15) / 5) * 5;
   const contradicted = claims.filter((c) => c.knowledge_state === "CONTRADICTED").length;
   const strong = claims.filter((c) => c.confidence >= SUPPORTED_THRESHOLD && c.knowledge_state !== "CONTRADICTED").length;
-  const H = Math.max(120, height * 1.9);
-  const hit = at == null ? null : sorted[at];
-  return (
-    <div className={className}>
-      <div
-        role="img"
-        aria-label={`${claims.length} iddianın güven dağılımı: ${strong} tanesi 0,45 eşiğinin üstünde, ${contradicted} tanesi çelişkili.`}
-        className="relative overflow-x-auto overflow-y-hidden pr-24 sm:pr-32"
-        style={{ height: H }}
-        onMouseLeave={() => setAt(null)}
-      >
-        {ESIK.map((t, i) => (
-          <span key={t} aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-[#f1f5ef59]" style={{ top: t * H }}>
-            <span className="absolute right-0 bottom-0.5 text-sm leading-none text-text-tertiary tabular-nums">
-              {fmtScore(t)} <span className="max-sm:hidden">{CONFIDENCE_LABEL_TR[THRESHOLDS[i].state].toLocaleLowerCase("tr")}</span>
-            </span>
+
+  const chart = (
+    <div role="group" aria-label={`${claims.length} iddianın puan dağılımı: ${strong} tanesi 0,45 eşiğinin üstünde, ${contradicted} tanesi çelişkili.`} className="relative mt-6 pb-7 pl-7">
+      <div aria-hidden className="absolute inset-x-0 top-0" style={{ height }}>
+        {[0, 0.5, 1].map((o) => (
+          <span key={o} className="absolute inset-x-0 flex h-0 items-center gap-2 text-sm text-text-tertiary tabular-nums" style={{ bottom: `${o * 100}%` }}>
+            <span className="w-5">{o === 0.5 ? (top % 2 ? "" : top / 2) : top * o}</span>
+            <span className="h-px flex-1 bg-line" />
           </span>
         ))}
-        <div className="flex h-full items-start gap-[3px]">
-          {sorted.map((c, i) => {
-            const parts = basis.get(c.id)?.parts;
-            const sum = parts ? PARTS.reduce((a, p) => a + parts[p.key], 0) : 0;
-            const scale = sum ? Math.min(1, c.confidence / sum) : 1;
-            return (
-              <span
-                key={c.id}
-                onMouseEnter={() => setAt(i)}
-                onClick={() => router.push(`/claims/view?id=${encodeURIComponent(c.id)}`)}
-                className={cn("flex h-full max-w-14 min-w-[5px] flex-1 cursor-pointer flex-col", at != null && at !== i && "opacity-45")}
-              >
-                {parts ? (
-                  PARTS.map((p) =>
-                    parts[p.key] > 0 ? <span key={p.key} className={cn("w-full shrink-0 border-b border-[#0b2a30]", p.fill)} style={{ height: parts[p.key] * scale * H }} /> : null
-                  )
-                ) : (
-                  <span className="w-full shrink-0 bg-line-strong" style={{ height: c.confidence * H }} />
-                )}
-                {c.knowledge_state === "CONTRADICTED" && <span className="h-1 w-full shrink-0 bg-karsi" />}
-              </span>
-            );
-          })}
-        </div>
       </div>
-      <p aria-hidden className="mt-2 flex min-h-6 items-baseline gap-3 text-sm text-text-tertiary">
-        {hit ? (
-          <>
-            <span className="font-semibold text-foreground tabular-nums">{fmtScore(hit.confidence)}</span>
-            <span className="min-w-0 truncate text-text-secondary">{hit.label ?? CONFIDENCE_LABEL_TR[hit.knowledge_state]}</span>
-          </>
-        ) : (
-          <span className="flex flex-wrap gap-x-4 gap-y-1">
-            {PARTS.map((p) => (
-              <span key={p.key} className="inline-flex items-center gap-1.5">
-                <span className={cn("h-3 w-4 rounded-xs", p.fill)} />
-                {p.unit}
-              </span>
-            ))}
-            {contradicted > 0 && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-1 w-4 bg-karsi" />
-                çelişkili
+      <div className="relative grid grid-cols-9 gap-1 sm:gap-2" style={{ height }}>
+        {bins.map((list, i) => (
+          <button
+            key={i}
+            type="button"
+            aria-pressed={at === i}
+            aria-label={`${aralikAdi(i)}, ${list.length} iddia`}
+            disabled={!list.length}
+            onClick={() => setPicked(at === i && !yan ? null : i)}
+            className="group relative flex h-full items-end focus-visible:outline-offset-4"
+          >
+            <span aria-hidden className={cn("sutun w-full rounded-t-[4px]", at === i && "sutun-secili")} style={{ height: `${(list.length / top) * 100}%`, animationDelay: `${i * 28}ms` }} />
+            {list.length > 0 && (
+              <span aria-hidden className="absolute inset-x-0 pb-1.5 text-center text-base font-medium tabular-nums" style={{ bottom: `${(list.length / top) * 100}%` }}>
+                {list.length}
               </span>
             )}
-          </span>
+            <span aria-hidden className={cn("absolute inset-x-0 top-full pt-2 text-center text-sm tabular-nums", at === i ? "text-foreground" : "text-text-tertiary")}>
+              {fmtScore(ARALIK[i])}
+            </span>
+          </button>
+        ))}
+      </div>
+      <span aria-hidden className="pointer-events-none absolute -top-5 bottom-7 border-l border-dashed border-karar/70" style={{ left: "calc(1.75rem + (100% - 1.75rem) * 4 / 9)" }}>
+        <span className="absolute top-0 left-2 text-sm leading-none whitespace-nowrap text-text-secondary">0,45 üstü destekleniyor</span>
+      </span>
+    </div>
+  );
+  const list = at != null && (
+    <ul className={cn("-mx-2 flex flex-col overflow-y-auto overscroll-contain", yan ? "max-h-80" : "mt-3 max-h-72")}>
+      {bins[at].map((c) => (
+        <li key={c.id}>
+          <Link href={`/claims/view?id=${encodeURIComponent(c.id)}`} className="satir flex items-center gap-4 rounded-md px-2 py-2.5">
+            <span className="line-clamp-2 min-w-0 flex-1 leading-snug wrap-anywhere">{c.text ? firstLine(c.text) : "İddiayı aç"}</span>
+            <Puan id={c.id} state={c.knowledge_state} confidence={c.confidence} />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+  if (!yan)
+    return (
+      <div className={className}>
+        {chart}
+        {at != null && (
+          <h3 aria-live="polite" className="mt-3 font-medium">
+            {aralikAdi(at)}, {fmtInt(bins[at].length)} iddia
+          </h3>
         )}
-      </p>
+        {list}
+      </div>
+    );
+  return (
+    <div className={cn("grid gap-3.5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]", className)}>
+      <section aria-label="İddiaların güveni" className="panel min-w-0 p-5">
+        {baslik}
+        {chart}
+      </section>
+      <section aria-label="Seçili aralık" className="panel min-w-0 p-5">
+        <h2 aria-live="polite" className="section-title mb-2">
+          {aralikAdi(at!)}, {fmtInt(bins[at!].length)} iddia
+        </h2>
+        {list}
+      </section>
     </div>
   );
 }
 
-/** Tek iddianın savağı, geniş ve yatay. `projected` önerilen bağ kurulursa varılacak yerdir. */
+/** Tek iddianın puanı: büyük sayı, durumu, eşik adlarıyla geniş çubuk; altında hangi payın ne olduğu.
+ * Hesap tablosunun hemen üstünde durduğunda `lejant` kapatılır, tablo aynı şeyi zaten söyler. */
 export function ConfidenceRuler({
   state,
   confidence,
   claimId,
-  projected,
   labels = true,
+  lejant = true,
   className,
 }: {
   state: KnowledgeState;
   confidence: number;
   claimId?: string;
-  projected?: number | null;
   labels?: boolean;
+  lejant?: boolean;
   className?: string;
 }) {
   const basis = useBasis(claimId ? [{ id: claimId, confidence }] : []);
-  const gain = projected != null && projected > confidence ? projected - confidence : 0;
+  const parts = claimId ? basis.get(claimId)?.parts : undefined;
   return (
-    <div className={cn("pt-3", className)}>
-      <span className="relative block">
-        <Savak yatay confidence={confidence} basis={claimId ? basis.get(claimId) : null} contradicted={state === "CONTRADICTED"} className="h-6 w-full" />
-        {gain > 0 && (
-          <span
-            aria-hidden
-            className="absolute inset-y-0 rounded-xs border-2 border-dashed border-karar bg-[#f7f3d62e]"
-            style={{ left: `${confidence * 100}%`, width: `${gain * 100}%` }}
-          />
-        )}
-      </span>
+    <div className={className}>
+      <p className="mb-3 flex items-baseline gap-3">
+        <span className="rakam text-4xl">{fmtScore(confidence)}</span>
+        <span style={{ color: CONFIDENCE_TEXT_VAR[state] }}>{CONFIDENCE_LABEL_TR[state]}</span>
+      </p>
+      <ScoreBar esikler confidence={confidence} basis={claimId ? basis.get(claimId) : null} contradicted={state === "CONTRADICTED"} className="h-3 w-full" />
       {labels && <EsikAdlari />}
+      {labels && lejant && parts && (
+        <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-text-secondary">
+          {PARTS.map((p) => (
+            <li key={p.key} className="inline-flex items-center gap-2">
+              <Dolgu kind={parts[p.key] > 0 ? p.key : "eksik"} />
+              {p.label} <span className="tabular-nums">{fmtScore(parts[p.key])}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -241,7 +255,7 @@ export function ConfidenceFilter({
             onClick={() => onSelect(on ? null : state)}
             className={cn(
               "inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-base font-medium transition-colors",
-              on ? "bg-[#ffffff24] text-foreground shadow-[inset_0_1px_0_#ffffff24]" : "text-text-secondary hover:bg-[#ffffff0d] hover:text-foreground"
+              on ? "secili-yuzey" : "text-text-secondary hover:bg-[#ffffff0d] hover:text-foreground"
             )}
           >
             {state === "CONTRADICTED" && <span aria-hidden className="h-3.5 w-1 rounded-full bg-karsi" />}
@@ -254,7 +268,7 @@ export function ConfidenceFilter({
   );
 }
 
-/** İddia satırı: her listede aynı düzen. Solda savak, ortada metin ve künye, sağda puan. */
+/** İddia satırı: her listede aynı düzen. Solda metin ve künye, sağda puan. */
 export function ClaimLine({
   id,
   text,
@@ -274,10 +288,8 @@ export function ClaimLine({
   action?: React.ReactNode;
   children?: React.ReactNode;
 }) {
-  const basis = useBasis([{ id, confidence }]);
   return (
-    <div className="flex items-start gap-4 py-3">
-      <Savak confidence={confidence} basis={basis.get(id)} contradicted={state === "CONTRADICTED"} className="h-14 w-6" />
+    <div className="flex items-start gap-5 py-3">
       <div className="min-w-0 flex-1">
         <Link
           href={`/claims/view?id=${encodeURIComponent(id)}`}
@@ -289,7 +301,7 @@ export function ClaimLine({
         {children}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-2">
-        <Puan state={state} confidence={confidence} />
+        <Puan id={id} state={state} confidence={confidence} />
         {action}
       </div>
     </div>

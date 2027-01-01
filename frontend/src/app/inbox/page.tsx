@@ -12,7 +12,7 @@ import { bildirim } from "@/lib/bildirim";
 import type { InboxItem, InboxStatus, Priority } from "@/lib/types";
 import { PageHeader } from "@/components/desk/page";
 import { DetailPane, ListRow, Workbench, useListKeys } from "@/components/desk/workbench";
-import { PRIORITY_COLOR_VAR, PRIORITY_LABEL_TR, PRIORITY_ORDER, PriorityBadge } from "@/components/provenance/priority";
+import { PRIORITY_TEXT_VAR, PRIORITY_LABEL_TR, PRIORITY_ORDER, PriorityBadge } from "@/components/provenance/priority";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -165,7 +165,7 @@ function Inbox() {
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {top.map(({ p, n }) => (
                 <span key={p} className="inline-flex items-center gap-1.5 tabular-nums">
-                  <span aria-hidden className="size-2" style={{ backgroundColor: PRIORITY_COLOR_VAR[p] }} />
+                  <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: PRIORITY_TEXT_VAR[p] }} />
                   {n} {PRIORITY_LABEL_TR[p].toLocaleLowerCase("tr")}
                 </span>
               ))}
@@ -194,7 +194,7 @@ function Inbox() {
       }
       toolbar={
         <Tabs value={view} onValueChange={(v) => v && setView(v as View)}>
-          <TabsList className="border-b-0 px-4 md:pl-8" aria-label="Bildirim görünümü">
+          <TabsList className="border-b-0 px-4" aria-label="Bildirim görünümü">
             <TabsTrigger value="new">
               Yeni <TabCount value={fresh.length} />
             </TabsTrigger>
@@ -206,14 +206,14 @@ function Inbox() {
       }
       list={
         <>
-          {loading && !data && <SkeletonRows count={8} className="px-4 md:pl-8" />}
+          {loading && !data && <SkeletonRows count={8} className="px-4" />}
           {error && (
-            <div className="p-4 md:pl-8">
+            <div className="p-4">
               <ErrorState error={error} onRetry={reload} />
             </div>
           )}
           {data && items.length === 0 && (
-            <div className="px-4 md:pl-8">
+            <div className="px-4">
               <EmptyState
                 title={view === "new" ? "Yeni bildirim yok" : "Gelen Kutusu boş"}
                 description={minPriority === "INFO" ? "İzlediğin bir varlık, kaynak ya da seçicide değişiklik olduğunda buraya düşer." : `Öncelik süzgeci “${thresholdLabel(minPriority)}”. Daha düşük bildirimler gizli.`}
@@ -240,7 +240,7 @@ function Inbox() {
                   setCurrentId(item.id);
                   setOpened(true);
                 }}
-                lead={<span aria-hidden className="mt-1.5 block size-2" style={{ backgroundColor: PRIORITY_COLOR_VAR[item.priority], opacity: item.status === "NEW" ? 1 : 0.45 }} />}
+                lead={<span aria-hidden className="mt-1.5 block size-2 rounded-full" style={{ backgroundColor: PRIORITY_TEXT_VAR[item.priority], opacity: item.status === "NEW" ? 1 : 0.45 }} />}
               >
                 <span className={`line-clamp-2 leading-snug wrap-anywhere ${item.status === "NEW" ? "" : "text-text-secondary"}`}>{konu}</span>
                 <span className="mt-1 flex flex-wrap gap-x-2.5 text-sm text-text-tertiary">

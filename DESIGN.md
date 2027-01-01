@@ -1,148 +1,155 @@
 ---
 version: alpha
 name: OsintLab
-description: Kaynaktan soruşturmaya giden iddia zincirini bir su havzası gibi gösteren tek kullanıcılı analiz masası.
+description: Açık kaynaktan gelen metni kanıtlanabilir iddiaya çeviren, tek kullanıcılı analiz masası. Siyah cam, tek vurgu gümüş.
 colors:
-  kaynak: "#4a9ee6"
-  bagimsiz: "#3fa866"
-  belge: "#c98316"
-  dogrulayan: "#d470b8"
-  karsi: "#ff9d8f"
-  yatak: "#7fb0ad"
-  karar: "#f7f3d6"
-  karar-ink: "#12313a"
+  background: "#0d0c10"
+  well: "#121116"
+  surface: "#1b1a20"
+  surface-raised: "#24232a"
+  line-strong: "#8b8995"
+  foreground: "#f3f2f6"
+  text-secondary: "#b8b6c1"
+  text-tertiary: "#9997a3"
+  karar: "#e4e5ec"
+  karar-ink: "#121116"
   primary: "{colors.karar}"
-  background: "#0d3138"
-  well: "#0c2d34"
-  surface: "#174852"
-  surface-raised: "#1f5662"
-  line-strong: "#84aaa9"
-  foreground: "#f1f5ef"
-  text-secondary: "#c3d5d2"
-  text-tertiary: "#a9c1be"
+  kaynak: "#f1f2f7"
+  bagimsiz: "#b9bcca"
+  belge: "#898da0"
+  dogrulayan: "#646879"
+  karsi: "#ff9f96"
 typography:
   sans:
-    fontFamily: Spline Sans
+    fontFamily: Onest
   mono:
-    fontFamily: Spline Sans Mono
+    fontFamily: JetBrains Mono
+  rakam:
+    fontFamily: Onest
+    fontSize: 2.25rem
+    fontWeight: 300
+    lineHeight: 1
   xs:
-    fontFamily: Spline Sans
+    fontFamily: Onest
     fontSize: 0.8125rem
     lineHeight: 1.4
   sm:
-    fontFamily: Spline Sans
+    fontFamily: Onest
     fontSize: 0.875rem
     lineHeight: 1.45
   base:
-    fontFamily: Spline Sans
+    fontFamily: Onest
     fontSize: 0.9375rem
     lineHeight: 1.5
   lg:
-    fontFamily: Spline Sans
+    fontFamily: Onest
     fontSize: 1.0625rem
     lineHeight: 1.4
   xl:
-    fontFamily: Spline Sans
-    fontSize: 1.375rem
+    fontFamily: Onest
+    fontSize: 1.3125rem
     lineHeight: 1.25
 rounded:
   xs: 4px
   sm: 6px
   md: 10px
   lg: 12px
-  xl: 16px
-  2xl: 22px
+  xl: 14px
+  2xl: 16px
 components:
   button-primary:
     backgroundColor: "{colors.karar}"
     textColor: "{colors.karar-ink}"
     rounded: "{rounded.md}"
-  secili-satir:
-    backgroundColor: "{colors.karar}"
-    textColor: "{colors.karar-ink}"
-    rounded: "{rounded.lg}"
   panel:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.foreground}"
     rounded: "{rounded.2xl}"
+  secili-satir:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.lg}"
 ---
 
 ## Overview
 
-OsintLab açık kaynaklardan gelen metni kanıtlanabilir iddiaya çeviren, tek analistin saatlerce baktığı bir masadır.
-Yönün adı **Havza**: kaynaklar yukarıda, iddialar aşağıda; güven, kaynaktan akan ve bir savakta biriken sudur.
-Analist her ekranda aynı soruyu sorar: "Bu iddia neye dayanıyor, eksiği ne?" Cevap savağın dolusu ve boşudur.
+OsintLab'ı tek analist saatlerce kullanır ve her ekranda aynı soruyu sorar: "Bu iddia neye dayanıyor, eksiği ne?"
+Yönün adı **Gümüş cam**: siyaha yakın nötr zemin, üstten ışık alan yarı saydam paneller, tek vurgu olarak gümüş. Ürün düz
+bir çalışma panelidir; üstüne benzetme (su, harita, soruşturma panosu) kurulmaz. Dikkat çeken şey sayı ve metindir.
 
-Bir ekran bu soruya cevap vermiyorsa havza süsü almaz; tablo ya da form olarak kalır.
+### Referanslar
+
+- **Baskın: Finotive.** Alınan: siyah cam, tek renkli ışıma, ince büyük rakam, üst kenarında ışık çizgisi olan kart.
+- **Ayrışılan: OpenCTI** (lacivert ve camgöbeği) ile **Flowsint** (turuncu ve yeşil düğümler). Burada kategori rengi yoktur.
+- **İmza: dört parçalı puan çubuğu.** Her puan, yanında neye dayandığını gösterir. Hiçbir rakip bunu listede göstermez.
 
 ## Colors
 
-Beş dolgu, puanın dört katkısını ve eksiğini söyler. Her ekranda aynı anlamı taşırlar ve başka hiçbir şey için kullanılmazlar.
-Her dolgunun renkten bağımsız bir dokusu vardır; renk körü kullanıcı ve siyah beyaz çıktı dokuyu okur.
+Renk tek iş yapar: uyarmak. `karsi` çelişki, karşı kanıt, yüksek öncelik ve geri dönüşsüz eylemdir; yanında her zaman
+yazı durur. Başka her şey nötrdür.
 
-| Anlam | Token | Doku | Puandaki yeri |
-|---|---|---|---|
-| Kaynağın güvenilirliği | `kaynak` | düz | 0,40 |
-| Bağımsız ikinci kaynak | `bagimsiz` | iki şerit | 0,25 |
-| Bağlı belge | `belge` | nokta | 0,20 |
-| Doğrulayan iddia | `dogrulayan` | dik çentik | 0,15 |
-| Eksik | saydam | çapraz tarama | kalan |
+Puanın dört katkısı gümüşün dört tonudur ve çubukta hep aynı sırayla dizilir. Ton tek başına anlam taşımaz; ad ve sayı
+hesap tablosunda yanında yazar.
 
-- `karsi` karşı kanıt, çelişki, acil bildirim ve geri dönüşsüz eylemdir; yanında her zaman yazı durur.
-- `karar` kullanıcının seçimi ve kararıdır: seçili satır, ana düğme, bulunulan sayfa. Bir ekranda tek bir krem eylem olur.
-- `yatak` anlam taşımayan akıştır: ilişki kolları, ilerleme çubuğu.
-- Bilgi durumu (bildirildi, destekleniyor, doğrulandı, yüksek güven) renkle değil sayı ve adla söylenir.
-- Dolgular ilk göründükleri ekranda, grafiğin hemen altında açıklanır; ayrı bir açıklama sayfası yoktur.
+| Katkı | Token | En çok |
+|---|---|---|
+| Kaynağın güvenilirliği | `kaynak` | 0,40 |
+| Bağımsız ikinci kaynak | `bagimsiz` | 0,25 |
+| Bağlı belge | `belge` | 0,20 |
+| Doğrulayan iddia | `dogrulayan` | 0,15 |
+
+- `karar` ana eylemin gümüş dolgusudur. Bir bölmede tek bir gümüş düğme olur.
+- Bilgi durumu (bildirildi, destekleniyor, doğrulandı, yüksek güven) renkle değil sayı, çubuk ve adla söylenir.
 
 ## Typography
 
-Tek aile: Spline Sans. Adres, özet değeri, seçici ve sorgu gibi makine metni Spline Sans Mono ile yazılır.
-Sayfa başlığı durumu söyleyen bir cümledir ("20 iddia ikinci bir kaynakla güçlenebilir"), bölüm adı değildir.
-Puanlar ve sayaçlar eşit genişlikte rakamla yazılır; tabloda sağa yaslanır.
+Arayüz Onest ile, adres, özet değeri, seçici ve sorgu gibi makine metni JetBrains Mono ile yazılır. Başlıktaki sayı cümlenin
+içindedir ("24 iddia ikinci bir kaynakla güçlenebilir"). Bir kartın ana sayısı `rakam` ile ince ve büyük yazılır. Eşit
+genişlikli rakam yalnız alt alta hizalanan tabloda kullanılır; Onest'in eşit genişlikli "1"i cümlede açık durur.
 
 ## Layout
 
-- Karar verilen ekranlar (Tart, Doğrula, Gelen Kutusu, adaylar) üç duraklıdır: liste, kayıt, sonuç. Göz soldan sağa kesintisiz
-  gider; seçili satırdan kayda, kayıttan yeni iddianın savağına kol akar.
-- Karar düğmeleri her boyda ilk ekrandadır. Panel kayar, eylem çubuğu yerinde kalır.
-- Yan sütun sığmadığında okunacak metin seçim alanlarının önüne geçer.
-- Çok kayıt bir düğüme dönüşmez: aynı olguyu söyleyen iddialar tek satırda toplanır, seçilmeyen kollar söner, uzun liste
-  ekranda görünen satırları çizer, ağ tek kaydın çevresinden açılır.
-- Telefonda çizim sadeleşir, işlev azalmaz: sayfa adı menüdür, altta altı durak durur, kayıt tam ekran açılır, tablo satırı
-  etiketli kayda döner.
+- Masaüstünde bütün sayfalar solda, istasyon başlıkları altında, sayaçlarıyla durur. Arama ve yardım sayfa başlığının sağındadır.
+- Karar verilen ekranlar (Tart, Doğrula, Gelen Kutusu, adaylar) liste, kayıt ve sonuçtan oluşur; bölmeler ayrı kayar, karar
+  düğmeleri her boyda ilk ekrandadır.
+- Paneller arası boşluk 14 px, panel içi 20 px'tir.
+- Aynı olguyu söyleyen iddialar tek satırda toplanır. Uzun liste yalnız görünen satırları çizer; ağ tek kaydın çevresinden açılır.
+- Telefonda işlev azalmaz: sayfa adı menüdür, altta altı durak durur, kayıt tam ekran açılır, tablo satırı etiketli kayda döner.
 - Toplanan ad ve adres boşluksuz uzayabilir; metin her yerde kırılır, sayfa yana kaymaz.
 
 ## Elevation & Depth
 
-Işık yukarıdan gelir. Dört kat vardır: `well` (güvenilmeyen metin ve yazı alanı, içe gölgeli), zemin, `surface` panel (üst
-kenarında ışık, altında yumuşak gölge) ve panelin içindeki açık taş. Krem öğe en üsttedir. Bulanık cam ve renkli parıltı yoktur.
-Katlar boşluk ve zeminle ayrılır; ince çizgi yalnız aynı listenin satırları arasında kullanılır.
+Işık yukarıdan gelir. Katlar sırayla: `well` (güvenilmeyen metin), zemin, `panel`, panelin içindeki `tas`, seçili öğe
+(`secili-yuzey`). Her kat üst kenarında 1 px ışık taşır. Arka planda iki sabit, yumuşak gümüş ışık vardır; hareket etmez.
+
+Gerçek bulanıklık (`backdrop-filter`) yalnız yapışkan çubukta ve açılan yüzeydedir. Panellere konmaz: uzun listede kaydırmayı
+ağırlaştırır ve altında bulanacak bir şey yoktur.
 
 ## Shapes
 
-Savağın köşesi `xs`'tir: ölçü aleti gibi okunur. Düğme ve alan `md`, satır ve taş `lg`–`xl`, panel `2xl` alır.
+Panel `2xl`, satır ve taş `lg` ile `xl`, düğme ve alan `md`, etiket `md` alır. Çubuklar tam yuvarlaktır.
 
 ## Components
 
-- **Savak:** üstten dolar ve katkıları hep aynı sırayla dizer. Dikeyi listede ve kayıtta, yatayı başlık altında durur. Üzerindeki
-  çentikler 0,45, 0,65 ve 0,85 eşikleridir. Puan 0,00 ise boş taranır, saklanmaz.
-- **Kol:** kalınlığı gerçek bir sayıdır (katkı ya da ilişki güveni). Noktalı kol sistemin önerisi, dolu kol kurulmuş bağdır.
-  Sayısı olmayan bağ kalınlıkla abartılmaz.
-- **Profil:** her sütun bir iddiadır; liste satırında bir varlığın ya da kaynağın ne kadar dayanıklı olduğu gözle bulunur.
-- **Süzülme:** yalnız toplamı tutan sayılar akar (toplanan = iddia + bekleyen + elenen). Birbirine akmayan sayı kolun dışında durur.
-- **Sinyal çubuğu:** ölçeği listenin en yüksek puanıdır, çentik 0,40 eşiğinin o ölçekteki yeridir.
-- **Matris hücresi:** tutarlı dolu ve onay işaretli, tutarsız taralı ve tire, çok tutarsız dolu mercan ve çarpı, tartılmadı kesikli ve
-  boş halka. En az tutarsız sütun yüzeyle öne çıkar; dayanak renkleri burada kullanılmaz.
-- **Kaydırılan liste:** kenarı solar ve kalan sayıyı söyleyen bir düğmeyle biter.
-- **Dokunma:** kaba işaretçide düğme ve aç/kapa en az 44 px'tir.
+- **Puan çubuğu:** tamamı 1,00'dır. Dolu kısım dört katkı, boş kısım eksiktir. Çürüten kanıtın düşürdüğü pay `karsi` ile, bağ
+  kurulursa eklenecek pay kesik kenarla görünür. Geniş hâlinde 0,45, 0,65 ve 0,85 eşikleri çentiktir.
+- **Dağılım:** her sütun bir puan aralığı, boyu iddia sayısıdır. Sütuna basınca o aralığın iddiaları açılır.
+- **Profil:** küçük sütunların her biri bir iddiadır; 0,45'i geçen sütun parlaktır.
+- **Bölünmüş çubuk:** yalnız toplamı tutan sayılar için (toplanan = iddia + bekleyen + elenen).
+- **Sinyal çubuğu:** ölçeği listenin en yüksek puanıdır, çentik 0,40 eşiğidir. Güven puanıyla karışmasın diye tek parçadır.
+- **Matris hücresi:** tutarlı dolu ve onay işaretli, tutarsız uyarı kenarlı ve tire, çok tutarsız dolu uyarı ve çarpı,
+  tartılmadı kesikli ve boş halka.
+- **Bağ dalları:** odaktaki kayıttan komşulara ince çizgi; kesik çizgi aynı varlık sayılanı söyler. En güvenilir ilişki üsttedir.
 - **Menşe etiketi:** sistem çıkarımı, YZ analizi ve analist yorumu kaynak olgusundan simge, ad ve çizgi türüyle ayrılır.
 - **Bildirim:** geri alınabilen her karar "Geri al" taşır; hata kendiliğinden kapanmaz.
 - **Geri dönüşsüz eylem:** aynı yerde ikinci adım ister ve düğme eylemi tekrar eder ("Soruşturmayı kapat").
+- **Dokunma:** kaba işaretçide düğme ve aç/kapa en az 44 px'tir.
 
 ## Do's and Don'ts
 
-- Beş dolgu rengini durum, kategori, marka ya da süs için kullanma.
-- Anlamı yalnız renkle verme; doku, sayı ya da yazı eşlik eder.
-- Terfiyi tek tuşla gönderme: `T` düğmeye götürür, karar Enter'dır.
+- Kategori, tür ya da marka için yeni renk ekleme.
+- Anlamı yalnız tonla verme; sayı ya da yazı eşlik eder.
 - Güven puanını eşik adı olmadan, eşik adını puan olmadan gösterme.
-- Listede her satıra animasyon verme; hareket yalnız durum değişiminde ve açılan yüzeylerde olur, azaltılmış harekette durur.
+- Panelin içine ikinci bir `panel` koyma; iç kat `tas`tır.
+- Terfiyi tek tuşla gönderme: `T` düğmeye götürür, karar Enter'dır.
+- Listede her satıra animasyon verme. Hareket durum değişiminde ve açılan yüzeylerde olur, azaltılmış harekette durur.

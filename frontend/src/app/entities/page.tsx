@@ -8,7 +8,7 @@ import { fmtDate, fmtInt, fmtScore, matches } from "@/lib/format";
 import { entityTypeLabel, entityTypeSuggestions, entityTypeValue } from "@/lib/labels";
 import { useApi } from "@/lib/use-api";
 import { Page, PageHeader } from "@/components/desk/page";
-import { Profil } from "@/components/havza/profil";
+import { Profil } from "@/components/provenance/profil";
 import { Table, Td, Th } from "@/components/desk/table";
 import { DialogForm, Field, FormDialog } from "@/components/forms/form-dialog";
 import { TypeCombo } from "@/components/forms/type-combo";
@@ -93,13 +93,13 @@ export default function EntitiesPage() {
         />
       )}
       {rows.length > 0 && (
-        <Table caption="Varlıklar">
+        <Table className="sm:panel sm:px-5 sm:pt-4 sm:pb-2" caption="Varlıklar">
           <thead>
             <tr>
               <Th>Varlık</Th>
               <Th>Tür</Th>
               <Th num>İddia</Th>
-              <Th>Ne kadar doldular</Th>
+              <Th>İddiaların puanı</Th>
               <Th num>En yüksek güven</Th>
               <Th num>Eklenme</Th>
             </tr>
@@ -119,7 +119,7 @@ export default function EntitiesPage() {
                   <Td ad="İddia" num>
                     {claims ? fmtInt(s?.n ?? 0) : "–"}
                   </Td>
-                  <Td ad="Ne kadar doldular" className="w-64">{s && <Profil claims={s.list} />}</Td>
+                  <Td ad="İddiaların puanı" className="w-64">{s && <Profil claims={s.list} />}</Td>
                   <Td ad="En yüksek güven" num>{s ? fmtScore(s.best) : <span className="text-text-tertiary">–</span>}</Td>
                   <Td ad="Eklenme" num className="text-text-tertiary">
                     {fmtDate(e.created_at)}
